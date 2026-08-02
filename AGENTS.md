@@ -27,6 +27,8 @@ interfaces -> workflows/services -> providers/shared
 - Keep service contracts, inputs, and outputs in the service's `types.ts`.
 - Keep service configuration types and defaults in the service's `config.ts`.
 - Keep `index.ts` files focused on public exports.
+- Use `@src/*` for imports that cross folders or architecture layers.
+- Keep relative imports for files within the same feature or directory.
 
 ## Configuration and construction
 

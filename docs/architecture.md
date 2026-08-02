@@ -26,6 +26,22 @@ Dependencies flow inward only:
 - Providers must not depend on interfaces or workflows.
 - Shared helpers must not depend on a specific service.
 
+## Module imports
+
+Blip defines one TypeScript path alias:
+
+```text
+@src/* -> src/*
+```
+
+Use `@src/*` for imports that cross folders or architecture layers:
+
+```ts
+import { runProcess } from "@src/shared/process/run-process.ts";
+```
+
+Keep relative imports for files inside the same feature or directory. Do not add aliases for every folder.
+
 ## Project structure
 
 ```text
@@ -67,7 +83,7 @@ Typical files:
 - `types.ts` defines inputs, outputs, options, and provider contracts.
 - `config.ts` defines service-specific configuration types and defaults.
 - `errors.ts` defines errors callers must distinguish.
-- `providers/` contains concrete implementations such as `yt-dlp`, Cobalt, or local storage.
+- `providers/` contains concrete implementations such as `aria2c`, Cobalt, or local storage.
 - `service.ts` coordinates providers only when real cross-provider behavior exists.
 - `index.ts` exposes the service's public API and should normally contain exports only.
 
@@ -80,14 +96,14 @@ A provider implements a specific mechanism. For example:
 ```text
 media-downloader/
 └── providers/
-    ├── ytdlp.ts
+    ├── aria2c.ts
     └── cobalt.ts
 ```
 
 Callers may select a provider explicitly:
 
 ```ts
-await blip.mediaDownloader.ytdlp.downloadVideo(url);
+await blip.mediaDownloader.aria2c.download({ url });
 ```
 
 Do not force providers with different capabilities into one oversized interface. Define small capability contracts where useful.
@@ -130,7 +146,7 @@ Configuration has three levels.
 Each service owns its configuration type and defaults in its local `config.ts`.
 
 ```ts
-export interface YtdlpConfig {
+export interface Aria2cConfig {
   binary: string;
   downloadDir: string;
   timeoutMs: number;
@@ -152,7 +168,7 @@ export interface YtdlpConfig {
 `src/bootstrap.ts` is the composition root. It chooses concrete providers, supplies configuration, connects dependencies, and returns the configured Blip object.
 
 ```ts
-const ytdlp = new YtdlpProvider(config.mediaDownloader.ytdlp);
+const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
 ```
 
 Providers must receive configuration through constructors or explicit arguments. They must not import the root application configuration directly.
@@ -209,6 +225,8 @@ Importing a module must not:
 - connect to external services.
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
+
+Blip's `doctor` command performs deeper checks such as resolving `aria2c` and running `aria2c --version`. Normal downloads resolve the binary immediately before execution.
 
 ## Public exports
 
