@@ -3,11 +3,13 @@
 import { runDoctor } from "./commands/doctor.ts";
 import { runDownload } from "./commands/download.ts";
 import { runNotify } from "./commands/notify.ts";
+import { runQr } from "./commands/qr.ts";
 import { CliUsageError, handleCliError } from "./errors.ts";
 
 const usage = `Usage:
   blip doctor
   blip notify <message> [--provider auto|discord|telegram|discord,telegram]
+  blip qr <content> [--out <path>] [--force]
   blip download <url> [--provider auto|aria2c|yt-dlp|instaloader] [--dir <path>]
   blip download <url> --provider aria2c [--out <file-name>]
   blip download <url> --provider yt-dlp [--template <template>] [--resolution <height>]
@@ -52,6 +54,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "notify") {
       return await runNotify(args.slice(1));
+    }
+
+    if (command === "qr") {
+      return await runQr(args.slice(1));
     }
 
     throw new CliUsageError(`unknown command: ${command}`);

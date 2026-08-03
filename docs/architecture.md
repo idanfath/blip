@@ -142,6 +142,22 @@ The CLI exposes the same behavior through `blip notify <message>`. Automatic and
 
 HTTP timeout and caller-cancellation composition live in `src/shared/http/fetch-with-timeout.ts`. Provider-specific payloads, status handling, authentication, and error wording stay inside each provider.
 
+### QR generation
+
+QR generation is a standalone service with no provider abstraction:
+
+```ts
+await blip.qr.generate({ content: "https://example.com" });
+await blip.qr.generate({
+  content: "https://example.com",
+  outputPath: "storage/qr/example.png",
+});
+```
+
+Without an output path, the service returns terminal text and leaves printing to the interface. With an output path, it writes a PNG, creates parent directories, and refuses to replace an existing file unless `overwrite` is explicit. The CLI exposes the same behavior through `blip qr <content> [--out <path>] [--force]`.
+
+QR has one implementation and no provider selection. File-writing behavior stays inside the QR service until another capability needs the same concrete output policy. QR generation alone is not a workflow because it coordinates no other service.
+
 ## Workflows
 
 A workflow represents one user goal requiring several services.

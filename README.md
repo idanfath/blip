@@ -30,6 +30,43 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning. Dependency checks do not run during module import.
 
+## QR
+
+Render content as a QR code in the terminal:
+
+```bash
+bun run blip qr "https://example.com"
+```
+
+Write a PNG instead:
+
+```bash
+bun run blip qr "https://example.com" --out storage/qr/example.png
+```
+
+Existing files are preserved by default. Use `--force` with `--out` to replace one explicitly:
+
+```bash
+bun run blip qr "https://example.com" \
+  --out storage/qr/example.png \
+  --force
+```
+
+The same capability is available through TypeScript:
+
+```ts
+const terminal = await blip.qr.generate({
+  content: "https://example.com",
+});
+
+const file = await blip.qr.generate({
+  content: "https://example.com",
+  outputPath: "storage/qr/example.png",
+});
+```
+
+QR generation has no provider selection or environment configuration. Terminal output is the default; file output currently supports PNG only.
+
 ## Notify
 
 Configure Discord with `BLIP_DISCORD_WEBHOOK_URL`. Configure Telegram with `BLIP_TELEGRAM_BOT_TOKEN` and `BLIP_TELEGRAM_CHAT_ID`.
@@ -321,6 +358,10 @@ await blip.notifier.send({
   content: "Blip is ready",
 });
 
+await blip.qr.generate({
+  content: "https://example.com",
+});
+
 const automatic = await blip.mediaDownloader.download({
   url: "https://www.youtube.com/watch?v=VIDEO_ID",
 });
@@ -383,6 +424,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, plus Discord webhook and Telegram bot notifications through broadcast, explicit multi-provider, CLI, and direct provider APIs. Shared HTTP timeout handling uses native `fetch` and remains independent of provider payloads and errors.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, and local QR generation for terminal or PNG output. Shared HTTP timeout handling uses native `fetch` and remains independent of provider payloads and errors.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.
