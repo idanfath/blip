@@ -1,8 +1,9 @@
 import { createBlip } from "@src/bootstrap.ts";
-import type {
-  SearchProvider,
-  SearchRequest,
-  SearchResult,
+import {
+  searchProviders,
+  type SearchProvider,
+  type SearchRequest,
+  type SearchResult,
 } from "@src/services/search/index.ts";
 
 import { CliUsageError } from "../errors.ts";
@@ -121,11 +122,11 @@ function sanitizeTerminalText(value: string): string {
 }
 
 function readProvider(value: string): SearchProvider {
-  if (value !== "serper" && value !== "tavily") {
+  if (!(searchProviders as readonly string[]).includes(value)) {
     throw new CliUsageError(`unknown search provider: ${value}`);
   }
 
-  return value;
+  return value as SearchProvider;
 }
 
 function readResultLimit(value: string): number {

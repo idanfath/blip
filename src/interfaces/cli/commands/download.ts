@@ -1,5 +1,6 @@
 import { createBlip } from "@src/bootstrap.ts";
 import {
+  downloadProviders,
   instaloaderMetadataFields,
   ytDlpMetadataFields,
   type DownloadProvider,
@@ -370,13 +371,8 @@ export function parseDownloadCommand(
 }
 
 function readProvider(value: string): DownloadProvider {
-  if (
-    value === "auto" ||
-    value === "aria2c" ||
-    value === "yt-dlp" ||
-    value === "instaloader"
-  ) {
-    return value;
+  if ((downloadProviders as readonly string[]).includes(value)) {
+    return value as DownloadProvider;
   }
 
   throw new CliUsageError(`unknown provider: ${value}`);

@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+
+import { CliUsageError } from "@src/interfaces/cli/errors.ts";
+import { renderHelp } from "@src/interfaces/cli/help/render.ts";
+import {
+  resolveCommandContext,
+  resolveHelpRequest,
+} from "@src/interfaces/cli/help/resolve.ts";
+import { rootCommandSpec } from "@src/interfaces/cli/help/spec.ts";
+
+describe("resolveHelpRequest", () => {
+  test("resolves root, nested, and explicit topic help", () => {
+    expect(resolveHelpRequest(rootCommandSpec, [])?.command.name).toBe("blip");
+    expect(
+      resolveHelpRequest(rootCommandSpec, ["news", "headlines", "--help"])
+        ?.command.name,
+    ).toBe("headlines");
+    expect(
+      resolveHelpRequest(rootCommandSpec, ["help", "download", "yt-dlp"])
+        ?.command.name,
+    ).toBe("yt-dlp");
+  });
+
+  test("shows help for non-runnable command groups", () => {
+    expect(resolveHelpRequest(rootCommandSpec, ["news"])?.command.name).toBe(
+      "news",
+    );
+  });
+
+  test("does not intercept normal runnable commands", () => {
+    expect(
+      resolveHelpRequest(rootCommandSpec, ["search", "latest Bun release"]),
+    ).toBeUndefined();
+  });
+
+  test("rejects unknown explicit help topics", () => {
+    expect(() =>
+      resolveHelpRequest(rootCommandSpec, ["help", "news", "weather"]),
+    ).toThrow(CliUsageError);
+  });
+});
+
+describe("resolveCommandContext", () => {
+  test("selects command-specific help for usage errors", () => {
+    expect(
+      resolveCommandContext(rootCommandSpec, [
+        "news",
+        "headlines",
+        "--category",
+        "weather",
+      ]).command.name,
+    ).toBe("headlines");
+    expect(
+      resolveCommandContext(rootCommandSpec, [
+        "download",
+        "https://example.com/file.zip",
+        "--provider",
+        "other",
+      ]).command.name,
+    ).toBe("download");
+  });
+});
+
+describe("renderHelp", () => {
+  test("renders headline category choices dynamically", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "news",
+      "headlines",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip news headlines [options]");
+    for (const category of [
+      "general",
+      "world",
+      "nation",
+      "business",
+      "technology",
+      "entertainment",
+      "sports",
+      "science",
+      "health",
+    ]) {
+      expect(output).toContain(category);
+    }
+    expect(output).toContain("-h, --help");
+  });
+
+  test("renders provider-specific metadata fields", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "download",
+      "yt-dlp",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("durationSeconds");
+    expect(output).toContain("formats");
+    expect(output).toContain("comments");
+    expect(output).toContain("comments metadata field requires --comments");
+  });
+
+  test("renders root commands and help guidance", () => {
+    const output = renderHelp(rootCommandSpec);
+
+    expect(output).toContain("Commands:");
+    expect(output).toContain("download");
+    expect(output).toContain("news");
+    expect(output).toContain("blip help [command [topic]]");
+  });
+});

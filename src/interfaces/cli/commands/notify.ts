@@ -1,6 +1,7 @@
 import { createBlip } from "@src/bootstrap.ts";
 import {
   NotificationSendError,
+  notificationProviderSelections,
   type NotificationProviderSelection,
   type NotificationSendResult,
 } from "@src/services/notifier/index.ts";
@@ -146,11 +147,7 @@ function readProviders(value: string): NotificationProviderSelection[] {
   }
 
   for (const provider of providers) {
-    if (
-      provider !== "auto" &&
-      provider !== "discord" &&
-      provider !== "telegram"
-    ) {
+    if (!(notificationProviderSelections as readonly string[]).includes(provider)) {
       throw new CliUsageError(`unknown notification provider: ${provider}`);
     }
   }

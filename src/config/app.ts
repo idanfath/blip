@@ -7,6 +7,10 @@ import {
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import {
+  defaultGNewsConfig,
+  type NewsConfig,
+} from "@src/services/news/index.ts";
+import {
   defaultDiscordWebhookConfig,
   defaultTelegramBotConfig,
   type DiscordWebhookConfig,
@@ -25,6 +29,7 @@ export type AppConfig = {
     instaloader: InstaloaderConfig;
     ytDlp: YtDlpConfig;
   };
+  news: NewsConfig;
   notifier: {
     discord: DiscordWebhookConfig;
     telegram: TelegramBotConfig;
@@ -60,6 +65,15 @@ export function createAppConfig(environment?: Environment): AppConfig {
         cookiesFile: parsed.ytDlpCookiesFile,
         downloadDir: parsed.downloadDir ?? defaultYtDlpConfig.downloadDir,
         timeoutMs: parsed.ytDlpTimeoutMs ?? defaultYtDlpConfig.timeoutMs,
+      },
+    },
+    news: {
+      defaultProvider: parsed.newsProvider,
+      gnews: {
+        ...defaultGNewsConfig,
+        apiKey: parsed.gnewsApiKey,
+        timeoutMs:
+          parsed.gnewsTimeoutMs ?? defaultGNewsConfig.timeoutMs,
       },
     },
     notifier: {

@@ -77,6 +77,28 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads news provider configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_NEWS_PROVIDER: " gnews ",
+      BLIP_GNEWS_API_KEY: " x ",
+      BLIP_GNEWS_TIMEOUT_MS: "11000",
+    });
+
+    expect(config.news).toEqual({
+      defaultProvider: "gnews",
+      gnews: {
+        apiKey: "x",
+        timeoutMs: 11000,
+      },
+    });
+  });
+
+  test("rejects an unknown default news provider", () => {
+    expect(() =>
+      createAppConfig({ BLIP_NEWS_PROVIDER: "other" }),
+    ).toThrow("BLIP_NEWS_PROVIDER must be gnews");
+  });
+
   test("rejects an unknown default search provider", () => {
     expect(() =>
       createAppConfig({ BLIP_SEARCH_PROVIDER: "other" }),

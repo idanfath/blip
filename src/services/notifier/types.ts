@@ -1,5 +1,12 @@
-export type NotificationProvider = "discord" | "telegram";
-export type NotificationProviderSelection = "auto" | NotificationProvider;
+export const notificationProviders = ["discord", "telegram"] as const;
+export type NotificationProvider = (typeof notificationProviders)[number];
+
+export const notificationProviderSelections = [
+  "auto",
+  ...notificationProviders,
+] as const;
+export type NotificationProviderSelection =
+  (typeof notificationProviderSelections)[number];
 
 export type NotificationRequest = {
   content: string;

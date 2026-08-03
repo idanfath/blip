@@ -28,6 +28,7 @@ export {
   selectDownloadProvider,
 } from "./service.ts";
 export {
+  downloadProviders,
   defaultInstaloaderMetadataFields,
   defaultYtDlpMetadataFields,
   instaloaderMetadataFields,

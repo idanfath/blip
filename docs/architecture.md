@@ -164,6 +164,32 @@ An explicit provider wins. Otherwise `BLIP_SEARCH_PROVIDER` is used. When no def
 
 The CLI exposes `blip search <query> [--provider serper|tavily] [--limit <1-20>] [--out <path>] [--force]`. Without `--out`, the interface formats normalized terminal output. With `--out`, the service writes normalized JSON and returns the resolved path. API keys come only from application configuration.
 
+### News providers
+
+The news capability is separate from general web search. It exposes keyword search and ranked top-headline operations through `NewsService`, with explicit or configured provider selection:
+
+```ts
+await blip.news.search({
+  query: "AI regulation",
+  provider: "gnews",
+  maxResults: 10,
+  sortBy: "relevance",
+});
+await blip.news.headlines({
+  provider: "gnews",
+  category: "technology",
+  country: "id",
+});
+```
+
+`BLIP_NEWS_PROVIDER` supplies the optional default. With the initial GNews implementation, omitting a provider selects GNews only when its key is configured. Explicit selection of an unconfigured provider is an error. Provider failures never trigger fallback.
+
+Search and headlines retain separate request and result types. Search requires a query and supports publication-date or relevance sorting. Headlines defaults to the `general` category, supports the provider's ranked categories, and may include an optional narrowing query. Both operations share normalized article and source types and optional JSON persistence through the shared output writer.
+
+The normalized contract excludes provider article-content blobs because availability and truncation may depend on provider plans. It preserves article identifiers, titles, URLs, descriptions, images, publication timestamps, languages, source metadata, positions, and optional totals. The initial capability performs one provider request without pagination, merging, deduplication, retries, or fallback.
+
+The CLI exposes `blip news search <query>` and `blip news headlines`, with `--provider gnews`, result limits, language and country filters, JSON output, and operation-specific sorting or category options.
+
 ### QR generation
 
 QR generation is a standalone service with no provider abstraction:
@@ -281,6 +307,8 @@ Bootstrap answers:
 
 Interfaces are thin adapters.
 
+CLI help is generated from declarative specifications colocated with command modules as `*.help.ts`. Shared resolver and renderer code lives under `src/interfaces/cli/help/` and handles root, nested, and topic help such as `blip news headlines --help` and `blip help download yt-dlp`. Help specifications describe commands only. Existing command modules remain responsible for parsing execution arguments and enforcing semantic compatibility rules.
+
 They may:
 
 - parse CLI arguments;
@@ -325,7 +353,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local Serper, Tavily, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; inconsistent configuration, such as a selected search provider without its key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local Serper, Tavily, GNews, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; inconsistent configuration, such as a selected search or news provider without its key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

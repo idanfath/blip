@@ -1,4 +1,5 @@
-export type SearchProvider = "serper" | "tavily";
+export const searchProviders = ["serper", "tavily"] as const;
+export type SearchProvider = (typeof searchProviders)[number];
 
 export type ProviderSearchRequest = {
   query: string;

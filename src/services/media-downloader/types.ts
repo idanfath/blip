@@ -1,4 +1,10 @@
-export type DownloadProvider = "auto" | "aria2c" | "yt-dlp" | "instaloader";
+export const downloadProviders = [
+  "auto",
+  "aria2c",
+  "yt-dlp",
+  "instaloader",
+] as const;
+export type DownloadProvider = (typeof downloadProviders)[number];
 
 export const ytDlpMetadataFields = [
   "id",

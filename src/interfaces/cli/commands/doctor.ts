@@ -7,7 +7,7 @@ import type {
 } from "@src/services/media-downloader/index.ts";
 
 export type CredentialDiagnostic = {
-  name: "search" | "discord" | "telegram";
+  name: "search" | "news" | "discord" | "telegram";
   status: "ok" | "warning" | "failed";
   details: string[];
   message?: string;
@@ -40,6 +40,7 @@ export async function runDoctor(): Promise<number> {
 export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseSearchCredentials(config),
+    diagnoseNewsCredentials(config),
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
   ];
@@ -87,6 +88,35 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "search", status: "ok", details };
+}
+
+function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
+  const defaultProvider = config.news.defaultProvider;
+  const gnewsConfigured = Boolean(config.news.gnews.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `GNews key: ${formatConfigured(gnewsConfigured)}`,
+  ];
+
+  if (defaultProvider === "gnews" && !gnewsConfigured) {
+    return {
+      name: "news",
+      status: "failed",
+      details,
+      message: "default news provider is missing its key: gnews",
+    };
+  }
+
+  if (!gnewsConfigured) {
+    return {
+      name: "news",
+      status: "warning",
+      details,
+      message: "no news providers are configured",
+    };
+  }
+
+  return { name: "news", status: "ok", details };
 }
 
 function diagnoseDiscordCredentials(config: AppConfig): CredentialDiagnostic {

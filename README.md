@@ -20,6 +20,20 @@ Executables must be available on `PATH`, or configured with the environment vari
 bun install
 ```
 
+## Help
+
+Blip provides hierarchical command help from declarative command specifications:
+
+```bash
+bun run blip --help
+bun run blip help news
+bun run blip news headlines --help
+bun run blip help download yt-dlp
+bun run blip help download instaloader
+```
+
+Command help lists arguments, options, allowed values, defaults, notes, and examples. Provider-specific download topics expose the complete supported metadata-field lists. Help metadata is separate from execution parsing, so command-specific validation remains explicit while help formatting and traversal stay shared.
+
 ## Doctor
 
 Check external dependencies:
@@ -30,7 +44,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning.
 
-Doctor also reports local configuration status for Serper, Tavily, Discord, and Telegram without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. A selected search provider without its key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for Serper, Tavily, GNews, Discord, and Telegram without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. A selected search or news provider without its key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
 ## Search
 
@@ -75,6 +89,83 @@ const direct = await blip.search.tavily.search({
 ```
 
 The initial search capability uses only Serper's and Tavily's basic web-search endpoints. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and optional Serper date text. Blip does not merge providers, retry through another provider, or expose either provider's other endpoints yet.
+
+## News
+
+Configure GNews with `BLIP_GNEWS_API_KEY`. `BLIP_NEWS_PROVIDER` may be set to `gnews`, or the provider can be selected explicitly. Provider failures do not trigger fallback.
+
+Search news articles by keyword:
+
+```bash
+bun run blip news search "AI regulation"
+```
+
+Select GNews and apply common filters:
+
+```bash
+bun run blip news search "AI regulation" \
+  --provider gnews \
+  --limit 10 \
+  --language en \
+  --country us \
+  --sort relevance
+```
+
+Get ranked top headlines. Available categories are `general`, `world`, `nation`, `business`, `technology`, `entertainment`, `sports`, `science`, and `health`:
+
+```bash
+bun run blip news headlines \
+  --provider gnews \
+  --category technology \
+  --country id \
+  --language id
+```
+
+Headlines may also be narrowed with an optional query:
+
+```bash
+bun run blip news headlines --category business --query "interest rates"
+```
+
+Write either normalized operation result as JSON:
+
+```bash
+bun run blip news search "AI regulation" \
+  --out storage/news/ai-regulation.json
+
+bun run blip news headlines \
+  --category technology \
+  --out storage/news/technology.json
+```
+
+Existing files are preserved unless `--force` is supplied with `--out`.
+
+The same capability is available through TypeScript:
+
+```ts
+const articles = await blip.news.search({
+  query: "AI regulation",
+  provider: "gnews",
+  maxResults: 10,
+  language: "en",
+  country: "us",
+  sortBy: "relevance",
+});
+
+const headlines = await blip.news.headlines({
+  provider: "gnews",
+  category: "technology",
+  country: "id",
+  language: "id",
+});
+
+const direct = await blip.news.gnews.headlines({
+  category: "business",
+  maxResults: 5,
+});
+```
+
+News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, source metadata, result positions, and optional provider totals. GNews article content is intentionally not included because it may be plan-dependent or truncated. The initial capability makes one request per operation and does not paginate, merge, deduplicate, retry, or fall back to another provider.
 
 ## QR
 
@@ -391,6 +482,9 @@ BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential
 BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
+BLIP_NEWS_PROVIDER               optional default: gnews
+BLIP_GNEWS_API_KEY               optional GNews credential
+BLIP_GNEWS_TIMEOUT_MS            positive integer, default: 30000
 BLIP_DISCORD_WEBHOOK_URL         optional Discord webhook URL
 BLIP_DISCORD_TIMEOUT_MS          positive integer, default: 10000
 BLIP_TELEGRAM_BOT_TOKEN          optional Telegram bot credential
@@ -416,6 +510,16 @@ await blip.qr.generate({
 const search = await blip.search.search({
   query: "latest Bun release",
   maxResults: 5,
+});
+
+const news = await blip.news.search({
+  query: "AI regulation",
+  maxResults: 5,
+});
+
+const headlines = await blip.news.headlines({
+  category: "technology",
+  country: "id",
 });
 
 const automatic = await blip.mediaDownloader.download({
@@ -480,6 +584,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, and basic web search through Serper or Tavily. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, and news search and top headlines through GNews. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

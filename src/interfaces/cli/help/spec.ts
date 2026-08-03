@@ -1,0 +1,26 @@
+import { doctorHelp } from "../commands/doctor.help.ts";
+import { downloadHelp } from "../commands/download.help.ts";
+import { newsHelp } from "../commands/news.help.ts";
+import { notifyHelp } from "../commands/notify.help.ts";
+import { qrHelp } from "../commands/qr.help.ts";
+import { searchHelp } from "../commands/search.help.ts";
+import type { CliCommandSpec } from "./types.ts";
+
+export const rootCommandSpec: CliCommandSpec = {
+  name: "blip",
+  summary: "Personal toolbox for reusable utilities and automation",
+  usage: ["blip <command> [options]", "blip help [command [topic]]"],
+  runnable: false,
+  subcommands: [
+    doctorHelp,
+    downloadHelp,
+    newsHelp,
+    notifyHelp,
+    qrHelp,
+    searchHelp,
+  ],
+  notes: [
+    "Use blip <command> --help or blip help <command> for detailed help.",
+    "Use blip help download <provider> for provider-specific download fields.",
+  ],
+};

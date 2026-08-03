@@ -12,8 +12,13 @@ describe("diagnoseCredentials", () => {
 
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "search", status: "warning" },
+      { name: "news", status: "warning" },
       { name: "discord", status: "warning" },
       { name: "telegram", status: "warning" },
+    ]);
+    expect(findDiagnostic(diagnostics, "news").details).toEqual([
+      "default provider: not set",
+      "GNews key: missing",
     ]);
   });
 
@@ -58,6 +63,33 @@ describe("diagnoseCredentials", () => {
     expect(findDiagnostic(diagnostics, "discord").status).toBe("ok");
   });
 
+  test("fails when the default news provider is missing its key", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({ BLIP_NEWS_PROVIDER: "gnews" }),
+    );
+
+    expect(findDiagnostic(diagnostics, "news")).toMatchObject({
+      name: "news",
+      status: "failed",
+      message: "default news provider is missing its key: gnews",
+    });
+  });
+
+  test("accepts configured GNews without exposing the value", () => {
+    const configuredValue = "fixture-value";
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({ BLIP_GNEWS_API_KEY: configuredValue }),
+    );
+    const diagnostic = findDiagnostic(diagnostics, "news");
+
+    expect(diagnostic).toMatchObject({
+      name: "news",
+      status: "ok",
+      details: ["default provider: not set", "GNews key: configured"],
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
+  });
+
   test("fails partial Telegram configuration and accepts a complete pair", () => {
     const tokenOnly = diagnoseCredentials(
       createAppConfig({ BLIP_TELEGRAM_BOT_TOKEN: "x" }),
@@ -94,6 +126,7 @@ describe("diagnoseCredentials", () => {
     const diagnostics = diagnoseCredentials(
       createAppConfig({
         BLIP_SERPER_API_KEY: configuredValue,
+        BLIP_GNEWS_API_KEY: configuredValue,
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
         BLIP_TELEGRAM_CHAT_ID: configuredValue,

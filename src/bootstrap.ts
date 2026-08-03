@@ -5,6 +5,7 @@ import {
   MediaDownloaderService,
   YtDlpProvider,
 } from "@src/services/media-downloader/index.ts";
+import { GNewsProvider, NewsService } from "@src/services/news/index.ts";
 import {
   DiscordWebhookProvider,
   NotifierService,
@@ -23,6 +24,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const instaloader = new InstaloaderProvider(
     config.mediaDownloader.instaloader,
   );
+  const gnews = new GNewsProvider(config.news.gnews);
   const discord = new DiscordWebhookProvider(config.notifier.discord);
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const serper = new SerperProvider(config.search.serper);
@@ -30,6 +32,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
 
   return {
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
+    news: new NewsService(gnews, config.news.defaultProvider),
     notifier: new NotifierService(discord, telegram),
     qr: new QrService(),
     search: new SearchService(

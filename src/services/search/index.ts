@@ -10,6 +10,7 @@ export type {
 export { SerperProvider } from "./providers/serper.ts";
 export { TavilyProvider } from "./providers/tavily.ts";
 export { SearchService, selectSearchProvider } from "./service.ts";
+export { searchProviders } from "./types.ts";
 export type {
   ProviderSearchRequest,
   SearchOperationResult,

@@ -1,3 +1,4 @@
+import type { NewsProvider } from "@src/services/news/index.ts";
 import type { SearchProvider } from "@src/services/search/index.ts";
 
 export type Environment = Record<string, string | undefined>;
@@ -12,6 +13,9 @@ export type ParsedEnvironment = {
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  newsProvider?: NewsProvider;
+  gnewsApiKey?: string;
+  gnewsTimeoutMs?: number;
   searchProvider?: SearchProvider;
   serperApiKey?: string;
   serperTimeoutMs?: number;
@@ -55,6 +59,12 @@ export function readEnvironment(
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
     ),
+    newsProvider: readOptionalNewsProvider(environment.BLIP_NEWS_PROVIDER),
+    gnewsApiKey: readOptionalString(environment.BLIP_GNEWS_API_KEY),
+    gnewsTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_GNEWS_TIMEOUT_MS,
+      "BLIP_GNEWS_TIMEOUT_MS",
+    ),
     searchProvider: readOptionalSearchProvider(
       environment.BLIP_SEARCH_PROVIDER,
     ),
@@ -90,6 +100,22 @@ export function readEnvironment(
 function readOptionalString(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   return normalized || undefined;
+}
+
+function readOptionalNewsProvider(
+  value: string | undefined,
+): NewsProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (normalized !== "gnews") {
+    throw new Error("BLIP_NEWS_PROVIDER must be gnews");
+  }
+
+  return normalized;
 }
 
 function readOptionalSearchProvider(
