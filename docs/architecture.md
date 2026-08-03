@@ -97,6 +97,7 @@ A provider implements a specific mechanism. For example:
 media-downloader/
 └── providers/
     ├── aria2c.ts
+    ├── instaloader.ts
     └── yt-dlp.ts
 ```
 
@@ -106,11 +107,18 @@ Callers may use deterministic service selection or select a provider explicitly:
 await blip.mediaDownloader.download({ url });
 await blip.mediaDownloader.aria2c.download({ url });
 await blip.mediaDownloader.ytDlp.download({ url });
+await blip.mediaDownloader.instaloader.download({ url });
 ```
 
-Automatic selection recognizes a narrow set of YouTube video URL forms and otherwise uses aria2c. Explicit selection always wins. Do not probe the network merely to select a provider, and do not silently retry with another provider after failure.
+Automatic selection recognizes single Instagram `/p/`, `/reel/`, and `/tv/` URL forms first, then a narrow set of YouTube video URL forms, and otherwise uses aria2c. Explicit selection always wins. Do not probe the network merely to select a provider, and do not silently retry with another provider after failure.
 
-Do not force providers with different capabilities into one oversized interface. aria2c uses a literal output filename while yt-dlp uses an output template and reports final paths after post-processing. Define provider-specific request and result types where behavior differs.
+Do not force providers with different capabilities into one oversized interface. aria2c uses a literal output filename, yt-dlp uses an output template and reports final paths after post-processing, and Instaloader may return several image/video paths for one carousel. yt-dlp and Instaloader expose different normalized metadata fields and credential types. Define provider-specific request, result, and operation types where behavior differs.
+
+The shared `mediaDownloader.download()` method remains focused on downloads. Provider-specific operations such as `mediaDownloader.ytDlp.getMetadata()` and `mediaDownloader.instaloader.getMetadata()` may be exposed directly because their metadata contracts differ. Metadata operations print nothing themselves; they return structured data and optionally persist normalized JSON when `outputDir` is supplied. CLI, HTTP, and MCP adapters must call the same typed provider operation rather than rebuilding provider arguments.
+
+Playlist and channel processing is not part of the current public capability. Known YouTube collection URLs are rejected, yt-dlp receives `--no-playlist`, and playlist-shaped metadata is rejected. Multi-video posts remain valid and may return several output paths.
+
+Instagram collection processing is also outside the current public capability. Instaloader accepts only one `/p/`, `/reel/`, or `/tv/` URL. Profiles, hashtags, stories, highlights, feeds, and saved-post collections are rejected before spawning. Carousel posts remain valid and may return several output paths.
 
 ## Workflows
 
@@ -160,6 +168,17 @@ export interface YtDlpConfig {
   binary: string;
   downloadDir: string;
   timeoutMs: number;
+  maxResolution: number;
+  commentLimit: number;
+  cookiesFile?: string;
+}
+
+export interface InstaloaderConfig {
+  binary: string;
+  downloadDir: string;
+  timeoutMs: number;
+  username?: string;
+  sessionFile?: string;
 }
 ```
 
@@ -180,10 +199,11 @@ export interface YtDlpConfig {
 ```ts
 const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
 const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
-const mediaDownloader = new MediaDownloaderService(aria2c, ytDlp);
+const instaloader = new InstaloaderProvider(config.mediaDownloader.instaloader);
+const mediaDownloader = new MediaDownloaderService(aria2c, ytDlp, instaloader);
 ```
 
-Providers must receive configuration through constructors or explicit arguments. They must not import the root application configuration directly.
+Providers must receive configuration through constructors or explicit arguments. They must not import the root application configuration directly. Optional cookie-file authentication is injected through yt-dlp configuration or an explicit local request. Optional Instaloader authentication uses an existing username-bound session file created outside Blip. Providers must not search browser profiles, discover credential files implicitly, accept passwords, or perform interactive login.
 
 Bootstrap answers:
 
@@ -203,7 +223,7 @@ They may:
 - call a service or workflow;
 - translate results and errors into interface-specific output.
 
-They must not contain downloading, parsing, processing, or workflow logic.
+They must not contain downloading, metadata mapping, processing, or workflow logic. Interface-specific flags such as `--meta` are translated into typed provider fields; raw yt-dlp argument arrays are not accepted.
 
 ```text
 CLI  ┐
@@ -225,6 +245,8 @@ Create a custom error when a caller must react differently, such as:
 
 Fallback between providers must be explicit. A provider failure must not silently invoke another provider unless the caller selected a documented fallback policy.
 
+Cookie files, Instaloader session files, and provider metadata JSON are sensitive local data. Never print credential contents, include credential paths in errors, commit them, or expose arbitrary credential paths through future remote HTTP or MCP interfaces. Process errors must redact configured cookie and session paths.
+
 ## Import behavior
 
 Importing a module must not:
@@ -238,7 +260,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c` and `yt-dlp`, running their version commands, and warning when yt-dlp cannot find `ffmpeg` or `ffprobe`. Normal downloads resolve the selected provider binary immediately before execution.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

@@ -8,6 +8,17 @@ export type YtDlpConfig = {
   binary: string;
   downloadDir: string;
   timeoutMs: number;
+  maxResolution: number;
+  commentLimit: number;
+  cookiesFile?: string;
+};
+
+export type InstaloaderConfig = {
+  binary: string;
+  downloadDir: string;
+  timeoutMs: number;
+  username?: string;
+  sessionFile?: string;
 };
 
 const defaultDownloadDir = "storage/downloads";
@@ -21,6 +32,14 @@ export const defaultAria2cConfig: Aria2cConfig = {
 
 export const defaultYtDlpConfig: YtDlpConfig = {
   binary: "yt-dlp",
+  downloadDir: defaultDownloadDir,
+  timeoutMs: defaultTimeoutMs,
+  maxResolution: 1080,
+  commentLimit: 100,
+};
+
+export const defaultInstaloaderConfig: InstaloaderConfig = {
+  binary: "instaloader",
   downloadDir: defaultDownloadDir,
   timeoutMs: defaultTimeoutMs,
 };

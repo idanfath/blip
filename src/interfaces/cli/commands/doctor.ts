@@ -1,6 +1,7 @@
 import { createBlip } from "@src/bootstrap.ts";
 import type {
   Aria2cDiagnostic,
+  InstaloaderDiagnostic,
   YtDlpDiagnostic,
 } from "@src/services/media-downloader/index.ts";
 
@@ -9,6 +10,7 @@ export async function runDoctor(): Promise<number> {
   const diagnostics = await Promise.all([
     mediaDownloader.aria2c.diagnose(),
     mediaDownloader.ytDlp.diagnose(),
+    mediaDownloader.instaloader.diagnose(),
   ]);
 
   for (const diagnostic of diagnostics) {
@@ -19,7 +21,10 @@ export async function runDoctor(): Promise<number> {
 }
 
 function printDiagnostic(
-  diagnostic: Aria2cDiagnostic | YtDlpDiagnostic,
+  diagnostic:
+    | Aria2cDiagnostic
+    | YtDlpDiagnostic
+    | InstaloaderDiagnostic,
 ): void {
   console.log(`${diagnostic.name}: ${diagnostic.ok ? "ok" : "failed"}`);
   console.log(`  configured: ${diagnostic.configuredBinary}`);

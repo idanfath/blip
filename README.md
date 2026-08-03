@@ -9,6 +9,7 @@ The project is intentionally small and capability-driven.
 - [Bun](https://bun.sh/)
 - [`aria2c`](https://aria2.github.io/) for direct file downloads
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
+- [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` are recommended for yt-dlp format merging and post-processing
 
 Executables must be available on `PATH`, or configured with the environment variables below.
@@ -27,15 +28,16 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c` and `yt-dlp` versions. Missing `ffmpeg` or `ffprobe` is reported as a yt-dlp warning. Dependency checks do not run during module import.
+The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning. Dependency checks do not run during module import.
 
 ## Download
 
-Automatic provider selection routes recognized YouTube video URLs to yt-dlp and other URLs to aria2c:
+Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
 
 ```bash
 bun run blip download https://example.com/file.zip
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID"
+bun run blip download "https://www.instagram.com/p/SHORTCODE/"
 ```
 
 Choose a provider explicitly:
@@ -43,6 +45,7 @@ Choose a provider explicitly:
 ```bash
 bun run blip download https://example.com/file.zip --provider aria2c
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" --provider yt-dlp
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" --provider instaloader
 ```
 
 Choose a shared destination directory:
@@ -59,6 +62,14 @@ bun run blip download https://example.com/file.zip \
   --out archive.zip
 ```
 
+yt-dlp downloads at up to 1080p by default. Use `--resolution` with an explicit yt-dlp provider to override the maximum:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --resolution 720
+```
+
 yt-dlp accepts a filename template. Path separators are rejected; use `--dir` for the destination directory:
 
 ```bash
@@ -67,16 +78,181 @@ bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
   --template "%(title)s [%(id)s].%(ext)s"
 ```
 
-Provider-specific naming options require an explicit provider. Automatic routing never retries with another provider after a failure.
+Provider-specific options require an explicit provider. Automatic routing never retries with another provider after a failure.
+
+### Instagram
+
+Instaloader supports one Instagram post, reel, or legacy TV URL per command:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
+  --provider instaloader
+```
+
+Image posts produce an image file, video posts produce a video file, and carousel posts may produce several image and video files. Profile, hashtag, story, highlight, feed, and saved-post collection targets are not supported.
+
+## Metadata
+
+Download media and write yt-dlp's cleaned `.info.json` alongside it:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --with-metadata
+```
+
+Extract structured metadata without downloading media:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --metadata-only
+```
+
+Without `--dir`, Blip prints the normalized JSON. Supply `--dir` to save it as `<media-id>.json` instead:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --metadata-only \
+  --dir ~/Downloads
+```
+
+Select the fields returned by Blip:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --metadata-only \
+  --meta title,uploader,viewCount,formats
+```
+
+yt-dlp field names:
+
+```text
+id, title, description, uploader, channel, durationSeconds,
+viewCount, likeCount, commentCount, thumbnail, webpageUrl,
+uploadDate, timestamp, availability, isLive, tags, categories,
+formats, comments
+```
+
+Instaloader metadata uses provider-specific fields:
+
+Download an Instagram post and keep Instaloader's metadata JSON beside the media:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
+  --provider instaloader \
+  --with-metadata \
+  --meta shortcode,caption,ownerUsername
+```
+
+Extract it without downloading media:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
+  --provider instaloader \
+  --metadata-only \
+  --meta shortcode,caption,ownerUsername,mediaCount,media
+```
+
+Add `--dir` to save the normalized result as `<shortcode>.json` instead of printing it:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
+  --provider instaloader \
+  --metadata-only \
+  --dir ~/Downloads \
+  --meta shortcode,caption,ownerUsername,mediaCount,media
+```
+
+```text
+shortcode, mediaId, caption, title, ownerUsername, ownerId,
+takenAt, likeCount, commentCount, type, isVideo, mediaCount,
+thumbnail, videoUrl, videoViewCount, videoDuration, hashtags,
+mentions, taggedUsers, location, media
+```
+
+Without `--meta`, Blip returns each provider's predefined basic fields and excludes large collections such as yt-dlp `formats` and `comments` or Instaloader `media`. Missing provider fields are omitted.
+
+`--meta` filters the structured metadata printed or saved by `--metadata-only`. Provider files written by `--with-metadata` remain complete: yt-dlp keeps its cleaned `.info.json`, and Instaloader keeps its full uncompressed metadata JSON.
+
+Comments are opt-in and bounded. The default limit is 100:
+
+```bash
+bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --provider yt-dlp \
+  --metadata-only \
+  --comments \
+  --comment-limit 25
+```
+
+Blip applies the limit to returned comments and passes the limit to YouTube extraction. Other extractors may expose different comment behavior.
+
+Playlists are not a supported public operation. Blip rejects known YouTube playlist and channel URLs, passes `--no-playlist`, and rejects playlist-shaped metadata responses. Explicit yt-dlp URLs should target one post; multi-video posts may still produce multiple output files.
+
+## Authentication
+
+### yt-dlp cookies
+
+Configure a default Netscape-format cookies file for yt-dlp:
+
+```text
+BLIP_YTDLP_COOKIES_FILE=storage/private/yt-dlp-cookies.txt
+```
+
+Or override it for one explicit yt-dlp invocation:
+
+```bash
+bun run blip download "https://example.com/private-post" \
+  --provider yt-dlp \
+  --metadata-only \
+  --cookies-file storage/private/yt-dlp-cookies.txt
+```
+
+Blip does not search browser profiles or recursively discover cookies. Cookie contents are never returned or logged, and configured cookie paths are redacted from process errors. Keep cookie files outside version control. yt-dlp info JSON may contain personal information and should also be handled as private data.
+
+### Instaloader session
+
+Authenticate directly with Instaloader and save a reusable session:
+
+```bash
+instaloader \
+  --login your_username \
+  --sessionfile storage/private/instagram.session
+```
+
+Then configure Blip:
+
+```text
+BLIP_INSTALOADER_USERNAME=your_username
+BLIP_INSTALOADER_SESSION_FILE=storage/private/instagram.session
+```
+
+Or override both values for one explicit invocation:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
+  --provider instaloader \
+  --username your_username \
+  --session-file storage/private/instagram.session
+```
+
+Blip never accepts an Instagram password and never performs interactive login or 2FA. The username and session file must be supplied together. Anonymous access is attempted when neither is configured. Treat the session file as a credential and keep it outside version control.
 
 ## Configuration
 
 ```text
-BLIP_ARIA2C_BINARY      executable name or path, default: aria2c
-BLIP_YTDLP_BINARY       executable name or path, default: yt-dlp
-BLIP_DOWNLOAD_DIR       shared download directory, default: storage/downloads
-BLIP_ARIA2C_TIMEOUT_MS  positive integer, default: 1800000
-BLIP_YTDLP_TIMEOUT_MS   positive integer, default: 1800000
+BLIP_ARIA2C_BINARY               executable name or path, default: aria2c
+BLIP_YTDLP_BINARY                executable name or path, default: yt-dlp
+BLIP_YTDLP_COOKIES_FILE          optional Netscape-format cookies file
+BLIP_INSTALOADER_BINARY          executable name or path, default: instaloader
+BLIP_INSTALOADER_USERNAME        optional Instagram username
+BLIP_INSTALOADER_SESSION_FILE    optional existing Instaloader session file
+BLIP_DOWNLOAD_DIR                shared download directory, default: storage/downloads
+BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
+BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
+BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
 ```
 
 ## Library usage
@@ -98,6 +274,27 @@ const direct = await blip.mediaDownloader.aria2c.download({
 const media = await blip.mediaDownloader.ytDlp.download({
   url: "https://www.youtube.com/watch?v=VIDEO_ID",
   outputTemplate: "%(title)s.%(ext)s",
+  maxResolution: 720,
+  writeMetadata: true,
+  metadataFields: ["title", "uploader"],
+});
+
+const info = await blip.mediaDownloader.ytDlp.getMetadata({
+  url: "https://www.youtube.com/watch?v=VIDEO_ID",
+  metadataFields: ["title", "viewCount"],
+  includeComments: true,
+  commentLimit: 25,
+});
+
+const instagramPost = await blip.mediaDownloader.instaloader.download({
+  url: "https://www.instagram.com/p/SHORTCODE/",
+  writeMetadata: true,
+  metadataFields: ["caption", "ownerUsername", "media"],
+});
+
+const instagramInfo = await blip.mediaDownloader.instaloader.getMetadata({
+  url: "https://www.instagram.com/p/SHORTCODE/",
+  metadataFields: ["shortcode", "mediaCount"],
 });
 ```
 
@@ -127,6 +324,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-The media-downloader capability supports aria2c and yt-dlp through direct provider APIs, deterministic automatic selection, CLI commands, dependency diagnostics, configuration, and focused tests.
+The media-downloader capability supports aria2c, yt-dlp, and Instaloader through direct provider APIs, deterministic automatic download selection, provider-specific metadata extraction, Instagram carousel downloads, bounded yt-dlp comments, optional cookie/session authentication, dependency diagnostics, configuration, and focused tests.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

@@ -6,9 +6,22 @@ import { CliUsageError, handleCliError } from "./errors.ts";
 
 const usage = `Usage:
   blip doctor
-  blip download <url> [--provider auto|aria2c|yt-dlp] [--dir <path>]
+  blip download <url> [--provider auto|aria2c|yt-dlp|instaloader] [--dir <path>]
   blip download <url> --provider aria2c [--out <file-name>]
-  blip download <url> --provider yt-dlp [--template <file-name-template>]
+  blip download <url> --provider yt-dlp [--template <template>] [--resolution <height>]
+  blip download <url> --provider yt-dlp --with-metadata [--meta <fields>] [--comments]
+  blip download <url> --provider yt-dlp --metadata-only [--dir <path>] [--meta <fields>] [--comments]
+  blip download <instagram-url> --provider instaloader [--username <name>] [--session-file <path>]
+  blip download <instagram-url> --provider instaloader --with-metadata [--meta <fields>]
+  blip download <instagram-url> --provider instaloader --metadata-only [--dir <path>] [--meta <fields>]
+
+Yt-dlp options:
+  --comment-limit <count>
+  --cookies-file <path>
+
+Instaloader options:
+  --username <name>
+  --session-file <path>
 `;
 
 export async function main(args: readonly string[] = Bun.argv.slice(2)) {
@@ -21,11 +34,11 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
     }
 
     if (command === "doctor") {
-      return runDoctor();
+      return await runDoctor();
     }
 
     if (command === "download") {
-      return runDownload(args.slice(1));
+      return await runDownload(args.slice(1));
     }
 
     throw new CliUsageError(`unknown command: ${command}`);

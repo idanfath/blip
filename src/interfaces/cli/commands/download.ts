@@ -1,14 +1,52 @@
 import { createBlip } from "@src/bootstrap.ts";
-import type {
-  DownloadProvider,
-  DownloadRequest,
+import {
+  instaloaderMetadataFields,
+  ytDlpMetadataFields,
+  type DownloadProvider,
+  type DownloadRequest,
+  type InstaloaderMetadataField,
+  type InstaloaderMetadataRequest,
+  type YtDlpMetadataField,
+  type YtDlpMetadataRequest,
 } from "@src/services/media-downloader/index.ts";
 
 import { CliUsageError } from "../errors.ts";
 
+export type ParsedDownloadCommand =
+  | {
+      action: "download";
+      request: DownloadRequest;
+    }
+  | {
+      action: "metadata";
+      provider: "yt-dlp";
+      request: YtDlpMetadataRequest;
+    }
+  | {
+      action: "metadata";
+      provider: "instaloader";
+      request: InstaloaderMetadataRequest;
+    };
+
 export async function runDownload(args: readonly string[]): Promise<number> {
-  const request = parseDownloadRequest(args);
-  const result = await createBlip().mediaDownloader.download(request);
+  const command = parseDownloadCommand(args);
+  const mediaDownloader = createBlip().mediaDownloader;
+
+  if (command.action === "metadata") {
+    if (command.provider === "yt-dlp") {
+      const result = await mediaDownloader.ytDlp.getMetadata(command.request);
+      printMetadataResult(result);
+      return 0;
+    }
+
+    const result = await mediaDownloader.instaloader.getMetadata(
+      command.request,
+    );
+    printMetadataResult(result);
+    return 0;
+  }
+
+  const result = await mediaDownloader.download(command.request);
 
   console.log("download complete");
   console.log(`  provider: ${result.provider}`);
@@ -22,15 +60,41 @@ export async function runDownload(args: readonly string[]): Promise<number> {
     for (const outputPath of result.outputPaths) {
       console.log(`  file: ${outputPath}`);
     }
+
+    if (result.metadataFileWritten) {
+      console.log("  metadata file: written alongside media");
+    }
+
+    if (result.metadata) {
+      console.log("metadata:");
+      console.log(JSON.stringify(result.metadata, null, 2));
+    }
   }
 
   console.log(`  duration: ${result.durationMs}ms`);
   return 0;
 }
 
-export function parseDownloadRequest(
+function printMetadataResult(result: {
+  provider: "yt-dlp" | "instaloader";
+  metadata: unknown;
+  outputPath?: string;
+  durationMs: number;
+}): void {
+  if (!result.outputPath) {
+    console.log(JSON.stringify(result.metadata, null, 2));
+    return;
+  }
+
+  console.log("metadata saved");
+  console.log(`  provider: ${result.provider}`);
+  console.log(`  file: ${result.outputPath}`);
+  console.log(`  duration: ${result.durationMs}ms`);
+}
+
+export function parseDownloadCommand(
   args: readonly string[],
-): DownloadRequest {
+): ParsedDownloadCommand {
   const url = args[0];
 
   if (!url) {
@@ -41,6 +105,15 @@ export function parseDownloadRequest(
   let outputDir: string | undefined;
   let fileName: string | undefined;
   let outputTemplate: string | undefined;
+  let maxResolution: number | undefined;
+  let writeMetadata = false;
+  let metadataOnly = false;
+  let metadataFieldNames: string[] | undefined;
+  let includeComments = false;
+  let commentLimit: number | undefined;
+  let cookiesFile: string | undefined;
+  let username: string | undefined;
+  let sessionFile: string | undefined;
 
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
@@ -65,40 +138,304 @@ export function parseDownloadRequest(
       continue;
     }
 
+    if (option === "--resolution") {
+      maxResolution = readPositiveInteger(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--with-metadata") {
+      writeMetadata = true;
+      continue;
+    }
+
+    if (option === "--metadata-only") {
+      metadataOnly = true;
+      continue;
+    }
+
+    if (option === "--meta") {
+      metadataFieldNames = readMetadataFieldNames(
+        readOptionValue(args, ++index, option),
+      );
+      continue;
+    }
+
+    if (option === "--comments") {
+      includeComments = true;
+      continue;
+    }
+
+    if (option === "--comment-limit") {
+      commentLimit = readPositiveInteger(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--cookies-file") {
+      cookiesFile = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--username") {
+      username = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--session-file") {
+      sessionFile = readOptionValue(args, ++index, option);
+      continue;
+    }
+
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
+  if (writeMetadata && metadataOnly) {
+    throw new CliUsageError(
+      "--with-metadata and --metadata-only cannot be used together",
+    );
+  }
+
+  if (commentLimit !== undefined && !includeComments) {
+    throw new CliUsageError("--comment-limit requires --comments");
+  }
+
+  const hasMetadataOptions =
+    metadataFieldNames !== undefined ||
+    includeComments ||
+    commentLimit !== undefined;
+
+  if (hasMetadataOptions && !writeMetadata && !metadataOnly) {
+    throw new CliUsageError(
+      "--meta, --comments, and --comment-limit require --with-metadata or --metadata-only",
+    );
+  }
+
+  if (Boolean(username) !== Boolean(sessionFile)) {
+    throw new CliUsageError(
+      "--username and --session-file must be used together",
+    );
+  }
+
   if (provider === "auto") {
-    if (fileName || outputTemplate) {
+    if (
+      fileName ||
+      outputTemplate ||
+      maxResolution !== undefined ||
+      writeMetadata ||
+      metadataOnly ||
+      hasMetadataOptions ||
+      cookiesFile ||
+      username ||
+      sessionFile
+    ) {
       throw new CliUsageError(
-        "auto provider does not accept --out or --template; choose an explicit provider",
+        "provider-specific options require an explicit provider",
       );
     }
 
-    return { url, outputDir, provider };
+    return {
+      action: "download",
+      request: { url, outputDir, provider },
+    };
   }
 
   if (provider === "aria2c") {
-    if (outputTemplate) {
-      throw new CliUsageError("--template requires --provider yt-dlp");
+    if (
+      outputTemplate ||
+      maxResolution !== undefined ||
+      writeMetadata ||
+      metadataOnly ||
+      hasMetadataOptions ||
+      cookiesFile ||
+      username ||
+      sessionFile
+    ) {
+      throw new CliUsageError(
+        "metadata and provider options are not supported by aria2c",
+      );
     }
 
-    return { url, outputDir, provider, fileName };
+    return {
+      action: "download",
+      request: { url, outputDir, provider, fileName },
+    };
   }
 
   if (fileName) {
     throw new CliUsageError("--out requires --provider aria2c");
   }
 
-  return { url, outputDir, provider, outputTemplate };
+  if (provider === "yt-dlp") {
+    if (username || sessionFile) {
+      throw new CliUsageError(
+        "--username and --session-file require --provider instaloader",
+      );
+    }
+
+    const metadataFields = metadataFieldNames
+      ? readYtDlpMetadataFields(metadataFieldNames)
+      : undefined;
+
+    if (metadataFields?.includes("comments") && !includeComments) {
+      throw new CliUsageError(
+        "the comments metadata field requires --comments",
+      );
+    }
+
+    if (metadataOnly) {
+      if (outputTemplate || maxResolution !== undefined) {
+        throw new CliUsageError(
+          "--metadata-only does not accept --template or --resolution",
+        );
+      }
+
+      return {
+        action: "metadata",
+        provider,
+        request: {
+          url,
+          outputDir,
+          metadataFields,
+          includeComments,
+          commentLimit,
+          cookiesFile,
+        },
+      };
+    }
+
+    return {
+      action: "download",
+      request: {
+        url,
+        outputDir,
+        provider,
+        outputTemplate,
+        maxResolution,
+        writeMetadata,
+        metadataFields,
+        includeComments,
+        commentLimit,
+        cookiesFile,
+      },
+    };
+  }
+
+  if (
+    outputTemplate ||
+    maxResolution !== undefined ||
+    includeComments ||
+    commentLimit !== undefined ||
+    cookiesFile
+  ) {
+    throw new CliUsageError(
+      "yt-dlp options require --provider yt-dlp",
+    );
+  }
+
+  const metadataFields = metadataFieldNames
+    ? readInstaloaderMetadataFields(metadataFieldNames)
+    : undefined;
+
+  if (metadataOnly) {
+    return {
+      action: "metadata",
+      provider,
+      request: {
+        url,
+        outputDir,
+        metadataFields,
+        username,
+        sessionFile,
+      },
+    };
+  }
+
+  return {
+    action: "download",
+    request: {
+      url,
+      outputDir,
+      provider,
+      writeMetadata,
+      metadataFields,
+      username,
+      sessionFile,
+    },
+  };
 }
 
 function readProvider(value: string): DownloadProvider {
-  if (value === "auto" || value === "aria2c" || value === "yt-dlp") {
+  if (
+    value === "auto" ||
+    value === "aria2c" ||
+    value === "yt-dlp" ||
+    value === "instaloader"
+  ) {
     return value;
   }
 
   throw new CliUsageError(`unknown provider: ${value}`);
+}
+
+function readMetadataFieldNames(value: string): string[] {
+  const values = [
+    ...new Set(value.split(",").map((field) => field.trim())),
+  ].filter(Boolean);
+
+  if (values.length === 0) {
+    throw new CliUsageError("--meta requires at least one metadata field");
+  }
+
+  return values;
+}
+
+function readYtDlpMetadataFields(
+  values: readonly string[],
+): YtDlpMetadataField[] {
+  const fields: YtDlpMetadataField[] = [];
+
+  for (const value of values) {
+    if (!(ytDlpMetadataFields as readonly string[]).includes(value)) {
+      throw new CliUsageError(`unknown yt-dlp metadata field: ${value}`);
+    }
+
+    fields.push(value as YtDlpMetadataField);
+  }
+
+  return fields;
+}
+
+function readInstaloaderMetadataFields(
+  values: readonly string[],
+): InstaloaderMetadataField[] {
+  const fields: InstaloaderMetadataField[] = [];
+
+  for (const value of values) {
+    if (!(instaloaderMetadataFields as readonly string[]).includes(value)) {
+      throw new CliUsageError(
+        `unknown Instaloader metadata field: ${value}`,
+      );
+    }
+
+    fields.push(value as InstaloaderMetadataField);
+  }
+
+  return fields;
+}
+
+function readPositiveInteger(value: string, option: string): number {
+  const parsed = Number(value);
+
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new CliUsageError(`${option} must be a positive integer`);
+  }
+
+  return parsed;
 }
 
 function readOptionValue(

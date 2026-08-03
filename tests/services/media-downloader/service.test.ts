@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   defaultAria2cConfig,
+  defaultInstaloaderConfig,
   defaultYtDlpConfig,
   MediaDownloaderService,
   selectDownloadProvider,
@@ -19,6 +20,19 @@ describe("MediaDownloaderService", () => {
 
     expect(result.provider).toBe("yt-dlp");
     expect(calls).toEqual(["yt-dlp"]);
+  });
+
+  test("routes Instagram posts to Instaloader", async () => {
+    const calls: string[] = [];
+    const service = createService(calls);
+
+    const result = await service.download({
+      url: "https://www.instagram.com/p/ABC123/",
+      provider: "auto",
+    });
+
+    expect(result.provider).toBe("instaloader");
+    expect(calls).toEqual(["instaloader"]);
   });
 
   test("routes ordinary URLs to aria2c", async () => {
@@ -47,6 +61,12 @@ describe("MediaDownloaderService", () => {
         provider: "yt-dlp",
       }),
     ).toBe("yt-dlp");
+    expect(
+      selectDownloadProvider({
+        url: "https://example.com/file.zip",
+        provider: "instaloader",
+      }),
+    ).toBe("instaloader");
   });
 });
 
@@ -85,6 +105,34 @@ function createService(calls: string[]): MediaDownloaderService {
           durationMs: 1,
         };
       },
+      getMetadata: async () => ({
+        provider: "yt-dlp",
+        metadata: {},
+        durationMs: 1,
+      }),
+    },
+    {
+      config: defaultInstaloaderConfig,
+      diagnose: async () => ({
+        name: "instaloader",
+        ok: true,
+        configuredBinary: "instaloader",
+        warnings: [],
+      }),
+      download: async () => {
+        calls.push("instaloader");
+        return {
+          provider: "instaloader",
+          outputDir: "/downloads",
+          outputPaths: ["/downloads/post.jpg"],
+          durationMs: 1,
+        };
+      },
+      getMetadata: async () => ({
+        provider: "instaloader",
+        metadata: {},
+        durationMs: 1,
+      }),
     },
   );
 }

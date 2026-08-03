@@ -1,7 +1,9 @@
 import {
   defaultAria2cConfig,
+  defaultInstaloaderConfig,
   defaultYtDlpConfig,
   type Aria2cConfig,
+  type InstaloaderConfig,
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import { readEnvironment, type Environment } from "./env.ts";
@@ -9,6 +11,7 @@ import { readEnvironment, type Environment } from "./env.ts";
 export type AppConfig = {
   mediaDownloader: {
     aria2c: Aria2cConfig;
+    instaloader: InstaloaderConfig;
     ytDlp: YtDlpConfig;
   };
 };
@@ -24,9 +27,21 @@ export function createAppConfig(environment?: Environment): AppConfig {
         downloadDir: parsed.downloadDir ?? defaultAria2cConfig.downloadDir,
         timeoutMs: parsed.aria2cTimeoutMs ?? defaultAria2cConfig.timeoutMs,
       },
+      instaloader: {
+        ...defaultInstaloaderConfig,
+        binary:
+          parsed.instaloaderBinary ?? defaultInstaloaderConfig.binary,
+        downloadDir:
+          parsed.downloadDir ?? defaultInstaloaderConfig.downloadDir,
+        sessionFile: parsed.instaloaderSessionFile,
+        timeoutMs:
+          parsed.instaloaderTimeoutMs ?? defaultInstaloaderConfig.timeoutMs,
+        username: parsed.instaloaderUsername,
+      },
       ytDlp: {
         ...defaultYtDlpConfig,
         binary: parsed.ytDlpBinary ?? defaultYtDlpConfig.binary,
+        cookiesFile: parsed.ytDlpCookiesFile,
         downloadDir: parsed.downloadDir ?? defaultYtDlpConfig.downloadDir,
         timeoutMs: parsed.ytDlpTimeoutMs ?? defaultYtDlpConfig.timeoutMs,
       },

@@ -1,6 +1,10 @@
 import {
   Aria2cNotFoundError,
   Aria2cProcessError,
+  InstaloaderAuthenticationError,
+  InstaloaderNotFoundError,
+  InstaloaderOutputError,
+  InstaloaderProcessError,
   YtDlpNotFoundError,
   YtDlpProcessError,
 } from "@src/services/media-downloader/index.ts";
@@ -26,9 +30,19 @@ export function handleCliError(error: unknown, usage: string): number {
     return 127;
   }
 
+  if (error instanceof InstaloaderNotFoundError) {
+    console.error(error.message);
+    console.error(
+      "Install Instaloader and ensure instaloader is available on PATH.",
+    );
+    return 127;
+  }
+
   if (
     error instanceof Aria2cProcessError ||
-    error instanceof YtDlpProcessError
+    error instanceof YtDlpProcessError ||
+    error instanceof InstaloaderProcessError ||
+    error instanceof InstaloaderAuthenticationError
   ) {
     console.error(error.message);
 
@@ -36,6 +50,11 @@ export function handleCliError(error: unknown, usage: string): number {
       console.error(error.stderr.trim());
     }
 
+    return 1;
+  }
+
+  if (error instanceof InstaloaderOutputError) {
+    console.error(error.message);
     return 1;
   }
 

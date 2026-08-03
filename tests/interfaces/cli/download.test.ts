@@ -1,26 +1,29 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseDownloadRequest } from "@src/interfaces/cli/commands/download.ts";
+import { parseDownloadCommand } from "@src/interfaces/cli/commands/download.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
-describe("parseDownloadRequest", () => {
+describe("parseDownloadCommand", () => {
   test("parses an automatic download", () => {
     expect(
-      parseDownloadRequest([
+      parseDownloadCommand([
         "https://example.com/file.zip",
         "--dir",
         "storage/files",
       ]),
     ).toEqual({
-      url: "https://example.com/file.zip",
-      outputDir: "storage/files",
-      provider: "auto",
+      action: "download",
+      request: {
+        url: "https://example.com/file.zip",
+        outputDir: "storage/files",
+        provider: "auto",
+      },
     });
   });
 
   test("parses aria2c literal output names", () => {
     expect(
-      parseDownloadRequest([
+      parseDownloadCommand([
         "https://example.com/file.zip",
         "--provider",
         "aria2c",
@@ -28,41 +31,192 @@ describe("parseDownloadRequest", () => {
         "file.zip",
       ]),
     ).toEqual({
-      url: "https://example.com/file.zip",
-      outputDir: undefined,
-      provider: "aria2c",
-      fileName: "file.zip",
+      action: "download",
+      request: {
+        url: "https://example.com/file.zip",
+        outputDir: undefined,
+        provider: "aria2c",
+        fileName: "file.zip",
+      },
     });
   });
 
-  test("parses yt-dlp output templates", () => {
+  test("parses yt-dlp downloads with metadata", () => {
     expect(
-      parseDownloadRequest([
+      parseDownloadCommand([
         "https://www.youtube.com/watch?v=video",
         "--provider",
         "yt-dlp",
         "--template",
         "%(title)s.%(ext)s",
+        "--resolution",
+        "720",
+        "--with-metadata",
+        "--meta",
+        "title,uploader",
+        "--comments",
+        "--comment-limit",
+        "25",
+        "--cookies-file",
+        "storage/private/cookies.txt",
       ]),
     ).toEqual({
-      url: "https://www.youtube.com/watch?v=video",
-      outputDir: undefined,
-      provider: "yt-dlp",
-      outputTemplate: "%(title)s.%(ext)s",
+      action: "download",
+      request: {
+        url: "https://www.youtube.com/watch?v=video",
+        outputDir: undefined,
+        provider: "yt-dlp",
+        outputTemplate: "%(title)s.%(ext)s",
+        maxResolution: 720,
+        writeMetadata: true,
+        metadataFields: ["title", "uploader"],
+        includeComments: true,
+        commentLimit: 25,
+        cookiesFile: "storage/private/cookies.txt",
+      },
     });
   });
 
-  test("rejects provider-specific naming in automatic mode", () => {
+  test("parses yt-dlp metadata-only extraction with an output directory", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--provider",
+        "yt-dlp",
+        "--metadata-only",
+        "--dir",
+        "storage/metadata",
+        "--meta",
+        "id,title,formats",
+      ]),
+    ).toEqual({
+      action: "metadata",
+      provider: "yt-dlp",
+      request: {
+        url: "https://www.youtube.com/watch?v=video",
+        outputDir: "storage/metadata",
+        metadataFields: ["id", "title", "formats"],
+        includeComments: false,
+        commentLimit: undefined,
+        cookiesFile: undefined,
+      },
+    });
+  });
+
+  test("parses Instaloader downloads with an existing session", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.instagram.com/p/ABC123/",
+        "--provider",
+        "instaloader",
+        "--dir",
+        "storage/instagram",
+        "--with-metadata",
+        "--meta",
+        "shortcode,caption,media",
+        "--username",
+        "person",
+        "--session-file",
+        "storage/private/instagram.session",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.instagram.com/p/ABC123/",
+        outputDir: "storage/instagram",
+        provider: "instaloader",
+        writeMetadata: true,
+        metadataFields: ["shortcode", "caption", "media"],
+        username: "person",
+        sessionFile: "storage/private/instagram.session",
+      },
+    });
+  });
+
+  test("parses Instaloader metadata-only extraction with an output directory", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.instagram.com/reel/ABC123/",
+        "--provider",
+        "instaloader",
+        "--metadata-only",
+        "--dir",
+        "storage/instagram-metadata",
+        "--meta",
+        "shortcode,ownerUsername,mediaCount",
+      ]),
+    ).toEqual({
+      action: "metadata",
+      provider: "instaloader",
+      request: {
+        url: "https://www.instagram.com/reel/ABC123/",
+        outputDir: "storage/instagram-metadata",
+        metadataFields: ["shortcode", "ownerUsername", "mediaCount"],
+        username: undefined,
+        sessionFile: undefined,
+      },
+    });
+  });
+
+  test("rejects provider-specific options in automatic mode", () => {
     expect(() =>
-      parseDownloadRequest([
-        "https://example.com/file.zip",
-        "--out",
-        "file.zip",
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--metadata-only",
+      ]),
+    ).toThrow(CliUsageError);
+  });
+
+  test("rejects comments without metadata output", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--provider",
+        "yt-dlp",
+        "--comments",
+      ]),
+    ).toThrow(CliUsageError);
+  });
+
+  test("requires --comments when selecting comments", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--provider",
+        "yt-dlp",
+        "--metadata-only",
+        "--meta",
+        "title,comments",
+      ]),
+    ).toThrow(CliUsageError);
+  });
+
+  test("requires Instaloader username and session together", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.instagram.com/p/ABC123/",
+        "--provider",
+        "instaloader",
+        "--username",
+        "person",
+      ]),
+    ).toThrow(CliUsageError);
+  });
+
+  test("rejects provider-specific metadata fields", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.instagram.com/p/ABC123/",
+        "--provider",
+        "instaloader",
+        "--metadata-only",
+        "--meta",
+        "title,formats",
       ]),
     ).toThrow(CliUsageError);
   });
 
   test("rejects a missing URL", () => {
-    expect(() => parseDownloadRequest([])).toThrow(CliUsageError);
+    expect(() => parseDownloadCommand([])).toThrow(CliUsageError);
   });
 });

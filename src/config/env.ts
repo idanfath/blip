@@ -4,7 +4,12 @@ export type ParsedEnvironment = {
   aria2cBinary?: string;
   aria2cTimeoutMs?: number;
   downloadDir?: string;
+  instaloaderBinary?: string;
+  instaloaderSessionFile?: string;
+  instaloaderTimeoutMs?: number;
+  instaloaderUsername?: string;
   ytDlpBinary?: string;
+  ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
 };
 
@@ -18,7 +23,23 @@ export function readEnvironment(
       "BLIP_ARIA2C_TIMEOUT_MS",
     ),
     downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
+    instaloaderBinary: readOptionalString(
+      environment.BLIP_INSTALOADER_BINARY,
+    ),
+    instaloaderSessionFile: readOptionalString(
+      environment.BLIP_INSTALOADER_SESSION_FILE,
+    ),
+    instaloaderTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_INSTALOADER_TIMEOUT_MS,
+      "BLIP_INSTALOADER_TIMEOUT_MS",
+    ),
+    instaloaderUsername: readOptionalString(
+      environment.BLIP_INSTALOADER_USERNAME,
+    ),
     ytDlpBinary: readOptionalString(environment.BLIP_YTDLP_BINARY),
+    ytDlpCookiesFile: readOptionalString(
+      environment.BLIP_YTDLP_COOKIES_FILE,
+    ),
     ytDlpTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_YTDLP_TIMEOUT_MS,
       "BLIP_YTDLP_TIMEOUT_MS",
