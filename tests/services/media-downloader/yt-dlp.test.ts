@@ -93,6 +93,7 @@ describe("YtDlpProvider", () => {
         "--print",
         "after_move:__BLIP_PATH__%(filepath)s",
         "--no-simulate",
+        "--",
         "https://www.youtube.com/watch?v=video",
       ],
       timeoutMs: 1234,
@@ -127,14 +128,20 @@ describe("YtDlpProvider", () => {
 
   test("extracts metadata and tolerates missing fields", async () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-info-");
-    const provider = createProvider(outputDir, async () =>
-      successfulResult(JSON.stringify({ id: "video", title: "Title" })),
-    );
+    let args: readonly string[] = [];
+    const provider = createProvider(outputDir, async (_command, invocationArgs) => {
+      args = invocationArgs;
+      return successfulResult(JSON.stringify({ id: "video", title: "Title" }));
+    });
 
     const result = await provider.getMetadata({
       url: "https://www.youtube.com/watch?v=video",
     });
 
+    expect(args.slice(-2)).toEqual([
+      "--",
+      "https://www.youtube.com/watch?v=video",
+    ]);
     expect(result.metadata).toEqual({ id: "video", title: "Title" });
   });
 
@@ -293,6 +300,25 @@ describe("YtDlpProvider", () => {
       provider.getMetadata({
         url: "https://www.youtube.com/@example/videos",
       }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(spawned).toBe(false);
+  });
+
+  test("rejects option-shaped URLs before spawning", async () => {
+    let spawned = false;
+    const provider = new YtDlpProvider(defaultYtDlpConfig, {
+      which: () => "/usr/bin/yt-dlp",
+      runProcess: async () => {
+        spawned = true;
+        return successfulResult();
+      },
+    });
+
+    await expect(provider.download({ url: "--version" })).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    await expect(
+      provider.getMetadata({ url: "--version" }),
     ).rejects.toBeInstanceOf(TypeError);
     expect(spawned).toBe(false);
   });

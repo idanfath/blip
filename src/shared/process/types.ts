@@ -1,6 +1,7 @@
 export type RunProcessOptions = {
   cwd?: string;
   env?: Record<string, string | undefined>;
+  maxOutputBytes?: number;
   timeoutMs?: number;
 };
 

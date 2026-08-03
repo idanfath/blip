@@ -28,4 +28,30 @@ describe("createAppConfig", () => {
       timeoutMs: 45000,
     });
   });
+
+  test("loads Discord webhook configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_DISCORD_WEBHOOK_URL: " https://discord.com/api/webhooks/id/token ",
+      BLIP_DISCORD_TIMEOUT_MS: "5000",
+    });
+
+    expect(config.notifier.discord).toEqual({
+      webhookUrl: "https://discord.com/api/webhooks/id/token",
+      timeoutMs: 5000,
+    });
+  });
+
+  test("loads Telegram bot configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_TELEGRAM_BOT_TOKEN: " test-credential ",
+      BLIP_TELEGRAM_CHAT_ID: " 456 ",
+      BLIP_TELEGRAM_TIMEOUT_MS: "7000",
+    });
+
+    expect(config.notifier.telegram).toEqual({
+      botToken: "test-credential",
+      chatId: "456",
+      timeoutMs: 7000,
+    });
+  });
 });

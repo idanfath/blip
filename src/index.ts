@@ -7,3 +7,4 @@ export type {
   ParsedEnvironment,
 } from "./config/index.ts";
 export * from "./services/media-downloader/index.ts";
+export * from "./services/notifier/index.ts";

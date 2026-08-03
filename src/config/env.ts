@@ -3,11 +3,16 @@ export type Environment = Record<string, string | undefined>;
 export type ParsedEnvironment = {
   aria2cBinary?: string;
   aria2cTimeoutMs?: number;
+  discordTimeoutMs?: number;
+  discordWebhookUrl?: string;
   downloadDir?: string;
   instaloaderBinary?: string;
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  telegramTimeoutMs?: number;
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
@@ -22,6 +27,13 @@ export function readEnvironment(
       environment.BLIP_ARIA2C_TIMEOUT_MS,
       "BLIP_ARIA2C_TIMEOUT_MS",
     ),
+    discordTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_DISCORD_TIMEOUT_MS,
+      "BLIP_DISCORD_TIMEOUT_MS",
+    ),
+    discordWebhookUrl: readOptionalString(
+      environment.BLIP_DISCORD_WEBHOOK_URL,
+    ),
     downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
     instaloaderBinary: readOptionalString(
       environment.BLIP_INSTALOADER_BINARY,
@@ -35,6 +47,14 @@ export function readEnvironment(
     ),
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
+    ),
+    telegramBotToken: readOptionalString(
+      environment.BLIP_TELEGRAM_BOT_TOKEN,
+    ),
+    telegramChatId: readOptionalString(environment.BLIP_TELEGRAM_CHAT_ID),
+    telegramTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_TELEGRAM_TIMEOUT_MS,
+      "BLIP_TELEGRAM_TIMEOUT_MS",
     ),
     ytDlpBinary: readOptionalString(environment.BLIP_YTDLP_BINARY),
     ytDlpCookiesFile: readOptionalString(

@@ -105,6 +105,7 @@ export class YtDlpProvider {
       "--print",
       `after_move:${outputPathPrefix}%(filepath)s`,
       "--no-simulate",
+      "--",
       url,
     );
 
@@ -150,7 +151,7 @@ export class YtDlpProvider {
     }
 
     addCommentArgs(args, request.includeComments === true, commentLimit);
-    args.push("--dump-single-json", url);
+    args.push("--dump-single-json", "--", url);
 
     const processResult = await this.execute(binary, args, cookiePath);
     const rawMetadata = parseMetadataJson(
@@ -639,6 +640,18 @@ function validateUrl(value: string): string {
 
   if (!url) {
     throw new TypeError("media URL is required");
+  }
+
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new TypeError("media URL must be a valid HTTP or HTTPS URL");
+  }
+
+  if (!parsed.hostname || !["http:", "https:"].includes(parsed.protocol)) {
+    throw new TypeError("media URL must use HTTP or HTTPS");
   }
 
   if (isKnownYouTubeCollectionUrl(url)) {

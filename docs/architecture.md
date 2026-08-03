@@ -120,6 +120,28 @@ Playlist and channel processing is not part of the current public capability. Kn
 
 Instagram collection processing is also outside the current public capability. Instaloader accepts only one `/p/`, `/reel/`, or `/tv/` URL. Profiles, hashtags, stories, highlights, feeds, and saved-post collections are rejected before spawning. Carousel posts remain valid and may return several output paths.
 
+### Notifier providers
+
+The notifier capability exposes Discord webhook and Telegram bot providers directly, plus a service for broadcast and explicit multi-provider delivery:
+
+```ts
+await blip.notifier.send({ content: "Download complete" });
+await blip.notifier.send({
+  content: "Download complete",
+  providers: ["discord", "telegram"],
+});
+await blip.notifier.telegram.send({
+  content: "Download complete",
+  chatId: "123456789",
+});
+```
+
+Omitted providers and `auto` mean every fully configured provider. Explicit provider lists are validated before dispatch, and automatic mode skips unconfigured providers. All selected providers are attempted concurrently. A partial failure returns provider-level outcomes through `NotificationSendError`; it does not retry through another provider or roll back successful deliveries.
+
+The CLI exposes the same behavior through `blip notify <message>`. Automatic and multi-provider sends accept only common fields. Discord presentation overrides and Telegram chat overrides require exactly one explicit compatible provider. Webhook URLs and bot credentials come from application configuration and are not accepted as command arguments.
+
+HTTP timeout and caller-cancellation composition live in `src/shared/http/fetch-with-timeout.ts`. Provider-specific payloads, status handling, authentication, and error wording stay inside each provider.
+
 ## Workflows
 
 A workflow represents one user goal requiring several services.
@@ -144,6 +166,10 @@ Examples:
 - MIME helpers;
 - `fetch` timeout handling;
 - common dependency errors.
+
+Subprocess capture is limited to 16 MiB across stdout and stderr by default.
+Callers may override it with `maxOutputBytes`. Termination caused by a timeout or
+output limit sends SIGTERM first, then SIGKILL after a one-second grace period.
 
 Code used by only one service stays in that service. Move it to `shared/` after reuse is real, not anticipated.
 

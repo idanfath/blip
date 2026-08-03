@@ -30,6 +30,54 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning. Dependency checks do not run during module import.
 
+## Notify
+
+Configure Discord with `BLIP_DISCORD_WEBHOOK_URL`. Configure Telegram with `BLIP_TELEGRAM_BOT_TOKEN` and `BLIP_TELEGRAM_CHAT_ID`.
+
+Without `--provider`, Blip sends to every fully configured provider:
+
+```bash
+bun run blip notify "Download complete"
+```
+
+Select one provider or several comma-separated providers:
+
+```bash
+bun run blip notify "Download complete" --provider telegram
+bun run blip notify "Download complete" --provider discord,telegram
+```
+
+`--provider auto` is equivalent to omitting the option. Automatic and multi-provider sends accept only the common message. Provider-specific options require exactly one explicit provider:
+
+```bash
+bun run blip notify "Download complete" \
+  --provider discord \
+  --username Blip \
+  --avatar-url https://example.com/avatar.png
+
+bun run blip notify "Download complete" \
+  --provider telegram \
+  --chat-id 123456789
+```
+
+Use the service or direct provider APIs from TypeScript:
+
+```ts
+const blip = createBlip();
+
+await blip.notifier.send({ content: "Download complete" });
+await blip.notifier.send({
+  content: "Download complete",
+  providers: ["discord", "telegram"],
+});
+await blip.notifier.telegram.send({
+  content: "Download complete",
+  chatId: "123456789",
+});
+```
+
+Webhook URLs and bot credentials are read by root configuration, never accepted as CLI arguments, and never included in provider errors. Both providers use the shared HTTP timeout helper and native `fetch`.
+
 ## Download
 
 Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
@@ -39,6 +87,8 @@ bun run blip download https://example.com/file.zip
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID"
 bun run blip download "https://www.instagram.com/p/SHORTCODE/"
 ```
+
+yt-dlp accepts HTTP and HTTPS URLs. aria2c accepts HTTP, HTTPS, FTP, and SFTP URLs. Invalid URLs are rejected before starting either process.
 
 Choose a provider explicitly:
 
@@ -253,6 +303,11 @@ BLIP_DOWNLOAD_DIR                shared download directory, default: storage/dow
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
+BLIP_DISCORD_WEBHOOK_URL         optional Discord webhook URL
+BLIP_DISCORD_TIMEOUT_MS          positive integer, default: 10000
+BLIP_TELEGRAM_BOT_TOKEN          optional Telegram bot credential
+BLIP_TELEGRAM_CHAT_ID            optional default Telegram chat ID
+BLIP_TELEGRAM_TIMEOUT_MS         positive integer, default: 10000
 ```
 
 ## Library usage
@@ -261,6 +316,10 @@ BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
 import { createBlip } from "./src/index.ts";
 
 const blip = createBlip();
+
+await blip.notifier.send({
+  content: "Blip is ready",
+});
 
 const automatic = await blip.mediaDownloader.download({
   url: "https://www.youtube.com/watch?v=VIDEO_ID",
@@ -324,6 +383,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-The media-downloader capability supports aria2c, yt-dlp, and Instaloader through direct provider APIs, deterministic automatic download selection, provider-specific metadata extraction, Instagram carousel downloads, bounded yt-dlp comments, optional cookie/session authentication, dependency diagnostics, configuration, and focused tests.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, plus Discord webhook and Telegram bot notifications through broadcast, explicit multi-provider, CLI, and direct provider APIs. Shared HTTP timeout handling uses native `fetch` and remains independent of provider payloads and errors.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

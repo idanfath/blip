@@ -1,0 +1,112 @@
+import { NotificationSendError } from "./errors.ts";
+import type { DiscordWebhookProvider } from "./providers/discord-webhook.ts";
+import type { TelegramBotProvider } from "./providers/telegram-bot.ts";
+import type {
+  NotificationDeliveryResult,
+  NotificationProvider,
+  NotificationProviderSelection,
+  NotificationRequest,
+  NotificationSendResult,
+} from "./types.ts";
+
+type DiscordCapability = Pick<DiscordWebhookProvider, "config" | "send">;
+type TelegramCapability = Pick<TelegramBotProvider, "config" | "send">;
+
+export class NotifierService {
+  constructor(
+    readonly discord: DiscordCapability,
+    readonly telegram: TelegramCapability,
+  ) {}
+
+  async send(request: NotificationRequest): Promise<NotificationSendResult> {
+    const providers = selectNotificationProviders(
+      request.providers,
+      Boolean(this.discord.config.webhookUrl),
+      Boolean(this.telegram.config.botToken && this.telegram.config.chatId),
+    );
+    const deliveries = await Promise.all(
+      providers.map((provider) => this.sendWithProvider(provider, request)),
+    );
+    const result = { deliveries };
+
+    if (deliveries.some((delivery) => !delivery.ok)) {
+      throw new NotificationSendError(result);
+    }
+
+    return result;
+  }
+
+  private async sendWithProvider(
+    provider: NotificationProvider,
+    request: NotificationRequest,
+  ): Promise<NotificationDeliveryResult> {
+    try {
+      if (provider === "discord") {
+        await this.discord.send({
+          content: request.content,
+          signal: request.signal,
+        });
+      } else {
+        await this.telegram.send({
+          content: request.content,
+          signal: request.signal,
+        });
+      }
+
+      return { provider, ok: true };
+    } catch (error) {
+      return {
+        provider,
+        ok: false,
+        error: error instanceof Error ? error.message : "unknown error",
+      };
+    }
+  }
+}
+
+export function selectNotificationProviders(
+  requested: readonly NotificationProviderSelection[] | undefined,
+  discordConfigured: boolean,
+  telegramConfigured: boolean,
+): NotificationProvider[] {
+  const selections = requested?.length
+    ? [...new Set(requested)]
+    : (["auto"] as NotificationProviderSelection[]);
+
+  if (selections.includes("auto")) {
+    if (selections.length !== 1) {
+      throw new TypeError("auto cannot be combined with notification providers");
+    }
+
+    const configured: NotificationProvider[] = [];
+
+    if (discordConfigured) {
+      configured.push("discord");
+    }
+
+    if (telegramConfigured) {
+      configured.push("telegram");
+    }
+
+    if (configured.length === 0) {
+      throw new Error("no notification providers are configured");
+    }
+
+    return configured;
+  }
+
+  const providers = selections.filter(
+    (provider): provider is NotificationProvider => provider !== "auto",
+  );
+  const unavailable = providers.filter((provider) =>
+    provider === "discord" ? !discordConfigured : !telegramConfigured,
+  );
+
+  if (unavailable.length > 0) {
+    throw new Error(
+      `notification provider is not configured: ${unavailable.join(", ")}`,
+    );
+  }
+
+  return providers;
+}

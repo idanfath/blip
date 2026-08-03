@@ -41,11 +41,7 @@ export class Aria2cProvider {
   }
 
   async download(request: Aria2cDownloadRequest): Promise<Aria2cDownloadResult> {
-    const url = request.url.trim();
-
-    if (!url) {
-      throw new TypeError("download URL is required");
-    }
+    const url = validateUrl(request.url);
 
     const fileName = request.fileName
       ? validateFileName(request.fileName)
@@ -65,7 +61,7 @@ export class Aria2cProvider {
       args.push(`--out=${fileName}`);
     }
 
-    args.push(url);
+    args.push("--", url);
 
     let result: ProcessResult;
 
@@ -168,6 +164,31 @@ export class Aria2cProvider {
 
     return resolvedPath;
   }
+}
+
+function validateUrl(value: string): string {
+  const url = value.trim();
+
+  if (!url) {
+    throw new TypeError("download URL is required");
+  }
+
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new TypeError("download URL must be a valid network URL");
+  }
+
+  if (
+    !parsed.hostname ||
+    !["http:", "https:", "ftp:", "sftp:"].includes(parsed.protocol)
+  ) {
+    throw new TypeError("download URL must use HTTP, HTTPS, FTP, or SFTP");
+  }
+
+  return url;
 }
 
 function validateFileName(fileName: string): string {

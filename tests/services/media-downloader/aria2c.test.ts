@@ -84,11 +84,28 @@ describe("Aria2cProvider", () => {
         "--summary-interval=0",
         "--console-log-level=notice",
         "--out=archive.zip",
+        "--",
         "https://example.com/file.zip",
       ],
       timeoutMs: 1234,
     });
     expect(result.outputPath).toBe(join(resolve(outputDir), "archive.zip"));
+  });
+
+  test("rejects option-shaped URLs before spawning", async () => {
+    let spawned = false;
+    const provider = new Aria2cProvider(defaultAria2cConfig, {
+      which: () => "/usr/bin/aria2c",
+      runProcess: async () => {
+        spawned = true;
+        return successfulResult();
+      },
+    });
+
+    await expect(provider.download({ url: "--version" })).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    expect(spawned).toBe(false);
   });
 });
 

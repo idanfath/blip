@@ -39,3 +39,4 @@ storage/*
 !storage/.gitkeep
 .tokensave/
 .chatgpt/
+.agents/

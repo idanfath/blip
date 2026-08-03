@@ -6,6 +6,12 @@ import {
   type InstaloaderConfig,
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
+import {
+  defaultDiscordWebhookConfig,
+  defaultTelegramBotConfig,
+  type DiscordWebhookConfig,
+  type TelegramBotConfig,
+} from "@src/services/notifier/index.ts";
 import { readEnvironment, type Environment } from "./env.ts";
 
 export type AppConfig = {
@@ -13,6 +19,10 @@ export type AppConfig = {
     aria2c: Aria2cConfig;
     instaloader: InstaloaderConfig;
     ytDlp: YtDlpConfig;
+  };
+  notifier: {
+    discord: DiscordWebhookConfig;
+    telegram: TelegramBotConfig;
   };
 };
 
@@ -44,6 +54,21 @@ export function createAppConfig(environment?: Environment): AppConfig {
         cookiesFile: parsed.ytDlpCookiesFile,
         downloadDir: parsed.downloadDir ?? defaultYtDlpConfig.downloadDir,
         timeoutMs: parsed.ytDlpTimeoutMs ?? defaultYtDlpConfig.timeoutMs,
+      },
+    },
+    notifier: {
+      discord: {
+        ...defaultDiscordWebhookConfig,
+        timeoutMs:
+          parsed.discordTimeoutMs ?? defaultDiscordWebhookConfig.timeoutMs,
+        webhookUrl: parsed.discordWebhookUrl,
+      },
+      telegram: {
+        ...defaultTelegramBotConfig,
+        botToken: parsed.telegramBotToken,
+        chatId: parsed.telegramChatId,
+        timeoutMs:
+          parsed.telegramTimeoutMs ?? defaultTelegramBotConfig.timeoutMs,
       },
     },
   };
