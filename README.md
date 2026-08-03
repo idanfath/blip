@@ -28,7 +28,53 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning. Dependency checks do not run during module import.
+The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning.
+
+Doctor also reports local configuration status for Serper, Tavily, Discord, and Telegram without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. A selected search provider without its key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+
+## Search
+
+Configure Serper with `BLIP_SERPER_API_KEY` or Tavily with `BLIP_TAVILY_API_KEY`. When both are configured, set `BLIP_SEARCH_PROVIDER` or select a provider explicitly.
+
+Search with the configured or sole available provider:
+
+```bash
+bun run blip search "latest Bun release"
+```
+
+Select a provider and result limit:
+
+```bash
+bun run blip search "latest Bun release" \
+  --provider tavily \
+  --limit 10
+```
+
+Write the normalized result as JSON:
+
+```bash
+bun run blip search "latest Bun release" \
+  --out storage/search/bun.json
+```
+
+Existing files are preserved unless `--force` is supplied with `--out`.
+
+The same capability is available through TypeScript:
+
+```ts
+const result = await blip.search.search({
+  query: "latest Bun release",
+  provider: "serper",
+  maxResults: 10,
+});
+
+const direct = await blip.search.tavily.search({
+  query: "latest Bun release",
+  maxResults: 5,
+});
+```
+
+The initial search capability uses only Serper's and Tavily's basic web-search endpoints. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and optional Serper date text. Blip does not merge providers, retry through another provider, or expose either provider's other endpoints yet.
 
 ## QR
 
@@ -340,6 +386,11 @@ BLIP_DOWNLOAD_DIR                shared download directory, default: storage/dow
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
+BLIP_SEARCH_PROVIDER             optional default: serper or tavily
+BLIP_SERPER_API_KEY              optional Serper credential
+BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
+BLIP_TAVILY_API_KEY              optional Tavily credential
+BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
 BLIP_DISCORD_WEBHOOK_URL         optional Discord webhook URL
 BLIP_DISCORD_TIMEOUT_MS          positive integer, default: 10000
 BLIP_TELEGRAM_BOT_TOKEN          optional Telegram bot credential
@@ -360,6 +411,11 @@ await blip.notifier.send({
 
 await blip.qr.generate({
   content: "https://example.com",
+});
+
+const search = await blip.search.search({
+  query: "latest Bun release",
+  maxResults: 5,
 });
 
 const automatic = await blip.mediaDownloader.download({
@@ -424,6 +480,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, and local QR generation for terminal or PNG output. Shared HTTP timeout handling uses native `fetch` and remains independent of provider payloads and errors.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, and basic web search through Serper or Tavily. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

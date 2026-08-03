@@ -12,6 +12,11 @@ import {
   type DiscordWebhookConfig,
   type TelegramBotConfig,
 } from "@src/services/notifier/index.ts";
+import {
+  defaultSerperConfig,
+  defaultTavilyConfig,
+  type SearchConfig,
+} from "@src/services/search/index.ts";
 import { readEnvironment, type Environment } from "./env.ts";
 
 export type AppConfig = {
@@ -24,6 +29,7 @@ export type AppConfig = {
     discord: DiscordWebhookConfig;
     telegram: TelegramBotConfig;
   };
+  search: SearchConfig;
 };
 
 export function createAppConfig(environment?: Environment): AppConfig {
@@ -69,6 +75,21 @@ export function createAppConfig(environment?: Environment): AppConfig {
         chatId: parsed.telegramChatId,
         timeoutMs:
           parsed.telegramTimeoutMs ?? defaultTelegramBotConfig.timeoutMs,
+      },
+    },
+    search: {
+      defaultProvider: parsed.searchProvider,
+      serper: {
+        ...defaultSerperConfig,
+        apiKey: parsed.serperApiKey,
+        timeoutMs:
+          parsed.serperTimeoutMs ?? defaultSerperConfig.timeoutMs,
+      },
+      tavily: {
+        ...defaultTavilyConfig,
+        apiKey: parsed.tavilyApiKey,
+        timeoutMs:
+          parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
       },
     },
   };

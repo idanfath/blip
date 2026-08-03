@@ -54,4 +54,32 @@ describe("createAppConfig", () => {
       timeoutMs: 7000,
     });
   });
+
+  test("loads search provider configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_SEARCH_PROVIDER: " tavily ",
+      BLIP_SERPER_API_KEY: " serper-secret ",
+      BLIP_SERPER_TIMEOUT_MS: "8000",
+      BLIP_TAVILY_API_KEY: " tavily-secret ",
+      BLIP_TAVILY_TIMEOUT_MS: "9000",
+    });
+
+    expect(config.search).toEqual({
+      defaultProvider: "tavily",
+      serper: {
+        apiKey: "serper-secret",
+        timeoutMs: 8000,
+      },
+      tavily: {
+        apiKey: "tavily-secret",
+        timeoutMs: 9000,
+      },
+    });
+  });
+
+  test("rejects an unknown default search provider", () => {
+    expect(() =>
+      createAppConfig({ BLIP_SEARCH_PROVIDER: "other" }),
+    ).toThrow("BLIP_SEARCH_PROVIDER must be serper or tavily");
+  });
 });

@@ -29,9 +29,8 @@ describe("QrService", () => {
   test("renders PNG bytes with the installed encoder", async () => {
     let png: Uint8Array | undefined;
     const service = new QrService({
-      ensureDirectory: async () => {},
       writeOutputFile: async (_path, contents) => {
-        png = contents;
+        png = contents as Uint8Array;
       },
     });
 

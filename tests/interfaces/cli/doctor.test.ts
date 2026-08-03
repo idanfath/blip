@@ -1,0 +1,118 @@
+import { describe, expect, test } from "bun:test";
+
+import { createAppConfig } from "@src/config/index.ts";
+import {
+  diagnoseCredentials,
+  type CredentialDiagnostic,
+} from "@src/interfaces/cli/commands/doctor.ts";
+
+describe("diagnoseCredentials", () => {
+  test("warns when optional integrations are not configured", () => {
+    const diagnostics = diagnoseCredentials(createAppConfig({}));
+
+    expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
+      { name: "search", status: "warning" },
+      { name: "discord", status: "warning" },
+      { name: "telegram", status: "warning" },
+    ]);
+  });
+
+  test("fails when the default search provider is missing its key", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({ BLIP_SEARCH_PROVIDER: "serper" }),
+    );
+
+    expect(findDiagnostic(diagnostics, "search")).toMatchObject({
+      name: "search",
+      status: "failed",
+      message: "default search provider is missing its key: serper",
+    });
+  });
+
+  test("warns when both search providers are configured without a default", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_SERPER_API_KEY: "x",
+        BLIP_TAVILY_API_KEY: "y",
+      }),
+    );
+
+    expect(findDiagnostic(diagnostics, "search")).toMatchObject({
+      name: "search",
+      status: "warning",
+      message:
+        "multiple search providers are configured; set BLIP_SEARCH_PROVIDER or use --provider",
+    });
+  });
+
+  test("accepts a configured search default and Discord webhook", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_SEARCH_PROVIDER: "tavily",
+        BLIP_TAVILY_API_KEY: "x",
+        BLIP_DISCORD_WEBHOOK_URL: "https://example.com/hook",
+      }),
+    );
+
+    expect(findDiagnostic(diagnostics, "search").status).toBe("ok");
+    expect(findDiagnostic(diagnostics, "discord").status).toBe("ok");
+  });
+
+  test("fails partial Telegram configuration and accepts a complete pair", () => {
+    const tokenOnly = diagnoseCredentials(
+      createAppConfig({ BLIP_TELEGRAM_BOT_TOKEN: "x" }),
+    );
+    const chatOnly = diagnoseCredentials(
+      createAppConfig({ BLIP_TELEGRAM_CHAT_ID: "1" }),
+    );
+    const complete = diagnoseCredentials(
+      createAppConfig({
+        BLIP_TELEGRAM_BOT_TOKEN: "x",
+        BLIP_TELEGRAM_CHAT_ID: "1",
+      }),
+    );
+
+    expect(findDiagnostic(tokenOnly, "telegram")).toMatchObject({
+      name: "telegram",
+      status: "failed",
+      details: ["bot token: configured", "chat ID: missing"],
+    });
+    expect(findDiagnostic(chatOnly, "telegram")).toMatchObject({
+      name: "telegram",
+      status: "failed",
+      details: ["bot token: missing", "chat ID: configured"],
+    });
+    expect(findDiagnostic(complete, "telegram")).toMatchObject({
+      name: "telegram",
+      status: "ok",
+      details: ["bot token: configured", "chat ID: configured"],
+    });
+  });
+
+  test("never includes configured values in diagnostics", () => {
+    const configuredValue = "diagnostic-fixture-value";
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_SERPER_API_KEY: configuredValue,
+        BLIP_DISCORD_WEBHOOK_URL: configuredValue,
+        BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
+        BLIP_TELEGRAM_CHAT_ID: configuredValue,
+      }),
+    );
+
+    expect(JSON.stringify(diagnostics)).not.toContain(configuredValue);
+  });
+});
+
+function findDiagnostic(
+  diagnostics: readonly CredentialDiagnostic[],
+  name: CredentialDiagnostic["name"],
+): CredentialDiagnostic {
+  const diagnostic = diagnostics.find((value) => value.name === name);
+
+  if (!diagnostic) {
+    throw new Error(`missing diagnostic: ${name}`);
+  }
+
+  return diagnostic;
+}

@@ -1,5 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, extname, resolve } from "node:path";
+import {
+  isFileExistsError,
+  writeOutputFile,
+  type WriteOutputFileOptions,
+} from "@src/shared/files/write-output-file.ts";
+import { extname, resolve } from "node:path";
 
 import QRCode from "qrcode";
 
@@ -8,11 +12,10 @@ import type { GenerateQrRequest, GenerateQrResult } from "./types.ts";
 type QrServiceDependencies = {
   renderTerminal: (content: string) => Promise<string>;
   renderPng: (content: string) => Promise<Uint8Array>;
-  ensureDirectory: (path: string) => Promise<void>;
   writeOutputFile: (
     path: string,
-    contents: Uint8Array,
-    overwrite: boolean,
+    contents: string | Uint8Array,
+    options?: WriteOutputFileOptions,
   ) => Promise<void>;
 };
 
@@ -27,16 +30,7 @@ export class QrService {
       renderPng:
         dependencies.renderPng ??
         ((content) => QRCode.toBuffer(content, { type: "png" })),
-      ensureDirectory:
-        dependencies.ensureDirectory ??
-        (async (path) => {
-          await mkdir(path, { recursive: true });
-        }),
-      writeOutputFile:
-        dependencies.writeOutputFile ??
-        (async (path, contents, overwrite) => {
-          await writeFile(path, contents, { flag: overwrite ? "w" : "wx" });
-        }),
+      writeOutputFile: dependencies.writeOutputFile ?? writeOutputFile,
     };
   }
 
@@ -57,14 +51,10 @@ export class QrService {
     const outputPath = validateOutputPath(request.outputPath);
     const png = await this.dependencies.renderPng(content);
 
-    await this.dependencies.ensureDirectory(dirname(outputPath));
-
     try {
-      await this.dependencies.writeOutputFile(
-        outputPath,
-        png,
-        request.overwrite === true,
-      );
+      await this.dependencies.writeOutputFile(outputPath, png, {
+        overwrite: request.overwrite === true,
+      });
     } catch (error) {
       if (isFileExistsError(error)) {
         throw new Error(`QR output file already exists: ${outputPath}`);
@@ -92,12 +82,4 @@ function validateOutputPath(value: string): string {
   }
 
   return resolve(outputPath);
-}
-
-function isFileExistsError(error: unknown): error is NodeJS.ErrnoException {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "EEXIST"
-  );
 }

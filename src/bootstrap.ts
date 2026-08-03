@@ -11,6 +11,11 @@ import {
   TelegramBotProvider,
 } from "@src/services/notifier/index.ts";
 import { QrService } from "@src/services/qr/index.ts";
+import {
+  SearchService,
+  SerperProvider,
+  TavilyProvider,
+} from "@src/services/search/index.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
@@ -20,11 +25,18 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   );
   const discord = new DiscordWebhookProvider(config.notifier.discord);
   const telegram = new TelegramBotProvider(config.notifier.telegram);
+  const serper = new SerperProvider(config.search.serper);
+  const tavily = new TavilyProvider(config.search.tavily);
 
   return {
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
     notifier: new NotifierService(discord, telegram),
     qr: new QrService(),
+    search: new SearchService(
+      serper,
+      tavily,
+      config.search.defaultProvider,
+    ),
   };
 }
 

@@ -1,26 +1,140 @@
 import { createBlip } from "@src/bootstrap.ts";
+import { createAppConfig, type AppConfig } from "@src/config/index.ts";
 import type {
   Aria2cDiagnostic,
   InstaloaderDiagnostic,
   YtDlpDiagnostic,
 } from "@src/services/media-downloader/index.ts";
 
-export async function runDoctor(): Promise<number> {
-  const mediaDownloader = createBlip().mediaDownloader;
-  const diagnostics = await Promise.all([
-    mediaDownloader.aria2c.diagnose(),
-    mediaDownloader.ytDlp.diagnose(),
-    mediaDownloader.instaloader.diagnose(),
-  ]);
+export type CredentialDiagnostic = {
+  name: "search" | "discord" | "telegram";
+  status: "ok" | "warning" | "failed";
+  details: string[];
+  message?: string;
+};
 
-  for (const diagnostic of diagnostics) {
-    printDiagnostic(diagnostic);
+export async function runDoctor(): Promise<number> {
+  const config = createAppConfig();
+  const blip = createBlip(config);
+  const dependencyDiagnostics = await Promise.all([
+    blip.mediaDownloader.aria2c.diagnose(),
+    blip.mediaDownloader.ytDlp.diagnose(),
+    blip.mediaDownloader.instaloader.diagnose(),
+  ]);
+  const credentialDiagnostics = diagnoseCredentials(config);
+
+  for (const diagnostic of dependencyDiagnostics) {
+    printDependencyDiagnostic(diagnostic);
   }
 
-  return diagnostics.every((diagnostic) => diagnostic.ok) ? 0 : 1;
+  for (const diagnostic of credentialDiagnostics) {
+    printCredentialDiagnostic(diagnostic);
+  }
+
+  return dependencyDiagnostics.every((diagnostic) => diagnostic.ok) &&
+    credentialDiagnostics.every((diagnostic) => diagnostic.status !== "failed")
+    ? 0
+    : 1;
 }
 
-function printDiagnostic(
+export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
+  return [
+    diagnoseSearchCredentials(config),
+    diagnoseDiscordCredentials(config),
+    diagnoseTelegramCredentials(config),
+  ];
+}
+
+function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
+  const defaultProvider = config.search.defaultProvider;
+  const serperConfigured = Boolean(config.search.serper.apiKey?.trim());
+  const tavilyConfigured = Boolean(config.search.tavily.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `Serper key: ${formatConfigured(serperConfigured)}`,
+    `Tavily key: ${formatConfigured(tavilyConfigured)}`,
+  ];
+
+  if (
+    (defaultProvider === "serper" && !serperConfigured) ||
+    (defaultProvider === "tavily" && !tavilyConfigured)
+  ) {
+    return {
+      name: "search",
+      status: "failed",
+      details,
+      message: `default search provider is missing its key: ${defaultProvider}`,
+    };
+  }
+
+  if (!serperConfigured && !tavilyConfigured) {
+    return {
+      name: "search",
+      status: "warning",
+      details,
+      message: "no search provider keys are configured",
+    };
+  }
+
+  if (serperConfigured && tavilyConfigured && !defaultProvider) {
+    return {
+      name: "search",
+      status: "warning",
+      details,
+      message:
+        "multiple search providers are configured; set BLIP_SEARCH_PROVIDER or use --provider",
+    };
+  }
+
+  return { name: "search", status: "ok", details };
+}
+
+function diagnoseDiscordCredentials(config: AppConfig): CredentialDiagnostic {
+  const configured = Boolean(config.notifier.discord.webhookUrl?.trim());
+  const details = [`webhook URL: ${formatConfigured(configured)}`];
+
+  return configured
+    ? { name: "discord", status: "ok", details }
+    : {
+        name: "discord",
+        status: "warning",
+        details,
+        message: "Discord notifications are not configured",
+      };
+}
+
+function diagnoseTelegramCredentials(config: AppConfig): CredentialDiagnostic {
+  const tokenConfigured = Boolean(config.notifier.telegram.botToken?.trim());
+  const chatIdConfigured = Boolean(config.notifier.telegram.chatId?.trim());
+  const details = [
+    `bot token: ${formatConfigured(tokenConfigured)}`,
+    `chat ID: ${formatConfigured(chatIdConfigured)}`,
+  ];
+
+  if (tokenConfigured !== chatIdConfigured) {
+    return {
+      name: "telegram",
+      status: "failed",
+      details,
+      message: "Telegram bot token and chat ID must be configured together",
+    };
+  }
+
+  return tokenConfigured
+    ? { name: "telegram", status: "ok", details }
+    : {
+        name: "telegram",
+        status: "warning",
+        details,
+        message: "Telegram notifications are not configured",
+      };
+}
+
+function formatConfigured(configured: boolean): "configured" | "missing" {
+  return configured ? "configured" : "missing";
+}
+
+function printDependencyDiagnostic(
   diagnostic:
     | Aria2cDiagnostic
     | YtDlpDiagnostic
@@ -49,5 +163,18 @@ function printDiagnostic(
 
   if (!diagnostic.ok) {
     console.error(`Install ${diagnostic.name} and ensure it is available on PATH.`);
+  }
+}
+
+function printCredentialDiagnostic(diagnostic: CredentialDiagnostic): void {
+  console.log(`${diagnostic.name}: ${diagnostic.status}`);
+
+  for (const detail of diagnostic.details) {
+    console.log(`  ${detail}`);
+  }
+
+  if (diagnostic.message) {
+    const label = diagnostic.status === "failed" ? "error" : "warning";
+    console.error(`  ${label}: ${diagnostic.message}`);
   }
 }

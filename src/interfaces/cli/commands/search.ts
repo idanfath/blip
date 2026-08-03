@@ -1,0 +1,153 @@
+import { createBlip } from "@src/bootstrap.ts";
+import type {
+  SearchProvider,
+  SearchRequest,
+  SearchResult,
+} from "@src/services/search/index.ts";
+
+import { CliUsageError } from "../errors.ts";
+
+export type ParsedSearchCommand = SearchRequest;
+
+export async function runSearch(args: readonly string[]): Promise<number> {
+  const request = parseSearchCommand(args);
+  const result = await createBlip().search.search(request);
+
+  if (result.outputPath) {
+    console.log("search results written");
+    console.log(`  path: ${result.outputPath}`);
+    return 0;
+  }
+
+  process.stdout.write(formatSearchResult(result));
+  return 0;
+}
+
+export function parseSearchCommand(
+  args: readonly string[],
+): ParsedSearchCommand {
+  const query = args[0];
+
+  if (!query) {
+    throw new CliUsageError("search query is required");
+  }
+
+  let provider: SearchProvider | undefined;
+  let maxResults: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--provider") {
+      provider = readProvider(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--limit") {
+      maxResults = readResultLimit(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--force") {
+      overwrite = true;
+      continue;
+    }
+
+    throw new CliUsageError(`unknown option: ${option}`);
+  }
+
+  if (overwrite && outputPath === undefined) {
+    throw new CliUsageError("--force requires --out");
+  }
+
+  return {
+    query,
+    provider,
+    maxResults,
+    outputPath,
+    overwrite,
+  };
+}
+
+export function formatSearchResult(result: SearchResult): string {
+  const lines = [`search results (${result.provider})`];
+
+  if (result.results.length === 0) {
+    lines.push("", "no results");
+    return `${lines.join("\n")}\n`;
+  }
+
+  for (const item of result.results) {
+    lines.push(
+      "",
+      `${item.position}. ${sanitizeTerminalText(item.title)}`,
+      `   ${item.url}`,
+    );
+
+    if (item.snippet) {
+      lines.push(`   ${sanitizeTerminalText(item.snippet)}`);
+    }
+
+    const details: string[] = [];
+
+    if (item.score !== undefined) {
+      details.push(`score ${item.score}`);
+    }
+
+    if (item.publishedText) {
+      details.push(sanitizeTerminalText(item.publishedText));
+    }
+
+    if (details.length > 0) {
+      lines.push(`   ${details.join(" | ")}`);
+    }
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+function sanitizeTerminalText(value: string): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function readProvider(value: string): SearchProvider {
+  if (value !== "serper" && value !== "tavily") {
+    throw new CliUsageError(`unknown search provider: ${value}`);
+  }
+
+  return value;
+}
+
+function readResultLimit(value: string): number {
+  const parsed = Number(value);
+
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 20) {
+    throw new CliUsageError("--limit must be an integer from 1 to 20");
+  }
+
+  return parsed;
+}
+
+function readOptionValue(
+  args: readonly string[],
+  index: number,
+  option: string,
+): string {
+  const value = args[index];
+
+  if (!value) {
+    throw new CliUsageError(`${option} requires a value`);
+  }
+
+  return value;
+}

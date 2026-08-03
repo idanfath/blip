@@ -142,6 +142,28 @@ The CLI exposes the same behavior through `blip notify <message>`. Automatic and
 
 HTTP timeout and caller-cancellation composition live in `src/shared/http/fetch-with-timeout.ts`. Provider-specific payloads, status handling, authentication, and error wording stay inside each provider.
 
+### Search providers
+
+The search capability exposes Serper and Tavily directly and provides deterministic single-provider selection through `SearchService`:
+
+```ts
+await blip.search.search({
+  query: "latest Bun release",
+  provider: "serper",
+  maxResults: 10,
+});
+await blip.search.tavily.search({
+  query: "latest Bun release",
+  maxResults: 5,
+});
+```
+
+The initial capability calls only Serper's and Tavily's basic web-search endpoints. It normalizes titles, HTTP or HTTPS URLs, snippets, result positions, optional Tavily scores, and optional Serper date text. Knowledge graphs, generated answers, raw page content, images, vertical search, extraction, crawling, mapping, and research endpoints remain provider-specific future work.
+
+An explicit provider wins. Otherwise `BLIP_SEARCH_PROVIDER` is used. When no default is configured, the service selects the only provider with an API key; zero configured providers or two configured providers without a default are errors. Provider failures never trigger fallback, retries, merging, or deduplication through the other provider.
+
+The CLI exposes `blip search <query> [--provider serper|tavily] [--limit <1-20>] [--out <path>] [--force]`. Without `--out`, the interface formats normalized terminal output. With `--out`, the service writes normalized JSON and returns the resolved path. API keys come only from application configuration.
+
 ### QR generation
 
 QR generation is a standalone service with no provider abstraction:
@@ -156,7 +178,7 @@ await blip.qr.generate({
 
 Without an output path, the service returns terminal text and leaves printing to the interface. With an output path, it writes a PNG, creates parent directories, and refuses to replace an existing file unless `overwrite` is explicit. The CLI exposes the same behavior through `blip qr <content> [--out <path>] [--force]`.
 
-QR has one implementation and no provider selection. File-writing behavior stays inside the QR service until another capability needs the same concrete output policy. QR generation alone is not a workflow because it coordinates no other service.
+QR has one implementation and no provider selection. QR and search share `src/shared/files/write-output-file.ts` for parent creation and explicit overwrite behavior while each service retains its own extension validation and error wording. QR generation alone is not a workflow because it coordinates no other service.
 
 ## Workflows
 
@@ -181,6 +203,7 @@ Examples:
 - path safety;
 - MIME helpers;
 - `fetch` timeout handling;
+- exclusive output-file writing with parent-directory creation;
 - common dependency errors.
 
 Subprocess capture is limited to 16 MiB across stdout and stderr by default.
@@ -302,7 +325,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local Serper, Tavily, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; inconsistent configuration, such as a selected search provider without its key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

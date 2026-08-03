@@ -1,3 +1,5 @@
+import type { SearchProvider } from "@src/services/search/index.ts";
+
 export type Environment = Record<string, string | undefined>;
 
 export type ParsedEnvironment = {
@@ -10,6 +12,11 @@ export type ParsedEnvironment = {
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  searchProvider?: SearchProvider;
+  serperApiKey?: string;
+  serperTimeoutMs?: number;
+  tavilyApiKey?: string;
+  tavilyTimeoutMs?: number;
   telegramBotToken?: string;
   telegramChatId?: string;
   telegramTimeoutMs?: number;
@@ -48,6 +55,19 @@ export function readEnvironment(
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
     ),
+    searchProvider: readOptionalSearchProvider(
+      environment.BLIP_SEARCH_PROVIDER,
+    ),
+    serperApiKey: readOptionalString(environment.BLIP_SERPER_API_KEY),
+    serperTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_SERPER_TIMEOUT_MS,
+      "BLIP_SERPER_TIMEOUT_MS",
+    ),
+    tavilyApiKey: readOptionalString(environment.BLIP_TAVILY_API_KEY),
+    tavilyTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_TAVILY_TIMEOUT_MS,
+      "BLIP_TAVILY_TIMEOUT_MS",
+    ),
     telegramBotToken: readOptionalString(
       environment.BLIP_TELEGRAM_BOT_TOKEN,
     ),
@@ -70,6 +90,22 @@ export function readEnvironment(
 function readOptionalString(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   return normalized || undefined;
+}
+
+function readOptionalSearchProvider(
+  value: string | undefined,
+): SearchProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (normalized !== "serper" && normalized !== "tavily") {
+    throw new Error("BLIP_SEARCH_PROVIDER must be serper or tavily");
+  }
+
+  return normalized;
 }
 
 function readOptionalPositiveInteger(
