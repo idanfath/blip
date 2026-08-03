@@ -7,6 +7,7 @@ import { extname, resolve } from "node:path";
 
 import type { GNewsProvider } from "./providers/gnews.ts";
 import type {
+  NewsArticle,
   NewsHeadlinesOperationResult,
   NewsHeadlinesRequest,
   NewsProvider,
@@ -47,7 +48,11 @@ export class NewsService {
       signal: request.signal,
     });
 
-    return await this.finish(result, outputPath, request.overwrite === true);
+    return await this.finish(
+      deduplicateNewsResult(result),
+      outputPath,
+      request.overwrite === true,
+    );
   }
 
   async headlines(
@@ -68,7 +73,11 @@ export class NewsService {
       signal: request.signal,
     });
 
-    return await this.finish(result, outputPath, request.overwrite === true);
+    return await this.finish(
+      deduplicateNewsResult(result),
+      outputPath,
+      request.overwrite === true,
+    );
   }
 
   private searchCapability(provider: NewsProvider): NewsSearchCapability {
@@ -114,6 +123,93 @@ export class NewsService {
 
     return { ...result, outputPath };
   }
+}
+
+function deduplicateNewsResult<T extends NewsResult>(result: T): T {
+  const articles = deduplicateNewsArticles(result.articles);
+
+  if (
+    articles.length === result.articles.length &&
+    articles.every(
+      (article, index) => article.position === result.articles[index]?.position,
+    )
+  ) {
+    return result;
+  }
+
+  return { ...result, articles } as T;
+}
+
+function deduplicateNewsArticles(
+  articles: readonly NewsArticle[],
+): NewsArticle[] {
+  const seenUrls = new Set<string>();
+  const seenStories = new Set<string>();
+  const unique: NewsArticle[] = [];
+
+  for (const article of articles) {
+    const urlKey = normalizeArticleUrl(article.url);
+    const storyKey = createStoryKey(article);
+
+    if (seenUrls.has(urlKey) || seenStories.has(storyKey)) {
+      continue;
+    }
+
+    seenUrls.add(urlKey);
+    seenStories.add(storyKey);
+    unique.push({ ...article, position: unique.length + 1 });
+  }
+
+  return unique;
+}
+
+function normalizeArticleUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return value.trim();
+  }
+}
+
+function createStoryKey(article: NewsArticle): string {
+  const source = article.source.url
+    ? `host:${readHostname(article.source.url)}`
+    : article.source.id
+      ? `id:${normalizeText(article.source.id)}`
+      : `name:${normalizeText(article.source.name)}`;
+  const publishedAt = normalizePublishedAt(article.publishedAt);
+
+  return [normalizeText(article.title), source, publishedAt].join("|");
+}
+
+function readHostname(value: string): string {
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return normalizeText(value);
+  }
+}
+
+function normalizePublishedAt(value: string | undefined): string {
+  if (!value) {
+    return "";
+  }
+
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp)
+    ? normalizeText(value)
+    : new Date(timestamp).toISOString();
+}
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase("en-US")
+    .replace(/[\p{P}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function selectNewsProvider(

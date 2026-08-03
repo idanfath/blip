@@ -103,6 +103,147 @@ describe("NewsService", () => {
   });
 });
 
+describe("news result deduplication", () => {
+  test("collapses repeated publisher-section copies and preserves first rank", async () => {
+    const duplicateResult: NewsSearchResult = {
+      operation: "search",
+      provider: "gnews",
+      query: "latest ai news",
+      totalCount: 4_618,
+      articles: [
+        {
+          title: "China's workers losing jobs due to rapid AI rollout",
+          url: "https://example.com/national/ai-rollout",
+          publishedAt: "2026-08-02T09:54:17Z",
+          source: { name: "Lokmat Times", url: "https://example.com" },
+          position: 1,
+        },
+        {
+          title: "China’s workers losing jobs due to rapid AI rollout",
+          url: "https://example.com/technology/ai-rollout",
+          publishedAt: "2026-08-02T09:54:17.000Z",
+          source: { name: "Lokmat Times", url: "https://example.com/" },
+          position: 2,
+        },
+        {
+          title: "A different article",
+          url: "https://example.com/technology/different",
+          publishedAt: "2026-08-02T10:00:00Z",
+          source: { name: "Lokmat Times", url: "https://example.com" },
+          position: 3,
+        },
+      ],
+    };
+    const service = new NewsService({
+      config: { apiKey: "x", timeoutMs: 1_000 },
+      search: async () => duplicateResult,
+      headlines: async () => headlinesResult,
+    });
+
+    const result = await service.search({ query: "latest ai news" });
+
+    expect(result.totalCount).toBe(4_618);
+    expect(result.articles).toEqual([
+      {
+        title: "China's workers losing jobs due to rapid AI rollout",
+        url: "https://example.com/national/ai-rollout",
+        publishedAt: "2026-08-02T09:54:17Z",
+        source: { name: "Lokmat Times", url: "https://example.com" },
+        position: 1,
+      },
+      {
+        title: "A different article",
+        url: "https://example.com/technology/different",
+        publishedAt: "2026-08-02T10:00:00Z",
+        source: { name: "Lokmat Times", url: "https://example.com" },
+        position: 2,
+      },
+    ]);
+  });
+
+  test("keeps matching titles from different sources or publication times", async () => {
+    const distinctResult: NewsHeadlinesResult = {
+      operation: "headlines",
+      provider: "gnews",
+      category: "technology",
+      articles: [
+        {
+          title: "Shared headline",
+          url: "https://one.example/article",
+          publishedAt: "2026-08-02T09:00:00Z",
+          source: { name: "Publisher One" },
+          position: 1,
+        },
+        {
+          title: "Shared headline",
+          url: "https://two.example/article",
+          publishedAt: "2026-08-02T09:00:00Z",
+          source: { name: "Publisher Two" },
+          position: 2,
+        },
+        {
+          title: "Shared headline",
+          url: "https://one.example/update",
+          publishedAt: "2026-08-02T10:00:00Z",
+          source: { name: "Publisher One" },
+          position: 3,
+        },
+      ],
+    };
+    const service = new NewsService({
+      config: { apiKey: "x", timeoutMs: 1_000 },
+      search: async () => searchResult,
+      headlines: async () => distinctResult,
+    });
+
+    const result = await service.headlines({ category: "technology" });
+
+    expect(result.articles).toHaveLength(3);
+  });
+
+  test("deduplicates before writing JSON", async () => {
+    let contents = "";
+    const duplicateResult: NewsSearchResult = {
+      operation: "search",
+      provider: "gnews",
+      query: "hello",
+      articles: [
+        {
+          title: "Repeated",
+          url: "https://example.com/a",
+          source: { name: "Example" },
+          position: 1,
+        },
+        {
+          title: "Repeated",
+          url: "https://example.com/b",
+          source: { name: "Example" },
+          position: 2,
+        },
+      ],
+    };
+    const service = new NewsService(
+      {
+        config: { apiKey: "x", timeoutMs: 1_000 },
+        search: async () => duplicateResult,
+        headlines: async () => headlinesResult,
+      },
+      "gnews",
+      async (_path, value) => {
+        contents = value.toString();
+      },
+    );
+
+    const result = await service.search({
+      query: "hello",
+      outputPath: "storage/news/result.json",
+    });
+
+    expect(result.articles).toHaveLength(1);
+    expect(JSON.parse(contents).articles).toHaveLength(1);
+  });
+});
+
 describe("selectNewsProvider", () => {
   test("uses explicit, default, or sole configured provider", () => {
     expect(selectNewsProvider("gnews", undefined, true)).toBe("gnews");

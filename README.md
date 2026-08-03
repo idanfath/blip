@@ -165,7 +165,7 @@ const direct = await blip.news.gnews.headlines({
 });
 ```
 
-News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, source metadata, result positions, and optional provider totals. GNews article content is intentionally not included because it may be plan-dependent or truncated. The initial capability makes one request per operation and does not paginate, merge, deduplicate, retry, or fall back to another provider.
+News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, source metadata, result positions, and optional provider totals. GNews article content is intentionally not included because it may be plan-dependent or truncated. `NewsService` removes exact repeated URLs and repeated publisher copies with the same normalized title, source identity, and publication timestamp. The first-ranked copy is preserved and positions are compacted. Provider totals remain provider-reported and may therefore be larger than the locally returned article count. Deduplication can also leave fewer articles than the requested limit because Blip does not make an additional request to refill removed results. The initial capability makes one request per operation and does not paginate, merge providers, retry, or fall back to another provider.
 
 ## QR
 
