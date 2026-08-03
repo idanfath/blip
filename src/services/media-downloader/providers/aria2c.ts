@@ -6,7 +6,11 @@ import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types
 import type { Aria2cConfig } from "../config.ts";
 import { defaultAria2cConfig } from "../config.ts";
 import { Aria2cNotFoundError, Aria2cProcessError } from "../errors.ts";
-import type { Aria2cDiagnostic, DownloadRequest, DownloadResult } from "../types.ts";
+import type {
+  Aria2cDiagnostic,
+  Aria2cDownloadRequest,
+  Aria2cDownloadResult,
+} from "../types.ts";
 
 type ProcessRunner = (
   command: string,
@@ -36,18 +40,18 @@ export class Aria2cProvider {
     };
   }
 
-  async download(request: DownloadRequest): Promise<DownloadResult> {
+  async download(request: Aria2cDownloadRequest): Promise<Aria2cDownloadResult> {
     const url = request.url.trim();
 
     if (!url) {
       throw new TypeError("download URL is required");
     }
 
-    const binary = this.resolveBinary();
-    const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
     const fileName = request.fileName
       ? validateFileName(request.fileName)
       : undefined;
+    const binary = this.resolveBinary();
+    const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
 
     await mkdir(outputDir, { recursive: true });
 

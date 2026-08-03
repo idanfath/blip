@@ -6,7 +6,9 @@ import { CliUsageError, handleCliError } from "./errors.ts";
 
 const usage = `Usage:
   blip doctor
-  blip download <url> [--dir <path>] [--out <file-name>]
+  blip download <url> [--provider auto|aria2c|yt-dlp] [--dir <path>]
+  blip download <url> --provider aria2c [--out <file-name>]
+  blip download <url> --provider yt-dlp [--template <file-name-template>]
 `;
 
 export async function main(args: readonly string[] = Bun.argv.slice(2)) {

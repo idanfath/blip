@@ -2,8 +2,10 @@ export type Environment = Record<string, string | undefined>;
 
 export type ParsedEnvironment = {
   aria2cBinary?: string;
-  downloadDir?: string;
   aria2cTimeoutMs?: number;
+  downloadDir?: string;
+  ytDlpBinary?: string;
+  ytDlpTimeoutMs?: number;
 };
 
 export function readEnvironment(
@@ -11,10 +13,15 @@ export function readEnvironment(
 ): ParsedEnvironment {
   return {
     aria2cBinary: readOptionalString(environment.BLIP_ARIA2C_BINARY),
-    downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
     aria2cTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_ARIA2C_TIMEOUT_MS,
       "BLIP_ARIA2C_TIMEOUT_MS",
+    ),
+    downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
+    ytDlpBinary: readOptionalString(environment.BLIP_YTDLP_BINARY),
+    ytDlpTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_YTDLP_TIMEOUT_MS,
+      "BLIP_YTDLP_TIMEOUT_MS",
     ),
   };
 }

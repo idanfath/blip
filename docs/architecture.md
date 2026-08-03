@@ -87,7 +87,7 @@ Typical files:
 - `service.ts` coordinates providers only when real cross-provider behavior exists.
 - `index.ts` exposes the service's public API and should normally contain exports only.
 
-Do not add `service.ts` merely to wrap one provider.
+Do not add `service.ts` merely to wrap one provider. A service may select among providers when one capability has multiple implementations and selection is explicit or based on narrow deterministic input rules. Provider failure must not trigger silent fallback.
 
 ### Providers
 
@@ -97,16 +97,20 @@ A provider implements a specific mechanism. For example:
 media-downloader/
 └── providers/
     ├── aria2c.ts
-    └── cobalt.ts
+    └── yt-dlp.ts
 ```
 
-Callers may select a provider explicitly:
+Callers may use deterministic service selection or select a provider explicitly:
 
 ```ts
+await blip.mediaDownloader.download({ url });
 await blip.mediaDownloader.aria2c.download({ url });
+await blip.mediaDownloader.ytDlp.download({ url });
 ```
 
-Do not force providers with different capabilities into one oversized interface. Define small capability contracts where useful.
+Automatic selection recognizes a narrow set of YouTube video URL forms and otherwise uses aria2c. Explicit selection always wins. Do not probe the network merely to select a provider, and do not silently retry with another provider after failure.
+
+Do not force providers with different capabilities into one oversized interface. aria2c uses a literal output filename while yt-dlp uses an output template and reports final paths after post-processing. Define provider-specific request and result types where behavior differs.
 
 ## Workflows
 
@@ -151,6 +155,12 @@ export interface Aria2cConfig {
   downloadDir: string;
   timeoutMs: number;
 }
+
+export interface YtDlpConfig {
+  binary: string;
+  downloadDir: string;
+  timeoutMs: number;
+}
 ```
 
 ### Environment parsing
@@ -169,6 +179,8 @@ export interface Aria2cConfig {
 
 ```ts
 const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
+const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
+const mediaDownloader = new MediaDownloaderService(aria2c, ytDlp);
 ```
 
 Providers must receive configuration through constructors or explicit arguments. They must not import the root application configuration directly.
@@ -226,7 +238,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c` and running `aria2c --version`. Normal downloads resolve the binary immediately before execution.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c` and `yt-dlp`, running their version commands, and warning when yt-dlp cannot find `ffmpeg` or `ffprobe`. Normal downloads resolve the selected provider binary immediately before execution.
 
 ## Public exports
 

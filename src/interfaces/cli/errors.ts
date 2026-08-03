@@ -1,6 +1,8 @@
 import {
   Aria2cNotFoundError,
   Aria2cProcessError,
+  YtDlpNotFoundError,
+  YtDlpProcessError,
 } from "@src/services/media-downloader/index.ts";
 
 export class CliUsageError extends Error {}
@@ -18,7 +20,16 @@ export function handleCliError(error: unknown, usage: string): number {
     return 127;
   }
 
-  if (error instanceof Aria2cProcessError) {
+  if (error instanceof YtDlpNotFoundError) {
+    console.error(error.message);
+    console.error("Install yt-dlp and ensure it is available on PATH.");
+    return 127;
+  }
+
+  if (
+    error instanceof Aria2cProcessError ||
+    error instanceof YtDlpProcessError
+  ) {
     console.error(error.message);
 
     if (error.stderr?.trim()) {

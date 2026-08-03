@@ -1,9 +1,27 @@
 import { createBlip } from "@src/bootstrap.ts";
+import type {
+  Aria2cDiagnostic,
+  YtDlpDiagnostic,
+} from "@src/services/media-downloader/index.ts";
 
 export async function runDoctor(): Promise<number> {
-  const diagnostic = await createBlip().mediaDownloader.aria2c.diagnose();
+  const mediaDownloader = createBlip().mediaDownloader;
+  const diagnostics = await Promise.all([
+    mediaDownloader.aria2c.diagnose(),
+    mediaDownloader.ytDlp.diagnose(),
+  ]);
 
-  console.log(`aria2c: ${diagnostic.ok ? "ok" : "failed"}`);
+  for (const diagnostic of diagnostics) {
+    printDiagnostic(diagnostic);
+  }
+
+  return diagnostics.every((diagnostic) => diagnostic.ok) ? 0 : 1;
+}
+
+function printDiagnostic(
+  diagnostic: Aria2cDiagnostic | YtDlpDiagnostic,
+): void {
+  console.log(`${diagnostic.name}: ${diagnostic.ok ? "ok" : "failed"}`);
   console.log(`  configured: ${diagnostic.configuredBinary}`);
 
   if (diagnostic.resolvedPath) {
@@ -18,10 +36,13 @@ export async function runDoctor(): Promise<number> {
     console.error(`  error: ${diagnostic.error}`);
   }
 
-  if (!diagnostic.ok) {
-    console.error("Install aria2 and ensure aria2c is available on PATH.");
-    return 1;
+  if ("warnings" in diagnostic) {
+    for (const warning of diagnostic.warnings) {
+      console.error(`  warning: ${warning}`);
+    }
   }
 
-  return 0;
+  if (!diagnostic.ok) {
+    console.error(`Install ${diagnostic.name} and ensure it is available on PATH.`);
+  }
 }
