@@ -71,6 +71,15 @@ For non-trivial changes:
 
 Do not claim verification that was not performed.
 
+## Completion reporting
+
+- Report every blocker caused by repository policy, tool capability, permissions, or unavailable commands.
+- Report when the intended file or operation could not be used and an alternative path was taken instead.
+- Name the blocked target, the substitute used, and any resulting inconsistency or follow-up work.
+- Report typecheck, test, build, lint, formatting, staging, commit, or other verification steps that were not run, including the reason.
+- Distinguish completed, blocked, substituted, and unverified work in progress updates and the final response.
+- Do not describe a change as fully implemented when a required integration or verification step remains blocked.
+
 ## Documentation
 
 Update documentation when a change affects:

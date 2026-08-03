@@ -1,4 +1,7 @@
-import type { NewsProvider } from "@src/services/news/index.ts";
+import {
+  newsProviders,
+  type NewsProvider,
+} from "@src/services/news/index.ts";
 import type { SearchProvider } from "@src/services/search/index.ts";
 
 export type Environment = Record<string, string | undefined>;
@@ -6,6 +9,10 @@ export type Environment = Record<string, string | undefined>;
 export type ParsedEnvironment = {
   aria2cBinary?: string;
   aria2cTimeoutMs?: number;
+  currentsApiKey?: string;
+  currentsTimeoutMs?: number;
+  databaseBusyTimeoutMs?: number;
+  databasePath?: string;
   discordTimeoutMs?: number;
   discordWebhookUrl?: string;
   downloadDir?: string;
@@ -14,6 +21,8 @@ export type ParsedEnvironment = {
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
   newsProvider?: NewsProvider;
+  newsDataApiKey?: string;
+  newsDataTimeoutMs?: number;
   gnewsApiKey?: string;
   gnewsTimeoutMs?: number;
   searchProvider?: SearchProvider;
@@ -38,6 +47,16 @@ export function readEnvironment(
       environment.BLIP_ARIA2C_TIMEOUT_MS,
       "BLIP_ARIA2C_TIMEOUT_MS",
     ),
+    currentsApiKey: readOptionalString(environment.BLIP_CURRENTS_API_KEY),
+    currentsTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_CURRENTS_TIMEOUT_MS,
+      "BLIP_CURRENTS_TIMEOUT_MS",
+    ),
+    databaseBusyTimeoutMs: readOptionalNonNegativeInteger(
+      environment.BLIP_DATABASE_BUSY_TIMEOUT_MS,
+      "BLIP_DATABASE_BUSY_TIMEOUT_MS",
+    ),
+    databasePath: readOptionalString(environment.BLIP_DATABASE_PATH),
     discordTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_DISCORD_TIMEOUT_MS,
       "BLIP_DISCORD_TIMEOUT_MS",
@@ -60,6 +79,11 @@ export function readEnvironment(
       environment.BLIP_INSTALOADER_USERNAME,
     ),
     newsProvider: readOptionalNewsProvider(environment.BLIP_NEWS_PROVIDER),
+    newsDataApiKey: readOptionalString(environment.BLIP_NEWSDATA_API_KEY),
+    newsDataTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_NEWSDATA_TIMEOUT_MS,
+      "BLIP_NEWSDATA_TIMEOUT_MS",
+    ),
     gnewsApiKey: readOptionalString(environment.BLIP_GNEWS_API_KEY),
     gnewsTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_GNEWS_TIMEOUT_MS,
@@ -111,11 +135,13 @@ function readOptionalNewsProvider(
     return undefined;
   }
 
-  if (normalized !== "gnews") {
-    throw new Error("BLIP_NEWS_PROVIDER must be gnews");
+  if (!(newsProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_NEWS_PROVIDER must be one of: ${newsProviders.join(", ")}`,
+    );
   }
 
-  return normalized;
+  return normalized as NewsProvider;
 }
 
 function readOptionalSearchProvider(
@@ -132,6 +158,23 @@ function readOptionalSearchProvider(
   }
 
   return normalized;
+}
+
+function readOptionalNonNegativeInteger(
+  value: string | undefined,
+  name: string,
+): number | undefined {
+  if (value === undefined || value.trim() === "") {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative integer`);
+  }
+
+  return parsed;
 }
 
 function readOptionalPositiveInteger(

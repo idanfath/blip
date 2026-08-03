@@ -59,6 +59,7 @@ src/
 │   ├── process/
 │   ├── files/
 │   ├── http/
+│   ├── database/
 │   └── errors/
 ├── interfaces/
 │   ├── cli/
@@ -166,29 +167,30 @@ The CLI exposes `blip search <query> [--provider serper|tavily] [--limit <1-20>]
 
 ### News providers
 
-The news capability is separate from general web search. It exposes keyword search and ranked top-headline operations through `NewsService`, with explicit or configured provider selection:
+The news capability is separate from general web search. It exposes keyword search and headline operations through `NewsService` using GNews, Currents, or NewsData:
 
 ```ts
 await blip.news.search({
   query: "AI regulation",
-  provider: "gnews",
+  provider: "currents",
   maxResults: 10,
-  sortBy: "relevance",
 });
 await blip.news.headlines({
-  provider: "gnews",
+  provider: "newsdata",
   category: "technology",
   country: "id",
 });
 ```
 
-`BLIP_NEWS_PROVIDER` supplies the optional default. With the initial GNews implementation, omitting a provider selects GNews only when its key is configured. Explicit selection of an unconfigured provider is an error. Provider failures never trigger fallback.
+`BLIP_NEWS_PROVIDER` supplies the optional default. Explicit selection wins. Otherwise the configured default is used, followed by the sole configured provider. Zero configured providers or several configured providers without a default are errors. Provider failures never trigger fallback, merging, or retry through another provider.
 
-Search and headlines retain separate request and result types. Search requires a query and supports publication-date or relevance sorting. Headlines defaults to the `general` category, supports the provider's ranked categories, and may include an optional narrowing query. Both operations share normalized article and source types and optional JSON persistence through the shared output writer.
+Search and headlines retain separate request and result types. GNews supports publication-date or relevance sorting. Currents and NewsData reject explicit sorting because their implemented endpoints do not expose the same ordering contract. GNews and NewsData support optional headline queries; Currents latest-news does not and rejects them.
 
-The normalized contract excludes provider article-content blobs because availability and truncation may depend on provider plans. It preserves article identifiers, titles, URLs, descriptions, images, publication timestamps, languages, source metadata, positions, and optional totals. After a provider response, `NewsService` removes exact repeated URLs and repeated publisher copies sharing a normalized title, source identity, and publication timestamp. It preserves the first-ranked copy and compacts positions. Provider totals remain unchanged because they describe the upstream result set. Deduplication may leave fewer articles than the requested limit; the service does not make another provider request to refill removed entries. The initial capability performs one provider request without pagination, cross-provider merging, retries, or fallback.
+GNews uses its search and top-headline endpoints. Currents uses V2 search and latest-news endpoints with canonical categories and bearer authentication. Currents maps `business`, `technology`, `entertainment`, `sports`, `science`, and `health` to its taxonomy; `world` and `nation` are rejected because no direct mapping exists. NewsData uses its latest endpoint for both operations and maps every shared category, including `nation` to `domestic` and `general` to `top`. NewsData keyword search therefore covers the provider's latest-news window rather than its archive endpoint.
 
-The CLI exposes `blip news search <query>` and `blip news headlines`, with `--provider gnews`, result limits, language and country filters, JSON output, and operation-specific sorting or category options.
+The normalized contract excludes provider article-content blobs. It preserves article identifiers, titles, URLs, descriptions, images, publication timestamps, languages, authors, categories, source metadata, positions, and optional totals. Currents has no documented publisher object, so its source identity is derived from the article URL. After a provider response, `NewsService` removes exact repeated URLs and repeated publisher copies sharing a normalized title, source identity, and publication timestamp. It preserves the first-ranked copy and compacts positions. Provider totals remain unchanged because they describe the upstream result set. Deduplication may leave fewer articles than requested; the service does not make another provider request to refill removed entries. Each operation performs one request without pagination.
+
+The CLI exposes `blip news search <query>` and `blip news headlines`, with `--provider gnews|currents|newsdata`, result limits, language and country filters, JSON output, and operation-specific sorting or category options.
 
 ### QR generation
 
@@ -240,6 +242,12 @@ Code used by only one service stays in that service. Move it to `shared/` after 
 
 Avoid generic dumping grounds such as `utils.ts`.
 
+### Database infrastructure
+
+SQLite connection setup lives under `src/shared/database/` because it is persistence infrastructure, not a user-facing capability. The connection factory uses Bun's native `bun:sqlite` driver, creates parent directories for file-backed databases, enables strict parameter binding and safe integers, enforces foreign keys, applies a configured busy timeout, and disables trusted schema behavior.
+
+The connection is not constructed by `createBlip()` until a real service needs persistent data. Domain services will own their repository contracts and SQLite repository implementations. Database migrations, tables, repository abstractions, WAL mode, and lifecycle changes must follow a concrete persistent use case rather than precede one.
+
 ## Configuration
 
 Configuration has three levels.
@@ -279,7 +287,7 @@ export interface InstaloaderConfig {
 
 ### Application configuration
 
-`src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration.
+`src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
 
 `src/config/index.ts` exports the public configuration API.
 

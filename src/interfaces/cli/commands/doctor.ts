@@ -93,26 +93,49 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
 function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.news.defaultProvider;
   const gnewsConfigured = Boolean(config.news.gnews.apiKey?.trim());
+  const currentsConfigured = Boolean(config.news.currents.apiKey?.trim());
+  const newsDataConfigured = Boolean(config.news.newsdata.apiKey?.trim());
+  const configuredProviders = [
+    gnewsConfigured,
+    currentsConfigured,
+    newsDataConfigured,
+  ].filter(Boolean).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `GNews key: ${formatConfigured(gnewsConfigured)}`,
+    `Currents key: ${formatConfigured(currentsConfigured)}`,
+    `NewsData key: ${formatConfigured(newsDataConfigured)}`,
   ];
 
-  if (defaultProvider === "gnews" && !gnewsConfigured) {
+  if (
+    (defaultProvider === "gnews" && !gnewsConfigured) ||
+    (defaultProvider === "currents" && !currentsConfigured) ||
+    (defaultProvider === "newsdata" && !newsDataConfigured)
+  ) {
     return {
       name: "news",
       status: "failed",
       details,
-      message: "default news provider is missing its key: gnews",
+      message: `default news provider is missing its key: ${defaultProvider}`,
     };
   }
 
-  if (!gnewsConfigured) {
+  if (configuredProviders === 0) {
     return {
       name: "news",
       status: "warning",
       details,
       message: "no news providers are configured",
+    };
+  }
+
+  if (configuredProviders > 1 && !defaultProvider) {
+    return {
+      name: "news",
+      status: "warning",
+      details,
+      message:
+        "multiple news providers are configured; set BLIP_NEWS_PROVIDER or use --provider",
     };
   }
 

@@ -48,9 +48,8 @@ const newsSearchHelp: CliCommandSpec = {
     {
       flags: ["--sort"],
       valueName: "order",
-      description: "Sort the search result",
+      description: "Sort the search result (GNews only)",
       choices: newsSortValues,
-      defaultValue: "publishedAt",
     },
   ],
   examples: [
@@ -76,7 +75,7 @@ const newsHeadlinesHelp: CliCommandSpec = {
     {
       flags: ["--query"],
       valueName: "query",
-      description: "Narrow the headline result with a keyword query",
+      description: "Narrow headlines with a query (not supported by Currents)",
     },
   ],
   examples: [

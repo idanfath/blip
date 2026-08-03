@@ -1,4 +1,4 @@
-export const newsProviders = ["gnews"] as const;
+export const newsProviders = ["gnews", "currents", "newsdata"] as const;
 export type NewsProvider = (typeof newsProviders)[number];
 
 export const newsSortValues = ["publishedAt", "relevance"] as const;
@@ -60,6 +60,8 @@ export type NewsArticle = {
   imageUrl?: string;
   publishedAt?: string;
   language?: string;
+  authors?: string[];
+  categories?: string[];
   source: NewsSource;
   position: number;
 };

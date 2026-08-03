@@ -5,6 +5,7 @@ import {
   NewsService,
   selectNewsProvider,
   type NewsHeadlinesResult,
+  type NewsProvider,
   type NewsSearchResult,
 } from "@src/services/news/index.ts";
 
@@ -22,41 +23,77 @@ const headlinesResult: NewsHeadlinesResult = {
   articles: [],
 };
 
-describe("NewsService", () => {
-  test("uses the configured provider for search and headlines", async () => {
-    let searched = false;
-    let headlines = false;
-    const service = new NewsService({
-      config: { apiKey: "x", timeoutMs: 1_000 },
-      search: async () => {
-        searched = true;
-        return searchResult;
-      },
-      headlines: async () => {
-        headlines = true;
-        return headlinesResult;
-      },
-    });
+function createCapability(
+  provider: NewsProvider,
+  apiKey?: string,
+  overrides: Partial<{
+    search: () => Promise<NewsSearchResult>;
+    headlines: () => Promise<NewsHeadlinesResult>;
+  }> = {},
+) {
+  return {
+    config: { apiKey, timeoutMs: 1_000 },
+    search:
+      overrides.search ??
+      (async () => ({
+        operation: "search" as const,
+        provider,
+        query: "hello",
+        articles: [],
+      })),
+    headlines:
+      overrides.headlines ??
+      (async () => ({
+        operation: "headlines" as const,
+        provider,
+        category: "general" as const,
+        articles: [],
+      })),
+  };
+}
 
-    await expect(service.search({ query: "hello" })).resolves.toEqual(
-      searchResult,
+function createGNewsService(
+  overrides: Partial<{
+    search: () => Promise<NewsSearchResult>;
+    headlines: () => Promise<NewsHeadlinesResult>;
+  }> = {},
+  outputWriter?: ConstructorParameters<typeof NewsService>[4],
+) {
+  return new NewsService(
+    createCapability("gnews", "x", overrides),
+    createCapability("currents"),
+    createCapability("newsdata"),
+    undefined,
+    outputWriter,
+  );
+}
+
+describe("NewsService", () => {
+  test("selects and exposes each configured provider", async () => {
+    const service = new NewsService(
+      createCapability("gnews", "g"),
+      createCapability("currents", "c"),
+      createCapability("newsdata", "n"),
+      "currents",
     );
-    await expect(service.headlines()).resolves.toEqual(headlinesResult);
-    expect(searched).toBe(true);
-    expect(headlines).toBe(true);
+
+    await expect(service.search({ query: "hello" })).resolves.toMatchObject({
+      provider: "currents",
+    });
+    await expect(
+      service.headlines({ provider: "newsdata" }),
+    ).resolves.toMatchObject({ provider: "newsdata" });
+    expect(service.gnews.config.apiKey).toBe("g");
+    expect(service.currents.config.apiKey).toBe("c");
+    expect(service.newsdata.config.apiKey).toBe("n");
   });
 
   test("writes normalized JSON and returns a resolved path", async () => {
     let written:
       | { path: string; contents: string; overwrite?: boolean }
       | undefined;
-    const service = new NewsService(
-      {
-        config: { apiKey: "x", timeoutMs: 1_000 },
-        search: async () => searchResult,
-        headlines: async () => headlinesResult,
-      },
-      "gnews",
+    const service = createGNewsService(
+      { search: async () => searchResult, headlines: async () => headlinesResult },
       async (path, contents, options) => {
         written = {
           path,
@@ -84,8 +121,7 @@ describe("NewsService", () => {
 
   test("rejects invalid output before calling a provider", async () => {
     let called = false;
-    const service = new NewsService({
-      config: { apiKey: "x", timeoutMs: 1_000 },
+    const service = createGNewsService({
       search: async () => {
         called = true;
         return searchResult;
@@ -134,8 +170,7 @@ describe("news result deduplication", () => {
         },
       ],
     };
-    const service = new NewsService({
-      config: { apiKey: "x", timeoutMs: 1_000 },
+    const service = createGNewsService({
       search: async () => duplicateResult,
       headlines: async () => headlinesResult,
     });
@@ -190,8 +225,7 @@ describe("news result deduplication", () => {
         },
       ],
     };
-    const service = new NewsService({
-      config: { apiKey: "x", timeoutMs: 1_000 },
+    const service = createGNewsService({
       search: async () => searchResult,
       headlines: async () => distinctResult,
     });
@@ -222,13 +256,11 @@ describe("news result deduplication", () => {
         },
       ],
     };
-    const service = new NewsService(
+    const service = createGNewsService(
       {
-        config: { apiKey: "x", timeoutMs: 1_000 },
         search: async () => duplicateResult,
         headlines: async () => headlinesResult,
       },
-      "gnews",
       async (_path, value) => {
         contents = value.toString();
       },
@@ -245,18 +277,42 @@ describe("news result deduplication", () => {
 });
 
 describe("selectNewsProvider", () => {
+  const none = { gnews: false, currents: false, newsdata: false };
+
   test("uses explicit, default, or sole configured provider", () => {
-    expect(selectNewsProvider("gnews", undefined, true)).toBe("gnews");
-    expect(selectNewsProvider(undefined, "gnews", true)).toBe("gnews");
-    expect(selectNewsProvider(undefined, undefined, true)).toBe("gnews");
+    expect(
+      selectNewsProvider("currents", undefined, {
+        ...none,
+        currents: true,
+      }),
+    ).toBe("currents");
+    expect(
+      selectNewsProvider(undefined, "newsdata", {
+        ...none,
+        newsdata: true,
+      }),
+    ).toBe("newsdata");
+    expect(
+      selectNewsProvider(undefined, undefined, {
+        ...none,
+        gnews: true,
+      }),
+    ).toBe("gnews");
   });
 
-  test("rejects missing configuration", () => {
-    expect(() => selectNewsProvider("gnews", undefined, false)).toThrow(
-      "news provider is not configured: gnews",
-    );
-    expect(() => selectNewsProvider(undefined, undefined, false)).toThrow(
+  test("rejects missing or ambiguous configuration", () => {
+    expect(() =>
+      selectNewsProvider("newsdata", undefined, none),
+    ).toThrow("news provider is not configured: newsdata");
+    expect(() => selectNewsProvider(undefined, undefined, none)).toThrow(
       "no news providers are configured",
     );
+    expect(() =>
+      selectNewsProvider(undefined, undefined, {
+        gnews: true,
+        currents: true,
+        newsdata: false,
+      }),
+    ).toThrow("multiple news providers are configured");
   });
 });

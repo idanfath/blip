@@ -63,6 +63,26 @@ describe("parseNewsCommand", () => {
     });
   });
 
+  test("accepts the additional news providers", () => {
+    expect(
+      parseNewsCommand([
+        "search",
+        "AI regulation",
+        "--provider",
+        "currents",
+      ]),
+    ).toMatchObject({
+      operation: "search",
+      request: { provider: "currents" },
+    });
+    expect(
+      parseNewsCommand(["headlines", "--provider", "newsdata"]),
+    ).toMatchObject({
+      operation: "headlines",
+      request: { provider: "newsdata" },
+    });
+  });
+
   test("rejects invalid operations and options", () => {
     expect(() => parseNewsCommand([])).toThrow(CliUsageError);
     expect(() => parseNewsCommand(["other"])).toThrow(CliUsageError);

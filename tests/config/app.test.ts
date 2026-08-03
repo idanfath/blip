@@ -3,6 +3,24 @@ import { describe, expect, test } from "bun:test";
 import { createAppConfig } from "@src/config/index.ts";
 
 describe("createAppConfig", () => {
+  test("loads database configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_DATABASE_PATH: " storage/custom.sqlite ",
+      BLIP_DATABASE_BUSY_TIMEOUT_MS: "0",
+    });
+
+    expect(config.database).toEqual({
+      path: "storage/custom.sqlite",
+      busyTimeoutMs: 0,
+    });
+  });
+
+  test("rejects a negative database busy timeout", () => {
+    expect(() =>
+      createAppConfig({ BLIP_DATABASE_BUSY_TIMEOUT_MS: "-1" }),
+    ).toThrow("BLIP_DATABASE_BUSY_TIMEOUT_MS must be a non-negative integer");
+  });
+
   test("loads the yt-dlp cookies file from the environment", () => {
     const config = createAppConfig({
       BLIP_YTDLP_COOKIES_FILE: " storage/private/session.txt ",
@@ -79,16 +97,28 @@ describe("createAppConfig", () => {
 
   test("loads news provider configuration from the environment", () => {
     const config = createAppConfig({
-      BLIP_NEWS_PROVIDER: " gnews ",
-      BLIP_GNEWS_API_KEY: " x ",
+      BLIP_NEWS_PROVIDER: " currents ",
+      BLIP_GNEWS_API_KEY: " g ",
       BLIP_GNEWS_TIMEOUT_MS: "11000",
+      BLIP_CURRENTS_API_KEY: " c ",
+      BLIP_CURRENTS_TIMEOUT_MS: "12000",
+      BLIP_NEWSDATA_API_KEY: " n ",
+      BLIP_NEWSDATA_TIMEOUT_MS: "13000",
     });
 
     expect(config.news).toEqual({
-      defaultProvider: "gnews",
+      defaultProvider: "currents",
       gnews: {
-        apiKey: "x",
+        apiKey: "g",
         timeoutMs: 11000,
+      },
+      currents: {
+        apiKey: "c",
+        timeoutMs: 12000,
+      },
+      newsdata: {
+        apiKey: "n",
+        timeoutMs: 13000,
       },
     });
   });
@@ -96,7 +126,9 @@ describe("createAppConfig", () => {
   test("rejects an unknown default news provider", () => {
     expect(() =>
       createAppConfig({ BLIP_NEWS_PROVIDER: "other" }),
-    ).toThrow("BLIP_NEWS_PROVIDER must be gnews");
+    ).toThrow(
+      "BLIP_NEWS_PROVIDER must be one of: gnews, currents, newsdata",
+    );
   });
 
   test("rejects an unknown default search provider", () => {

@@ -78,9 +78,9 @@ function readCode(
   return normalized;
 }
 
-function readSortBy(value: NewsSortBy | undefined): NewsSortBy {
+function readSortBy(value: NewsSortBy | undefined): NewsSortBy | undefined {
   if (value === undefined) {
-    return "publishedAt";
+    return undefined;
   }
 
   if (value !== "publishedAt" && value !== "relevance") {

@@ -92,15 +92,16 @@ The initial search capability uses only Serper's and Tavily's basic web-search e
 
 ## News
 
-Configure GNews with `BLIP_GNEWS_API_KEY`. `BLIP_NEWS_PROVIDER` may be set to `gnews`, or the provider can be selected explicitly. Provider failures do not trigger fallback.
+Configure one or more news providers with `BLIP_GNEWS_API_KEY`, `BLIP_CURRENTS_API_KEY`, or `BLIP_NEWSDATA_API_KEY`. When several are configured, set `BLIP_NEWS_PROVIDER` to `gnews`, `currents`, or `newsdata`, or select one explicitly. Provider failures do not trigger fallback.
 
 Search news articles by keyword:
 
 ```bash
-bun run blip news search "AI regulation"
+bun run blip news search "AI regulation" --provider currents
+bun run blip news search "AI regulation" --provider newsdata
 ```
 
-Select GNews and apply common filters:
+GNews alone supports the shared `--sort` option:
 
 ```bash
 bun run blip news search "AI regulation" \
@@ -111,29 +112,34 @@ bun run blip news search "AI regulation" \
   --sort relevance
 ```
 
-Get ranked top headlines. Available categories are `general`, `world`, `nation`, `business`, `technology`, `entertainment`, `sports`, `science`, and `health`:
+Get ranked top headlines. Available Blip categories are `general`, `world`, `nation`, `business`, `technology`, `entertainment`, `sports`, `science`, and `health`:
 
 ```bash
 bun run blip news headlines \
-  --provider gnews \
+  --provider newsdata \
   --category technology \
   --country id \
   --language id
 ```
 
-Headlines may also be narrowed with an optional query:
+NewsData supports every shared category and optional headline queries. Currents does not support headline queries, and its V2 taxonomy has no honest mapping for `world` or `nation`; those combinations are rejected. Currents maps both `science` and `technology` to its combined `science_technology` category.
 
 ```bash
-bun run blip news headlines --category business --query "interest rates"
+bun run blip news headlines \
+  --provider newsdata \
+  --category business \
+  --query "interest rates"
 ```
 
 Write either normalized operation result as JSON:
 
 ```bash
 bun run blip news search "AI regulation" \
+  --provider currents \
   --out storage/news/ai-regulation.json
 
 bun run blip news headlines \
+  --provider newsdata \
   --category technology \
   --out storage/news/technology.json
 ```
@@ -145,27 +151,38 @@ The same capability is available through TypeScript:
 ```ts
 const articles = await blip.news.search({
   query: "AI regulation",
-  provider: "gnews",
+  provider: "currents",
   maxResults: 10,
   language: "en",
   country: "us",
-  sortBy: "relevance",
 });
 
 const headlines = await blip.news.headlines({
-  provider: "gnews",
+  provider: "newsdata",
   category: "technology",
   country: "id",
   language: "id",
 });
 
-const direct = await blip.news.gnews.headlines({
+const sorted = await blip.news.gnews.search({
+  query: "AI regulation",
+  sortBy: "relevance",
+});
+
+const latest = await blip.news.currents.headlines({
   category: "business",
+  maxResults: 5,
+});
+
+const regional = await blip.news.newsdata.headlines({
+  category: "nation",
   maxResults: 5,
 });
 ```
 
-News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, source metadata, result positions, and optional provider totals. GNews article content is intentionally not included because it may be plan-dependent or truncated. `NewsService` removes exact repeated URLs and repeated publisher copies with the same normalized title, source identity, and publication timestamp. The first-ranked copy is preserved and positions are compacted. Provider totals remain provider-reported and may therefore be larger than the locally returned article count. Deduplication can also leave fewer articles than the requested limit because Blip does not make an additional request to refill removed results. The initial capability makes one request per operation and does not paginate, merge providers, retry, or fall back to another provider.
+GNews uses dedicated search and top-headline endpoints. Currents uses its V2 search and latest-news endpoints with bearer authentication. NewsData uses its latest endpoint for both keyword search and headline feeds, so NewsData search covers its current latest-news window rather than its separate archive product.
+
+News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, authors, categories, source metadata, positions, and optional provider totals. Currents does not return a documented publisher object, so Blip derives source identity from the article URL. Provider content blobs remain excluded. `NewsService` removes exact repeated URLs and repeated publisher copies with the same normalized title, source identity, and publication timestamp. The first-ranked copy is preserved and positions are compacted. Provider totals remain provider-reported and may therefore be larger than the locally returned article count. Deduplication can leave fewer articles than requested because Blip does not make another request to refill removed results. Each operation makes one provider request without pagination, merging, retry, or fallback.
 
 ## QR
 
@@ -474,6 +491,8 @@ BLIP_INSTALOADER_BINARY          executable name or path, default: instaloader
 BLIP_INSTALOADER_USERNAME        optional Instagram username
 BLIP_INSTALOADER_SESSION_FILE    optional existing Instaloader session file
 BLIP_DOWNLOAD_DIR                shared download directory, default: storage/downloads
+BLIP_DATABASE_PATH               future persistent SQLite database, default: storage/blip.sqlite
+BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
@@ -482,9 +501,13 @@ BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential
 BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
-BLIP_NEWS_PROVIDER               optional default: gnews
+BLIP_NEWS_PROVIDER               optional default: gnews, currents, or newsdata
 BLIP_GNEWS_API_KEY               optional GNews credential
 BLIP_GNEWS_TIMEOUT_MS            positive integer, default: 30000
+BLIP_CURRENTS_API_KEY            optional Currents credential
+BLIP_CURRENTS_TIMEOUT_MS         positive integer, default: 30000
+BLIP_NEWSDATA_API_KEY            optional NewsData credential
+BLIP_NEWSDATA_TIMEOUT_MS         positive integer, default: 30000
 BLIP_DISCORD_WEBHOOK_URL         optional Discord webhook URL
 BLIP_DISCORD_TIMEOUT_MS          positive integer, default: 10000
 BLIP_TELEGRAM_BOT_TOKEN          optional Telegram bot credential
@@ -558,13 +581,19 @@ const instagramInfo = await blip.mediaDownloader.instaloader.getMetadata({
 });
 ```
 
+## Database foundation
+
+Blip includes an internal SQLite connection factory built on Bun's native `bun:sqlite` driver. It creates parent directories for file-backed databases, uses strict parameter binding and safe integers, enables foreign-key enforcement, applies a bounded busy timeout, and disables trusted schema behavior.
+
+The database is infrastructure rather than a public service. `createBlip()` does not open it yet because no current capability needs persistent domain data. Repositories, migrations, domain tables, WAL mode, and public raw-SQL access will be added only with a concrete persistent service.
+
 ## Project structure
 
 ```text
 src/
 ├── services/      individual capabilities and provider implementations
 ├── workflows/     use cases that combine multiple services
-├── shared/        small technical helpers reused across services
+├── shared/        technical infrastructure, including files, HTTP, processes, and SQLite
 ├── interfaces/    CLI, HTTP, and MCP adapters
 ├── config/        environment parsing and application configuration
 ├── bootstrap.ts   constructs configured providers and services
@@ -584,6 +613,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, and news search and top headlines through GNews. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, and news search and headline feeds through GNews, Currents, or NewsData. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

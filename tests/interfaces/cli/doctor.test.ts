@@ -19,6 +19,8 @@ describe("diagnoseCredentials", () => {
     expect(findDiagnostic(diagnostics, "news").details).toEqual([
       "default provider: not set",
       "GNews key: missing",
+      "Currents key: missing",
+      "NewsData key: missing",
     ]);
   });
 
@@ -65,27 +67,51 @@ describe("diagnoseCredentials", () => {
 
   test("fails when the default news provider is missing its key", () => {
     const diagnostics = diagnoseCredentials(
-      createAppConfig({ BLIP_NEWS_PROVIDER: "gnews" }),
+      createAppConfig({
+        BLIP_NEWS_PROVIDER: "currents",
+        BLIP_GNEWS_API_KEY: "g",
+      }),
     );
 
     expect(findDiagnostic(diagnostics, "news")).toMatchObject({
       name: "news",
       status: "failed",
-      message: "default news provider is missing its key: gnews",
+      message: "default news provider is missing its key: currents",
     });
   });
 
-  test("accepts configured GNews without exposing the value", () => {
+  test("warns when several news providers are configured without a default", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_CURRENTS_API_KEY: "c",
+        BLIP_NEWSDATA_API_KEY: "n",
+      }),
+    );
+
+    expect(findDiagnostic(diagnostics, "news")).toMatchObject({
+      name: "news",
+      status: "warning",
+      message:
+        "multiple news providers are configured; set BLIP_NEWS_PROVIDER or use --provider",
+    });
+  });
+
+  test("accepts a sole configured news provider without exposing its value", () => {
     const configuredValue = "fixture-value";
     const diagnostics = diagnoseCredentials(
-      createAppConfig({ BLIP_GNEWS_API_KEY: configuredValue }),
+      createAppConfig({ BLIP_NEWSDATA_API_KEY: configuredValue }),
     );
     const diagnostic = findDiagnostic(diagnostics, "news");
 
     expect(diagnostic).toMatchObject({
       name: "news",
       status: "ok",
-      details: ["default provider: not set", "GNews key: configured"],
+      details: [
+        "default provider: not set",
+        "GNews key: missing",
+        "Currents key: missing",
+        "NewsData key: configured",
+      ],
     });
     expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
   });
@@ -127,6 +153,8 @@ describe("diagnoseCredentials", () => {
       createAppConfig({
         BLIP_SERPER_API_KEY: configuredValue,
         BLIP_GNEWS_API_KEY: configuredValue,
+        BLIP_CURRENTS_API_KEY: configuredValue,
+        BLIP_NEWSDATA_API_KEY: configuredValue,
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
         BLIP_TELEGRAM_CHAT_ID: configuredValue,

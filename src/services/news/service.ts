@@ -5,20 +5,27 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
-import type { GNewsProvider } from "./providers/gnews.ts";
 import type {
   NewsArticle,
   NewsHeadlinesOperationResult,
   NewsHeadlinesRequest,
+  NewsHeadlinesResult,
   NewsProvider,
   NewsResult,
   NewsSearchOperationResult,
   NewsSearchRequest,
+  NewsSearchResult,
+  ProviderNewsHeadlinesRequest,
+  ProviderNewsSearchRequest,
 } from "./types.ts";
+import { newsProviders } from "./types.ts";
 
-type GNewsCapability = Pick<GNewsProvider, "config" | "search" | "headlines">;
-type NewsSearchCapability = Pick<GNewsCapability, "search">;
-type NewsHeadlinesCapability = Pick<GNewsCapability, "headlines">;
+type NewsCapability = {
+  readonly config: { readonly apiKey?: string };
+  search(request: ProviderNewsSearchRequest): Promise<NewsSearchResult>;
+  headlines(request: ProviderNewsHeadlinesRequest): Promise<NewsHeadlinesResult>;
+};
+
 type OutputWriter = (
   path: string,
   contents: string | Uint8Array,
@@ -27,7 +34,9 @@ type OutputWriter = (
 
 export class NewsService {
   constructor(
-    readonly gnews: GNewsCapability,
+    readonly gnews: NewsCapability,
+    readonly currents: NewsCapability,
+    readonly newsdata: NewsCapability,
     readonly defaultProvider?: NewsProvider,
     private readonly outputWriter: OutputWriter = writeOutputFile,
   ) {}
@@ -37,9 +46,9 @@ export class NewsService {
     const provider = selectNewsProvider(
       request.provider,
       this.defaultProvider,
-      Boolean(this.gnews.config.apiKey?.trim()),
+      this.configuredProviders(),
     );
-    const result = await this.searchCapability(provider).search({
+    const result = await this.capability(provider).search({
       query: request.query,
       maxResults: request.maxResults,
       language: request.language,
@@ -62,9 +71,9 @@ export class NewsService {
     const provider = selectNewsProvider(
       request.provider,
       this.defaultProvider,
-      Boolean(this.gnews.config.apiKey?.trim()),
+      this.configuredProviders(),
     );
-    const result = await this.headlinesCapability(provider).headlines({
+    const result = await this.capability(provider).headlines({
       category: request.category,
       query: request.query,
       maxResults: request.maxResults,
@@ -80,22 +89,23 @@ export class NewsService {
     );
   }
 
-  private searchCapability(provider: NewsProvider): NewsSearchCapability {
+  private capability(provider: NewsProvider): NewsCapability {
     switch (provider) {
       case "gnews":
         return this.gnews;
-      default:
-        return unsupportedNewsProvider(provider);
+      case "currents":
+        return this.currents;
+      case "newsdata":
+        return this.newsdata;
     }
   }
 
-  private headlinesCapability(provider: NewsProvider): NewsHeadlinesCapability {
-    switch (provider) {
-      case "gnews":
-        return this.gnews;
-      default:
-        return unsupportedNewsProvider(provider);
-    }
+  private configuredProviders(): Record<NewsProvider, boolean> {
+    return {
+      gnews: Boolean(this.gnews.config.apiKey?.trim()),
+      currents: Boolean(this.currents.config.apiKey?.trim()),
+      newsdata: Boolean(this.newsdata.config.apiKey?.trim()),
+    };
   }
 
   private async finish<T extends NewsResult>(
@@ -215,27 +225,31 @@ function normalizeText(value: string): string {
 export function selectNewsProvider(
   requested: NewsProvider | undefined,
   defaultProvider: NewsProvider | undefined,
-  gnewsConfigured: boolean,
+  configured: Readonly<Record<NewsProvider, boolean>>,
 ): NewsProvider {
   const selected = requested ?? defaultProvider;
 
   if (selected) {
-    if (selected === "gnews" && !gnewsConfigured) {
-      throw new Error("news provider is not configured: gnews");
+    if (!configured[selected]) {
+      throw new Error(`news provider is not configured: ${selected}`);
     }
 
     return selected;
   }
 
-  if (gnewsConfigured) {
-    return "gnews";
+  const available = newsProviders.filter((provider) => configured[provider]);
+
+  if (available.length === 1) {
+    return available[0] as NewsProvider;
   }
 
-  throw new Error("no news providers are configured");
-}
+  if (available.length === 0) {
+    throw new Error("no news providers are configured");
+  }
 
-function unsupportedNewsProvider(provider: never): never {
-  throw new Error(`unsupported news provider: ${String(provider)}`);
+  throw new Error(
+    "multiple news providers are configured; set BLIP_NEWS_PROVIDER or select one explicitly",
+  );
 }
 
 function validateOptionalOutputPath(value: string | undefined) {

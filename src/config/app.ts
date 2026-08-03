@@ -1,4 +1,8 @@
 import {
+  defaultSqliteDatabaseConfig,
+} from "@src/shared/database/sqlite.ts";
+import type { SqliteDatabaseConfig } from "@src/shared/database/types.ts";
+import {
   defaultAria2cConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
@@ -7,7 +11,9 @@ import {
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import {
+  defaultCurrentsConfig,
   defaultGNewsConfig,
+  defaultNewsDataConfig,
   type NewsConfig,
 } from "@src/services/news/index.ts";
 import {
@@ -24,6 +30,7 @@ import {
 import { readEnvironment, type Environment } from "./env.ts";
 
 export type AppConfig = {
+  database: SqliteDatabaseConfig;
   mediaDownloader: {
     aria2c: Aria2cConfig;
     instaloader: InstaloaderConfig;
@@ -41,6 +48,12 @@ export function createAppConfig(environment?: Environment): AppConfig {
   const parsed = readEnvironment(environment);
 
   return {
+    database: {
+      path: parsed.databasePath ?? defaultSqliteDatabaseConfig.path,
+      busyTimeoutMs:
+        parsed.databaseBusyTimeoutMs ??
+        defaultSqliteDatabaseConfig.busyTimeoutMs,
+    },
     mediaDownloader: {
       aria2c: {
         ...defaultAria2cConfig,
@@ -74,6 +87,18 @@ export function createAppConfig(environment?: Environment): AppConfig {
         apiKey: parsed.gnewsApiKey,
         timeoutMs:
           parsed.gnewsTimeoutMs ?? defaultGNewsConfig.timeoutMs,
+      },
+      currents: {
+        ...defaultCurrentsConfig,
+        apiKey: parsed.currentsApiKey,
+        timeoutMs:
+          parsed.currentsTimeoutMs ?? defaultCurrentsConfig.timeoutMs,
+      },
+      newsdata: {
+        ...defaultNewsDataConfig,
+        apiKey: parsed.newsDataApiKey,
+        timeoutMs:
+          parsed.newsDataTimeoutMs ?? defaultNewsDataConfig.timeoutMs,
       },
     },
     notifier: {

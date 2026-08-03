@@ -31,7 +31,7 @@ export class GNewsProvider {
     const url = new URL("search", GNEWS_BASE_URL);
     url.searchParams.set("q", validated.query);
     url.searchParams.set("max", String(validated.maxResults));
-    url.searchParams.set("sortby", validated.sortBy);
+    url.searchParams.set("sortby", validated.sortBy ?? "publishedAt");
     setOptionalParameter(url, "lang", validated.language);
     setOptionalParameter(url, "country", validated.country);
 
