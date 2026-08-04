@@ -24,6 +24,8 @@ export type ParsedEnvironment = {
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  newsLanguage?: string;
+  newsCountry?: string;
   newsProvider?: NewsProvider;
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
@@ -88,6 +90,14 @@ export function readEnvironment(
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
     ),
+    newsLanguage: readOptionalNewsCode(
+      environment.BLIP_NEWS_LANGUAGE,
+      "BLIP_NEWS_LANGUAGE",
+    ),
+    newsCountry: readOptionalNewsCode(
+      environment.BLIP_NEWS_COUNTRY,
+      "BLIP_NEWS_COUNTRY",
+    ),
     newsProvider: readOptionalNewsProvider(environment.BLIP_NEWS_PROVIDER),
     newsDataApiKey: readOptionalString(environment.BLIP_NEWSDATA_API_KEY),
     newsDataTimeoutMs: readOptionalPositiveInteger(
@@ -148,6 +158,23 @@ export function readEnvironment(
 function readOptionalString(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   return normalized || undefined;
+}
+
+function readOptionalNewsCode(
+  value: string | undefined,
+  name: string,
+): string | undefined {
+  const normalized = readOptionalString(value)?.toLowerCase();
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!/^[a-z]{2}$/.test(normalized)) {
+    throw new Error(`${name} must be a two-letter code`);
+  }
+
+  return normalized;
 }
 
 function readOptionalNewsProvider(

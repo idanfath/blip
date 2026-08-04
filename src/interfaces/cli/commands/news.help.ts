@@ -23,12 +23,14 @@ const newsCommonOptions: readonly CliOptionSpec[] = [
   {
     flags: ["--language"],
     valueName: "code",
-    description: "Filter by a two-letter language code",
+    description:
+      "Filter by a two-letter language code; overrides BLIP_NEWS_LANGUAGE",
   },
   {
     flags: ["--country"],
     valueName: "code",
-    description: "Filter by a two-letter country code",
+    description:
+      "Filter by a two-letter country code; overrides BLIP_NEWS_COUNTRY",
   },
   ...outputOptions,
 ];

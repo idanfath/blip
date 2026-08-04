@@ -16,6 +16,8 @@ export type NewsDataConfig = {
 };
 
 export type NewsConfig = {
+  defaultLanguage?: string;
+  defaultCountry?: string;
   defaultProvider?: NewsProvider;
   gnews: GNewsConfig;
   currents: CurrentsConfig;

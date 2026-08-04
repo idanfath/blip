@@ -39,6 +39,8 @@ export class NewsService {
     readonly newsdata: NewsCapability,
     readonly defaultProvider?: NewsProvider,
     private readonly outputWriter: OutputWriter = writeOutputFile,
+    readonly defaultLanguage?: string,
+    readonly defaultCountry?: string,
   ) {}
 
   async search(request: NewsSearchRequest): Promise<NewsSearchOperationResult> {
@@ -51,8 +53,8 @@ export class NewsService {
     const result = await this.capability(provider).search({
       query: request.query,
       maxResults: request.maxResults,
-      language: request.language,
-      country: request.country,
+      language: request.language ?? this.defaultLanguage,
+      country: request.country ?? this.defaultCountry,
       sortBy: request.sortBy,
       signal: request.signal,
     });
@@ -77,8 +79,8 @@ export class NewsService {
       category: request.category,
       query: request.query,
       maxResults: request.maxResults,
-      language: request.language,
-      country: request.country,
+      language: request.language ?? this.defaultLanguage,
+      country: request.country ?? this.defaultCountry,
       signal: request.signal,
     });
 

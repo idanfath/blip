@@ -87,6 +87,8 @@ export function createAppConfig(environment?: Environment): AppConfig {
       },
     },
     news: {
+      defaultLanguage: parsed.newsLanguage,
+      defaultCountry: parsed.newsCountry,
       defaultProvider: parsed.newsProvider,
       gnews: {
         ...defaultGNewsConfig,

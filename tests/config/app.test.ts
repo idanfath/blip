@@ -98,6 +98,8 @@ describe("createAppConfig", () => {
   test("loads news provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_NEWS_PROVIDER: " currents ",
+      BLIP_NEWS_LANGUAGE: " ID ",
+      BLIP_NEWS_COUNTRY: " id ",
       BLIP_GNEWS_API_KEY: " g ",
       BLIP_GNEWS_TIMEOUT_MS: "11000",
       BLIP_CURRENTS_API_KEY: " c ",
@@ -107,6 +109,8 @@ describe("createAppConfig", () => {
     });
 
     expect(config.news).toEqual({
+      defaultLanguage: "id",
+      defaultCountry: "id",
       defaultProvider: "currents",
       gnews: {
         apiKey: "g",
@@ -161,6 +165,15 @@ describe("createAppConfig", () => {
     ).toThrow(
       "BLIP_NEWS_PROVIDER must be one of: gnews, currents, newsdata",
     );
+  });
+
+  test("rejects invalid default news language and country codes", () => {
+    expect(() =>
+      createAppConfig({ BLIP_NEWS_LANGUAGE: "english" }),
+    ).toThrow("BLIP_NEWS_LANGUAGE must be a two-letter code");
+    expect(() =>
+      createAppConfig({ BLIP_NEWS_COUNTRY: "1d" }),
+    ).toThrow("BLIP_NEWS_COUNTRY must be a two-letter code");
   });
 
   test("rejects an unknown default search provider", () => {

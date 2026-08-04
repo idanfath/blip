@@ -185,6 +185,8 @@ await blip.news.headlines({
 
 `BLIP_NEWS_PROVIDER` supplies the optional default. Explicit selection wins. Otherwise the configured default is used, followed by the sole configured provider. Zero configured providers or several configured providers without a default are errors. Provider failures never trigger fallback, merging, or retry through another provider.
 
+`BLIP_NEWS_LANGUAGE` and `BLIP_NEWS_COUNTRY` supply optional two-letter defaults for both operations. Explicit request values win. When neither a request nor configuration supplies a value, Blip omits the filter and lets the selected provider decide.
+
 Search and headlines retain separate request and result types. GNews supports publication-date or relevance sorting. Currents and NewsData reject explicit sorting because their implemented endpoints do not expose the same ordering contract. GNews and NewsData support optional headline queries; Currents latest-news does not and rejects them.
 
 GNews uses its search and top-headline endpoints. Currents uses V2 search and latest-news endpoints with canonical categories and bearer authentication. Currents maps `business`, `technology`, `entertainment`, `sports`, `science`, and `health` to its taxonomy; `world` and `nation` are rejected because no direct mapping exists. NewsData uses its latest endpoint for both operations and maps every shared category, including `nation` to `domestic` and `general` to `top`. NewsData keyword search therefore covers the provider's latest-news window rather than its archive endpoint.

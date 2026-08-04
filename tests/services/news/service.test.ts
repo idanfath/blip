@@ -7,6 +7,8 @@ import {
   type NewsHeadlinesResult,
   type NewsProvider,
   type NewsSearchResult,
+  type ProviderNewsHeadlinesRequest,
+  type ProviderNewsSearchRequest,
 } from "@src/services/news/index.ts";
 
 const searchResult: NewsSearchResult = {
@@ -27,8 +29,12 @@ function createCapability(
   provider: NewsProvider,
   apiKey?: string,
   overrides: Partial<{
-    search: () => Promise<NewsSearchResult>;
-    headlines: () => Promise<NewsHeadlinesResult>;
+    search: (
+      request: ProviderNewsSearchRequest,
+    ) => Promise<NewsSearchResult>;
+    headlines: (
+      request: ProviderNewsHeadlinesRequest,
+    ) => Promise<NewsHeadlinesResult>;
   }> = {},
 ) {
   return {
@@ -54,10 +60,15 @@ function createCapability(
 
 function createGNewsService(
   overrides: Partial<{
-    search: () => Promise<NewsSearchResult>;
-    headlines: () => Promise<NewsHeadlinesResult>;
+    search: (
+      request: ProviderNewsSearchRequest,
+    ) => Promise<NewsSearchResult>;
+    headlines: (
+      request: ProviderNewsHeadlinesRequest,
+    ) => Promise<NewsHeadlinesResult>;
   }> = {},
   outputWriter?: ConstructorParameters<typeof NewsService>[4],
+  defaults: { language?: string; country?: string } = {},
 ) {
   return new NewsService(
     createCapability("gnews", "x", overrides),
@@ -65,6 +76,8 @@ function createGNewsService(
     createCapability("newsdata"),
     undefined,
     outputWriter,
+    defaults.language,
+    defaults.country,
   );
 }
 
@@ -86,6 +99,36 @@ describe("NewsService", () => {
     expect(service.gnews.config.apiKey).toBe("g");
     expect(service.currents.config.apiKey).toBe("c");
     expect(service.newsdata.config.apiKey).toBe("n");
+  });
+
+  test("applies language and country defaults with request overrides", async () => {
+    const searchRequests: ProviderNewsSearchRequest[] = [];
+    const headlineRequests: ProviderNewsHeadlinesRequest[] = [];
+    const service = createGNewsService(
+      {
+        search: async (request) => {
+          searchRequests.push(request);
+          return searchResult;
+        },
+        headlines: async (request) => {
+          headlineRequests.push(request);
+          return headlinesResult;
+        },
+      },
+      undefined,
+      { language: "id", country: "id" },
+    );
+
+    await service.search({ query: "hello" });
+    await service.headlines();
+    await service.search({ query: "hello", language: "en", country: "us" });
+
+    expect(searchRequests[0]).toMatchObject({ language: "id", country: "id" });
+    expect(headlineRequests[0]).toMatchObject({
+      language: "id",
+      country: "id",
+    });
+    expect(searchRequests[1]).toMatchObject({ language: "en", country: "us" });
   });
 
   test("writes normalized JSON and returns a resolved path", async () => {

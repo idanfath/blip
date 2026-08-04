@@ -94,6 +94,8 @@ The initial search capability uses only Serper's and Tavily's basic web-search e
 
 Configure one or more news providers with `BLIP_GNEWS_API_KEY`, `BLIP_CURRENTS_API_KEY`, or `BLIP_NEWSDATA_API_KEY`. When several are configured, set `BLIP_NEWS_PROVIDER` to `gnews`, `currents`, or `newsdata`, or select one explicitly. Provider failures do not trigger fallback.
 
+Set `BLIP_NEWS_LANGUAGE` and `BLIP_NEWS_COUNTRY` to optional two-letter defaults shared by news search and headlines. Explicit `--language` and `--country` values override them. When neither configuration nor a command supplies a value, Blip omits that filter and lets the selected provider decide.
+
 Search news articles by keyword:
 
 ```bash
@@ -558,6 +560,8 @@ BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential
 BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
 BLIP_NEWS_PROVIDER               optional default: gnews, currents, or newsdata
+BLIP_NEWS_LANGUAGE               optional two-letter language default
+BLIP_NEWS_COUNTRY                optional two-letter country default
 BLIP_GNEWS_API_KEY               optional GNews credential
 BLIP_GNEWS_TIMEOUT_MS            positive integer, default: 30000
 BLIP_CURRENTS_API_KEY            optional Currents credential
