@@ -56,6 +56,7 @@ src/
 │       └── index.ts
 ├── workflows/
 ├── shared/
+│   ├── cache/
 │   ├── process/
 │   ├── files/
 │   ├── http/
@@ -261,6 +262,7 @@ Examples:
 - MIME helpers;
 - `fetch` timeout handling;
 - exclusive output-file writing with parent-directory creation;
+- persistent SQLite-backed TTL caching;
 - common dependency errors.
 
 Subprocess capture is limited to 16 MiB across stdout and stderr by default.
@@ -270,6 +272,12 @@ output limit sends SIGTERM first, then SIGKILL after a one-second grace period.
 Code used by only one service stays in that service. Move it to `shared/` after reuse is real, not anticipated.
 
 Avoid generic dumping grounds such as `utils.ts`.
+
+### Cache infrastructure
+
+`src/shared/cache/sqlite-cache.ts` provides persistent TTL storage for JSON-serializable values keyed by namespace and key. It receives an existing SQLite connection, creates its table when constructed, uses atomic upserts, and removes expired or malformed entries when read. It does not own or close the connection.
+
+Services own cache policy, including keys, TTLs, refresh behavior, and whether an operation is cacheable. Providers and interfaces must not cache implicitly. Cache infrastructure remains unwired until a service has a concrete caching requirement.
 
 ### Database infrastructure
 
