@@ -7,7 +7,7 @@ import type {
 } from "@src/services/media-downloader/index.ts";
 
 export type CredentialDiagnostic = {
-  name: "search" | "news" | "discord" | "telegram";
+  name: "search" | "news" | "weather" | "discord" | "telegram";
   status: "ok" | "warning" | "failed";
   details: string[];
   message?: string;
@@ -41,6 +41,7 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
+    diagnoseWeatherCredentials(config),
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
   ];
@@ -140,6 +141,28 @@ function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "news", status: "ok", details };
+}
+
+function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {
+  const defaultProvider = config.weather.defaultProvider ?? "open-meteo";
+  const openMeteoConfigured = Boolean(config.weather.openMeteo.apiKey?.trim());
+  const weatherApiConfigured = Boolean(config.weather.weatherApi.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider}`,
+    `Open-Meteo customer key: ${formatConfigured(openMeteoConfigured)}`,
+    `WeatherAPI key: ${formatConfigured(weatherApiConfigured)}`,
+  ];
+
+  if (defaultProvider === "weatherapi" && !weatherApiConfigured) {
+    return {
+      name: "weather",
+      status: "failed",
+      details,
+      message: "default weather provider is missing its key: weatherapi",
+    };
+  }
+
+  return { name: "weather", status: "ok", details };
 }
 
 function diagnoseDiscordCredentials(config: AppConfig): CredentialDiagnostic {

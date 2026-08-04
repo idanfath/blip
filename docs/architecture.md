@@ -192,6 +192,35 @@ The normalized contract excludes provider article-content blobs. It preserves ar
 
 The CLI exposes `blip news search <query>` and `blip news headlines`, with `--provider gnews|currents|newsdata`, result limits, language and country filters, JSON output, and operation-specific sorting or category options.
 
+### Weather providers
+
+The weather capability exposes current conditions, bounded upcoming hourly forecasts, and daily forecasts through `WeatherService`. Open-Meteo is the deterministic built-in default; WeatherAPI is available when its key is configured.
+
+```ts
+await blip.weather.current({
+  target: { type: "place", query: "Makassar, Indonesia" },
+});
+await blip.weather.hourly({
+  target: { type: "coordinates", latitude: -5.15, longitude: 119.43 },
+  hours: 24,
+});
+await blip.weather.forecast({
+  target: { type: "place", query: "Makassar, Indonesia" },
+  provider: "weatherapi",
+  days: 7,
+});
+```
+
+Targets are discriminated place queries or coordinates. Public service requests may omit the target when `BLIP_WEATHER_LOCATION` is configured. An explicit place or coordinate target takes precedence over the configured default location; place and coordinate targets are mutually exclusive. Place queries remain provider-neutral: Open-Meteo resolves them through its geocoding endpoint, while WeatherAPI resolves them inside the weather request. Coordinates avoid ambiguous place selection.
+
+The shared contract supports metric or imperial units, 1–168 upcoming hourly values, and 1–14 daily forecast days. Current values use `validAt` rather than `observedAt` because providers may combine model and station data differently. Conditions retain a normalized category plus provider code and text so unknown future provider codes remain representable.
+
+Open-Meteo uses current, hourly, and daily variables from the forecast endpoint. Place requests require a preceding geocoding request; coordinate requests do not. An optional Open-Meteo key switches both calls to customer endpoints. WeatherAPI uses `current.json` for current conditions and `forecast.json` for hourly and daily operations. WeatherAPI credentials remain query parameters internally and must never appear in errors.
+
+Provider selection is explicit, then `BLIP_WEATHER_PROVIDER`, then Open-Meteo. Selecting WeatherAPI without a configured key is an error. Provider failures never trigger fallback, merging, or comparison. Results include source attribution and a forecast disclaimer. No weather caching or SQLite persistence is implemented because provider retention and licensing rules differ.
+
+The CLI exposes `blip weather current`, `blip weather hourly`, and `blip weather forecast`, with optional place arguments, coordinate targeting, provider and unit selection, bounded hour/day counts, and optional normalized JSON output. Omitting both place and coordinates requires `BLIP_WEATHER_LOCATION`.
+
 ### QR generation
 
 QR generation is a standalone service with no provider abstraction:
@@ -361,7 +390,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local Serper, Tavily, GNews, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; inconsistent configuration, such as a selected search or news provider without its key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local search, news, weather, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional search, news, or notification integrations are warnings; credential-free Open-Meteo remains available without one. Inconsistent configuration, such as a selected provider without its required key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

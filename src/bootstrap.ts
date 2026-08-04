@@ -22,6 +22,11 @@ import {
   SerperProvider,
   TavilyProvider,
 } from "@src/services/search/index.ts";
+import {
+  OpenMeteoProvider,
+  WeatherApiProvider,
+  WeatherService,
+} from "@src/services/weather/index.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
@@ -36,6 +41,8 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
+  const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
+  const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
   return {
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
@@ -51,6 +58,12 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       serper,
       tavily,
       config.search.defaultProvider,
+    ),
+    weather: new WeatherService(
+      openMeteo,
+      weatherApi,
+      config.weather.defaultProvider,
+      config.weather.defaultLocation,
     ),
   };
 }

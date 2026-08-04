@@ -16,6 +16,10 @@ describe("resolveHelpRequest", () => {
         ?.command.name,
     ).toBe("headlines");
     expect(
+      resolveHelpRequest(rootCommandSpec, ["weather", "hourly", "--help"])
+        ?.command.name,
+    ).toBe("hourly");
+    expect(
       resolveHelpRequest(rootCommandSpec, ["help", "download", "yt-dlp"])
         ?.command.name,
     ).toBe("yt-dlp");
@@ -107,6 +111,7 @@ describe("renderHelp", () => {
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
     expect(output).toContain("news");
+    expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
   });
 });

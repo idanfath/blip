@@ -6,6 +6,7 @@ import { runNews } from "./commands/news.ts";
 import { runNotify } from "./commands/notify.ts";
 import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
+import { runWeather } from "./commands/weather.ts";
 import { CliUsageError, handleCliError } from "./errors.ts";
 import { renderHelp } from "./help/render.ts";
 import {
@@ -47,6 +48,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "search") {
       return await runSearch(args.slice(1));
+    }
+
+    if (command === "weather") {
+      return await runWeather(args.slice(1));
     }
 
     throw new CliUsageError(`unknown command: ${command}`);

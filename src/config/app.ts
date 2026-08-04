@@ -27,6 +27,11 @@ import {
   defaultTavilyConfig,
   type SearchConfig,
 } from "@src/services/search/index.ts";
+import {
+  defaultOpenMeteoConfig,
+  defaultWeatherApiConfig,
+  type WeatherConfig,
+} from "@src/services/weather/index.ts";
 import { readEnvironment, type Environment } from "./env.ts";
 
 export type AppConfig = {
@@ -42,6 +47,7 @@ export type AppConfig = {
     telegram: TelegramBotConfig;
   };
   search: SearchConfig;
+  weather: WeatherConfig;
 };
 
 export function createAppConfig(environment?: Environment): AppConfig {
@@ -129,6 +135,22 @@ export function createAppConfig(environment?: Environment): AppConfig {
         apiKey: parsed.tavilyApiKey,
         timeoutMs:
           parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
+      },
+    },
+    weather: {
+      defaultLocation: parsed.weatherLocation,
+      defaultProvider: parsed.weatherProvider,
+      openMeteo: {
+        ...defaultOpenMeteoConfig,
+        apiKey: parsed.openMeteoApiKey,
+        timeoutMs:
+          parsed.openMeteoTimeoutMs ?? defaultOpenMeteoConfig.timeoutMs,
+      },
+      weatherApi: {
+        ...defaultWeatherApiConfig,
+        apiKey: parsed.weatherApiKey,
+        timeoutMs:
+          parsed.weatherApiTimeoutMs ?? defaultWeatherApiConfig.timeoutMs,
       },
     },
   };

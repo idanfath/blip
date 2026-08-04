@@ -123,6 +123,38 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads weather provider configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_WEATHER_PROVIDER: " weatherapi ",
+      BLIP_WEATHER_LOCATION: " Makassar, Indonesia ",
+      BLIP_OPEN_METEO_API_KEY: " open-key ",
+      BLIP_OPEN_METEO_TIMEOUT_MS: "14000",
+      BLIP_WEATHERAPI_API_KEY: " weather-key ",
+      BLIP_WEATHERAPI_TIMEOUT_MS: "15000",
+    });
+
+    expect(config.weather).toEqual({
+      defaultLocation: "Makassar, Indonesia",
+      defaultProvider: "weatherapi",
+      openMeteo: {
+        apiKey: "open-key",
+        timeoutMs: 14000,
+      },
+      weatherApi: {
+        apiKey: "weather-key",
+        timeoutMs: 15000,
+      },
+    });
+  });
+
+  test("rejects an unknown default weather provider", () => {
+    expect(() =>
+      createAppConfig({ BLIP_WEATHER_PROVIDER: "other" }),
+    ).toThrow(
+      "BLIP_WEATHER_PROVIDER must be one of: open-meteo, weatherapi",
+    );
+  });
+
   test("rejects an unknown default news provider", () => {
     expect(() =>
       createAppConfig({ BLIP_NEWS_PROVIDER: "other" }),

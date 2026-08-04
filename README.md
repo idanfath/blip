@@ -44,7 +44,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning.
 
-Doctor also reports local configuration status for Serper, Tavily, GNews, Discord, and Telegram without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. A selected search or news provider without its key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for search, news, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional search, news, or notification integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected search, news, or WeatherAPI provider without its required key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
 ## Search
 
@@ -183,6 +183,62 @@ const regional = await blip.news.newsdata.headlines({
 GNews uses dedicated search and top-headline endpoints. Currents uses its V2 search and latest-news endpoints with bearer authentication. NewsData uses its latest endpoint for both keyword search and headline feeds, so NewsData search covers its current latest-news window rather than its separate archive product.
 
 News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, authors, categories, source metadata, positions, and optional provider totals. Currents does not return a documented publisher object, so Blip derives source identity from the article URL. Provider content blobs remain excluded. `NewsService` removes exact repeated URLs and repeated publisher copies with the same normalized title, source identity, and publication timestamp. The first-ranked copy is preserved and positions are compacted. Provider totals remain provider-reported and may therefore be larger than the locally returned article count. Deduplication can leave fewer articles than requested because Blip does not make another request to refill removed results. Each operation makes one provider request without pagination, merging, retry, or fallback.
+
+## Weather
+
+Blip supports Open-Meteo and WeatherAPI.com for current conditions, upcoming hourly forecasts, and daily forecasts. Open-Meteo is the deterministic default and works without a credential through its non-commercial open-access endpoint. Select WeatherAPI explicitly or set `BLIP_WEATHER_PROVIDER=weatherapi` after configuring `BLIP_WEATHERAPI_API_KEY`.
+
+Set `BLIP_WEATHER_LOCATION` to a default place query such as `Makassar, Indonesia`. Commands and library calls may then omit the target. An explicit place or coordinate target always overrides the configured location.
+
+```bash
+bun run blip weather current
+bun run blip weather current "Makassar, Indonesia"
+
+bun run blip weather hourly "Makassar, Indonesia" \
+  --hours 12
+
+bun run blip weather forecast "Makassar, Indonesia" \
+  --provider weatherapi \
+  --days 7
+```
+
+Coordinates are supported instead of a place query:
+
+```bash
+bun run blip weather hourly \
+  --latitude -5.14861 \
+  --longitude 119.43194 \
+  --hours 24
+```
+
+Use `--units metric|imperial` to choose the normalized unit system. Hourly requests support 1–168 upcoming hours and default to 24. Daily forecasts support 1–14 days and default to 3. Either operation can write normalized JSON with `--out`; existing files are preserved unless `--force` is supplied.
+
+```ts
+const current = await blip.weather.current({
+  target: { type: "place", query: "Makassar, Indonesia" },
+});
+
+const configuredLocation = await blip.weather.current({});
+
+const hourly = await blip.weather.hourly({
+  target: {
+    type: "coordinates",
+    latitude: -5.14861,
+    longitude: 119.43194,
+  },
+  hours: 24,
+});
+
+const forecast = await blip.weather.forecast({
+  target: { type: "place", query: "Makassar, Indonesia" },
+  provider: "weatherapi",
+  days: 7,
+});
+```
+
+Open-Meteo place queries perform a geocoding request followed by a weather request; coordinate targets skip geocoding. Its open-access service is for non-commercial use and normalized results retain Open-Meteo and GeoNames attribution. Supplying `BLIP_OPEN_METEO_API_KEY` switches to Open-Meteo customer endpoints. WeatherAPI uses its location-aware current and forecast endpoints and requires a key.
+
+Results normalize the resolved location, timezone, units, condition category and provider code, current values, hourly values, daily summaries, source attribution, and a safety disclaimer. Weather data is not cached or persisted. Provider failures do not trigger fallback or cross-provider merging.
 
 ## QR
 
@@ -508,6 +564,12 @@ BLIP_CURRENTS_API_KEY            optional Currents credential
 BLIP_CURRENTS_TIMEOUT_MS         positive integer, default: 30000
 BLIP_NEWSDATA_API_KEY            optional NewsData credential
 BLIP_NEWSDATA_TIMEOUT_MS         positive integer, default: 30000
+BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
+BLIP_WEATHER_LOCATION            optional default place query
+BLIP_OPEN_METEO_API_KEY          optional Open-Meteo customer credential
+BLIP_OPEN_METEO_TIMEOUT_MS       positive integer, default: 30000
+BLIP_WEATHERAPI_API_KEY          optional WeatherAPI credential
+BLIP_WEATHERAPI_TIMEOUT_MS       positive integer, default: 30000
 BLIP_DISCORD_WEBHOOK_URL         optional Discord webhook URL
 BLIP_DISCORD_TIMEOUT_MS          positive integer, default: 10000
 BLIP_TELEGRAM_BOT_TOKEN          optional Telegram bot credential
@@ -613,6 +675,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, and news search and headline feeds through GNews, Currents, or NewsData. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

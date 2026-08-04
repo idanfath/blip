@@ -3,6 +3,10 @@ import {
   type NewsProvider,
 } from "@src/services/news/index.ts";
 import type { SearchProvider } from "@src/services/search/index.ts";
+import {
+  weatherProviders,
+  type WeatherProvider,
+} from "@src/services/weather/index.ts";
 
 export type Environment = Record<string, string | undefined>;
 
@@ -36,6 +40,12 @@ export type ParsedEnvironment = {
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
+  weatherLocation?: string;
+  weatherProvider?: WeatherProvider;
+  openMeteoApiKey?: string;
+  openMeteoTimeoutMs?: number;
+  weatherApiKey?: string;
+  weatherApiTimeoutMs?: number;
 };
 
 export function readEnvironment(
@@ -110,6 +120,20 @@ export function readEnvironment(
       environment.BLIP_TELEGRAM_TIMEOUT_MS,
       "BLIP_TELEGRAM_TIMEOUT_MS",
     ),
+    weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
+    weatherProvider: readOptionalWeatherProvider(
+      environment.BLIP_WEATHER_PROVIDER,
+    ),
+    openMeteoApiKey: readOptionalString(environment.BLIP_OPEN_METEO_API_KEY),
+    openMeteoTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_OPEN_METEO_TIMEOUT_MS,
+      "BLIP_OPEN_METEO_TIMEOUT_MS",
+    ),
+    weatherApiKey: readOptionalString(environment.BLIP_WEATHERAPI_API_KEY),
+    weatherApiTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_WEATHERAPI_TIMEOUT_MS,
+      "BLIP_WEATHERAPI_TIMEOUT_MS",
+    ),
     ytDlpBinary: readOptionalString(environment.BLIP_YTDLP_BINARY),
     ytDlpCookiesFile: readOptionalString(
       environment.BLIP_YTDLP_COOKIES_FILE,
@@ -158,6 +182,24 @@ function readOptionalSearchProvider(
   }
 
   return normalized;
+}
+
+function readOptionalWeatherProvider(
+  value: string | undefined,
+): WeatherProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(weatherProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_WEATHER_PROVIDER must be one of: ${weatherProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as WeatherProvider;
 }
 
 function readOptionalNonNegativeInteger(

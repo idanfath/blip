@@ -13,6 +13,7 @@ describe("diagnoseCredentials", () => {
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
+      { name: "weather", status: "ok" },
       { name: "discord", status: "warning" },
       { name: "telegram", status: "warning" },
     ]);
@@ -116,6 +117,51 @@ describe("diagnoseCredentials", () => {
     expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
   });
 
+  test("fails when WeatherAPI is selected without its key", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({ BLIP_WEATHER_PROVIDER: "weatherapi" }),
+    );
+
+    expect(findDiagnostic(diagnostics, "weather")).toMatchObject({
+      name: "weather",
+      status: "failed",
+      details: [
+        "default provider: weatherapi",
+        "Open-Meteo customer key: missing",
+        "WeatherAPI key: missing",
+      ],
+      message: "default weather provider is missing its key: weatherapi",
+    });
+  });
+
+  test("accepts credential-free Open-Meteo and configured WeatherAPI", () => {
+    const openMeteo = diagnoseCredentials(createAppConfig({}));
+    const weatherApi = diagnoseCredentials(
+      createAppConfig({
+        BLIP_WEATHER_PROVIDER: "weatherapi",
+        BLIP_WEATHERAPI_API_KEY: "fixture-value",
+      }),
+    );
+
+    expect(findDiagnostic(openMeteo, "weather")).toMatchObject({
+      status: "ok",
+      details: [
+        "default provider: open-meteo",
+        "Open-Meteo customer key: missing",
+        "WeatherAPI key: missing",
+      ],
+    });
+    expect(findDiagnostic(weatherApi, "weather")).toMatchObject({
+      status: "ok",
+      details: [
+        "default provider: weatherapi",
+        "Open-Meteo customer key: missing",
+        "WeatherAPI key: configured",
+      ],
+    });
+    expect(JSON.stringify(weatherApi)).not.toContain("fixture-value");
+  });
+
   test("fails partial Telegram configuration and accepts a complete pair", () => {
     const tokenOnly = diagnoseCredentials(
       createAppConfig({ BLIP_TELEGRAM_BOT_TOKEN: "x" }),
@@ -155,6 +201,8 @@ describe("diagnoseCredentials", () => {
         BLIP_GNEWS_API_KEY: configuredValue,
         BLIP_CURRENTS_API_KEY: configuredValue,
         BLIP_NEWSDATA_API_KEY: configuredValue,
+        BLIP_OPEN_METEO_API_KEY: configuredValue,
+        BLIP_WEATHERAPI_API_KEY: configuredValue,
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
         BLIP_TELEGRAM_CHAT_ID: configuredValue,

@@ -11,3 +11,4 @@ export * from "./services/news/index.ts";
 export * from "./services/notifier/index.ts";
 export * from "./services/qr/index.ts";
 export * from "./services/search/index.ts";
+export * from "./services/weather/index.ts";
