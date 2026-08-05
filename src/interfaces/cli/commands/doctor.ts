@@ -7,7 +7,13 @@ import type {
 } from "@src/services/media-downloader/index.ts";
 
 export type CredentialDiagnostic = {
-  name: "search" | "news" | "weather" | "discord" | "telegram";
+  name:
+    | "search"
+    | "news"
+    | "speech-to-text"
+    | "weather"
+    | "discord"
+    | "telegram";
   status: "ok" | "warning" | "failed";
   details: string[];
   message?: string;
@@ -41,6 +47,7 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
+    diagnoseSpeechToTextCredentials(config),
     diagnoseWeatherCredentials(config),
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
@@ -141,6 +148,36 @@ function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "news", status: "ok", details };
+}
+
+function diagnoseSpeechToTextCredentials(
+  config: AppConfig,
+): CredentialDiagnostic {
+  const defaultProvider = config.speechToText.defaultProvider;
+  const groqConfigured = Boolean(config.speechToText.groq.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `Groq key: ${formatConfigured(groqConfigured)}`,
+    `default model: ${config.speechToText.groq.defaultModel}`,
+  ];
+
+  if (defaultProvider === "groq" && !groqConfigured) {
+    return {
+      name: "speech-to-text",
+      status: "failed",
+      details,
+      message: "default speech-to-text provider is missing its key: groq",
+    };
+  }
+
+  return groqConfigured
+    ? { name: "speech-to-text", status: "ok", details }
+    : {
+        name: "speech-to-text",
+        status: "warning",
+        details,
+        message: "no speech-to-text provider key is configured",
+      };
 }
 
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {

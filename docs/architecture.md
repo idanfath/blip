@@ -195,6 +195,30 @@ The normalized contract excludes provider article-content blobs. It preserves ar
 
 The CLI exposes `blip news search <query>` and `blip news headlines`, with `--provider gnews|currents|newsdata`, result limits, language and country filters, JSON output, and operation-specific sorting or category options. Search also accepts `--from` and `--to` for GNews and Currents plus `--in` for GNews search-field selection.
 
+### Speech-to-text providers
+
+Speech transcription accepts audio through a provider-neutral Blob contract and currently uses Groq:
+
+```ts
+await blip.speechToText.transcribe({
+  audio: {
+    content: Bun.file("recording.wav"),
+    fileName: "recording.wav",
+  },
+  provider: "groq",
+  model: "whisper-large-v3-turbo",
+  timestamps: ["segment", "word"],
+});
+```
+
+`SpeechToTextService` owns explicit/default/sole-provider selection, Groq default-model resolution, and requested-output postconditions. `GroqSpeechToTextProvider` owns authentication, multipart request construction, Groq language/model rules, response parsing, error mapping, and normalization. Provider failure never triggers retry or fallback.
+
+The shared input is `{ content: Blob, fileName: string }`. CLI paths, HTTP multipart files, MCP resources or bounded base64 payloads, and downloaded files are interface or workflow concerns that must be converted into that input before calling the service. The service accepts audio only and does not download URLs, inspect remote resources, or extract audio from video.
+
+The normalized output contains the actual provider and model, transcript text, optional language and audio duration, processing duration, and requested segment or word timestamps in integer milliseconds. Providers must return every requested timestamp collection, including an empty array for silence, or fail explicitly. Exact segmentation boundaries remain provider-defined even though their normalized structure is shared.
+
+Groq model selection is available only on the Groq request branch. Future providers without model selection should use `model?: never`; providers or models with different timestamp capabilities must reject unsupported requests before doing work. Translation, streaming, asynchronous jobs, diarization, confidence values, prompt hints, subtitle formatting, persistence, caching, batching, and media conversion remain separate future operations or workflows.
+
 ### Weather providers
 
 The weather capability exposes current conditions, bounded upcoming hourly forecasts, and daily forecasts through `WeatherService`. Open-Meteo is the deterministic built-in default; WeatherAPI is available when its key is configured.
@@ -327,6 +351,8 @@ export interface InstaloaderConfig {
 ### Application configuration
 
 `src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
+
+Speech-to-text configuration uses `BLIP_STT_PROVIDER`, `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`. The Groq API key is named generically so future Groq capabilities such as text-to-speech can receive the same root credential through their own service configuration.
 
 `src/config/index.ts` exports the public configuration API.
 

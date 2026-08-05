@@ -23,6 +23,10 @@ import {
   TavilyProvider,
 } from "@src/services/search/index.ts";
 import {
+  GroqSpeechToTextProvider,
+  SpeechToTextService,
+} from "@src/services/speech-to-text/index.ts";
+import {
   OpenMeteoProvider,
   WeatherApiProvider,
   WeatherService,
@@ -41,6 +45,9 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
+  const groqSpeechToText = new GroqSpeechToTextProvider(
+    config.speechToText.groq,
+  );
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
@@ -61,6 +68,10 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       serper,
       tavily,
       config.search.defaultProvider,
+    ),
+    speechToText: new SpeechToTextService(
+      groqSpeechToText,
+      config.speechToText.defaultProvider,
     ),
     weather: new WeatherService(
       openMeteo,

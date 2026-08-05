@@ -28,6 +28,10 @@ import {
   type SearchConfig,
 } from "@src/services/search/index.ts";
 import {
+  defaultGroqSpeechToTextConfig,
+  type SpeechToTextConfig,
+} from "@src/services/speech-to-text/index.ts";
+import {
   defaultOpenMeteoConfig,
   defaultWeatherApiConfig,
   type WeatherConfig,
@@ -47,6 +51,7 @@ export type AppConfig = {
     telegram: TelegramBotConfig;
   };
   search: SearchConfig;
+  speechToText: SpeechToTextConfig;
   weather: WeatherConfig;
 };
 
@@ -137,6 +142,17 @@ export function createAppConfig(environment?: Environment): AppConfig {
         apiKey: parsed.tavilyApiKey,
         timeoutMs:
           parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
+      },
+    },
+    speechToText: {
+      defaultProvider: parsed.speechToTextProvider,
+      groq: {
+        ...defaultGroqSpeechToTextConfig,
+        apiKey: parsed.groqApiKey,
+        defaultModel:
+          parsed.groqSttModel ?? defaultGroqSpeechToTextConfig.defaultModel,
+        timeoutMs:
+          parsed.groqSttTimeoutMs ?? defaultGroqSpeechToTextConfig.timeoutMs,
       },
     },
     weather: {

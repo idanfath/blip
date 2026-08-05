@@ -127,6 +127,24 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads speech-to-text configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_STT_PROVIDER: " groq ",
+      BLIP_GROQ_API_KEY: " groq-secret ",
+      BLIP_GROQ_STT_MODEL: " whisper-large-v3 ",
+      BLIP_GROQ_STT_TIMEOUT_MS: "16000",
+    });
+
+    expect(config.speechToText).toEqual({
+      defaultProvider: "groq",
+      groq: {
+        apiKey: "groq-secret",
+        defaultModel: "whisper-large-v3",
+        timeoutMs: 16000,
+      },
+    });
+  });
+
   test("loads weather provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_WEATHER_PROVIDER: " weatherapi ",
@@ -174,6 +192,15 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_NEWS_COUNTRY: "1d" }),
     ).toThrow("BLIP_NEWS_COUNTRY must be a two-letter code");
+  });
+
+  test("rejects unknown speech-to-text provider and model", () => {
+    expect(() => createAppConfig({ BLIP_STT_PROVIDER: "other" })).toThrow(
+      "BLIP_STT_PROVIDER must be one of: groq",
+    );
+    expect(() => createAppConfig({ BLIP_GROQ_STT_MODEL: "other" })).toThrow(
+      "BLIP_GROQ_STT_MODEL must be one of: whisper-large-v3-turbo, whisper-large-v3",
+    );
   });
 
   test("rejects an unknown default search provider", () => {

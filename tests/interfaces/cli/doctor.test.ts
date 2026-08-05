@@ -13,6 +13,7 @@ describe("diagnoseCredentials", () => {
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
+      { name: "speech-to-text", status: "warning" },
       { name: "weather", status: "ok" },
       { name: "discord", status: "warning" },
       { name: "telegram", status: "warning" },
@@ -23,6 +24,46 @@ describe("diagnoseCredentials", () => {
       "Currents key: missing",
       "NewsData key: missing",
     ]);
+    expect(findDiagnostic(diagnostics, "speech-to-text").details).toEqual([
+      "default provider: not set",
+      "Groq key: missing",
+      "default model: whisper-large-v3-turbo",
+    ]);
+  });
+
+  test("validates speech-to-text provider configuration", () => {
+    const missing = diagnoseCredentials(
+      createAppConfig({ BLIP_STT_PROVIDER: "groq" }),
+    );
+    const configuredValue = "speech-diagnostic-fixture-value";
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_STT_PROVIDER: "groq",
+        BLIP_GROQ_API_KEY: configuredValue,
+        BLIP_GROQ_STT_MODEL: "whisper-large-v3",
+      }),
+    );
+
+    expect(findDiagnostic(missing, "speech-to-text")).toMatchObject({
+      name: "speech-to-text",
+      status: "failed",
+      details: [
+        "default provider: groq",
+        "Groq key: missing",
+        "default model: whisper-large-v3-turbo",
+      ],
+      message: "default speech-to-text provider is missing its key: groq",
+    });
+    expect(findDiagnostic(configured, "speech-to-text")).toMatchObject({
+      name: "speech-to-text",
+      status: "ok",
+      details: [
+        "default provider: groq",
+        "Groq key: configured",
+        "default model: whisper-large-v3",
+      ],
+    });
+    expect(JSON.stringify(configured)).not.toContain(configuredValue);
   });
 
   test("fails when the default search provider is missing its key", () => {
@@ -203,6 +244,7 @@ describe("diagnoseCredentials", () => {
         BLIP_NEWSDATA_API_KEY: configuredValue,
         BLIP_OPEN_METEO_API_KEY: configuredValue,
         BLIP_WEATHERAPI_API_KEY: configuredValue,
+        BLIP_GROQ_API_KEY: configuredValue,
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
         BLIP_TELEGRAM_CHAT_ID: configuredValue,

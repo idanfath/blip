@@ -111,8 +111,21 @@ describe("renderHelp", () => {
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
     expect(output).toContain("news");
+    expect(output).toContain("transcribe");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
+  });
+  test("renders speech-to-text providers, models, and timestamp choices", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "transcribe"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip transcribe <audio-path> [options]");
+    expect(output).toContain("groq");
+    expect(output).toContain("whisper-large-v3-turbo");
+    expect(output).toContain("whisper-large-v3");
+    expect(output).toContain("segment, word");
+    expect(output).toContain("--timestamps <values>");
+    expect(output).toContain("--format <format>");
   });
 });
 

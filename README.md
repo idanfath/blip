@@ -207,6 +207,54 @@ GNews uses dedicated search and top-headline endpoints. Currents uses its V2 sea
 
 News results normalize article and source identifiers, titles, HTTP or HTTPS URLs, descriptions, image URLs, publication timestamps, languages, authors, categories, source metadata, positions, and optional provider totals. Currents does not return a documented publisher object, so Blip derives source identity from the article URL. Provider content blobs remain excluded. `NewsService` removes exact repeated URLs and repeated publisher copies with the same normalized title, source identity, and publication timestamp. The first-ranked copy is preserved and positions are compacted. Provider totals remain provider-reported and may therefore be larger than the locally returned article count. Deduplication can leave fewer articles than requested because Blip does not make another request to refill removed results. Each operation makes one provider request without pagination, merging, retry, or fallback.
 
+## Speech to text
+
+Configure Groq speech transcription with `BLIP_GROQ_API_KEY`. The optional `BLIP_STT_PROVIDER` default currently accepts `groq`, and `BLIP_GROQ_STT_MODEL` chooses `whisper-large-v3-turbo` or `whisper-large-v3`.
+
+Transcribe a local audio file:
+
+```bash
+bun run blip transcribe recording.mp3
+```
+
+Select Groq's accuracy-focused model and provide a language hint:
+
+```bash
+bun run blip transcribe recording.wav \
+  --provider groq \
+  --model whisper-large-v3 \
+  --language id
+```
+
+Request normalized segment and word timestamps as JSON:
+
+```bash
+bun run blip transcribe recording.m4a \
+  --timestamps segment,word \
+  --format json
+```
+
+`--model` requires an explicit `--provider groq`. Timestamp output requires JSON so requested structured data is not discarded. Plain text is the default output.
+
+The same capability accepts a provider-neutral Blob through TypeScript:
+
+```ts
+const result = await blip.speechToText.transcribe({
+  audio: {
+    content: Bun.file("recording.wav"),
+    fileName: "recording.wav",
+  },
+  provider: "groq",
+  model: "whisper-large-v3-turbo",
+  language: "id",
+  timestamps: ["segment"],
+});
+```
+
+The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, fallback, caching, and transcript persistence are outside this operation. A future workflow may download or extract audio before passing a Blob to the same transcription contract.
+
+Results normalize the provider and actual model, full transcript text, optional detected language, requested segment and word timestamps in integer milliseconds, optional audio duration, and processing duration. If requested timestamp data is unsupported or missing, the operation fails instead of silently returning a weaker result.
+
 ## Weather
 
 Blip supports Open-Meteo and WeatherAPI.com for current conditions, upcoming hourly forecasts, and daily forecasts. Open-Meteo is the deterministic default and works without a credential through its non-commercial open-access endpoint. Select WeatherAPI explicitly or set `BLIP_WEATHER_PROVIDER=weatherapi` after configuring `BLIP_WEATHERAPI_API_KEY`.
@@ -589,6 +637,10 @@ BLIP_CURRENTS_API_KEY            optional Currents credential
 BLIP_CURRENTS_TIMEOUT_MS         positive integer, default: 30000
 BLIP_NEWSDATA_API_KEY            optional NewsData credential
 BLIP_NEWSDATA_TIMEOUT_MS         positive integer, default: 30000
+BLIP_STT_PROVIDER                optional default: groq
+BLIP_GROQ_API_KEY                optional Groq credential shared by Groq capabilities
+BLIP_GROQ_STT_MODEL              optional Groq STT model, default: whisper-large-v3-turbo
+BLIP_GROQ_STT_TIMEOUT_MS         positive integer, default: 120000
 BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
 BLIP_WEATHER_LOCATION            optional default place query
 BLIP_OPEN_METEO_API_KEY          optional Open-Meteo customer credential
@@ -630,6 +682,14 @@ const news = await blip.news.search({
 const headlines = await blip.news.headlines({
   category: "technology",
   country: "id",
+});
+
+const transcript = await blip.speechToText.transcribe({
+  audio: {
+    content: Bun.file("recording.wav"),
+    fileName: "recording.wav",
+  },
+  timestamps: ["segment"],
 });
 
 const automatic = await blip.mediaDownloader.download({
@@ -700,6 +760,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through Groq, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

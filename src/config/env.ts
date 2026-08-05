@@ -4,6 +4,12 @@ import {
 } from "@src/services/news/index.ts";
 import type { SearchProvider } from "@src/services/search/index.ts";
 import {
+  groqSpeechToTextModels,
+  speechToTextProviders,
+  type GroqSpeechToTextModel,
+  type SpeechToTextProvider,
+} from "@src/services/speech-to-text/index.ts";
+import {
   weatherProviders,
   type WeatherProvider,
 } from "@src/services/weather/index.ts";
@@ -24,6 +30,9 @@ export type ParsedEnvironment = {
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  groqApiKey?: string;
+  groqSttModel?: GroqSpeechToTextModel;
+  groqSttTimeoutMs?: number;
   newsLanguage?: string;
   newsCountry?: string;
   newsProvider?: NewsProvider;
@@ -32,6 +41,7 @@ export type ParsedEnvironment = {
   gnewsApiKey?: string;
   gnewsTimeoutMs?: number;
   searchProvider?: SearchProvider;
+  speechToTextProvider?: SpeechToTextProvider;
   serperApiKey?: string;
   serperTimeoutMs?: number;
   tavilyApiKey?: string;
@@ -90,6 +100,14 @@ export function readEnvironment(
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
     ),
+    groqApiKey: readOptionalString(environment.BLIP_GROQ_API_KEY),
+    groqSttModel: readOptionalGroqSpeechToTextModel(
+      environment.BLIP_GROQ_STT_MODEL,
+    ),
+    groqSttTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_GROQ_STT_TIMEOUT_MS,
+      "BLIP_GROQ_STT_TIMEOUT_MS",
+    ),
     newsLanguage: readOptionalNewsCode(
       environment.BLIP_NEWS_LANGUAGE,
       "BLIP_NEWS_LANGUAGE",
@@ -111,6 +129,9 @@ export function readEnvironment(
     ),
     searchProvider: readOptionalSearchProvider(
       environment.BLIP_SEARCH_PROVIDER,
+    ),
+    speechToTextProvider: readOptionalSpeechToTextProvider(
+      environment.BLIP_STT_PROVIDER,
     ),
     serperApiKey: readOptionalString(environment.BLIP_SERPER_API_KEY),
     serperTimeoutMs: readOptionalPositiveInteger(
@@ -209,6 +230,42 @@ function readOptionalSearchProvider(
   }
 
   return normalized;
+}
+
+function readOptionalSpeechToTextProvider(
+  value: string | undefined,
+): SpeechToTextProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(speechToTextProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_STT_PROVIDER must be one of: ${speechToTextProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as SpeechToTextProvider;
+}
+
+function readOptionalGroqSpeechToTextModel(
+  value: string | undefined,
+): GroqSpeechToTextModel | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(groqSpeechToTextModels as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_GROQ_STT_MODEL must be one of: ${groqSpeechToTextModels.join(", ")}`,
+    );
+  }
+
+  return normalized as GroqSpeechToTextModel;
 }
 
 function readOptionalWeatherProvider(
