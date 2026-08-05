@@ -1,7 +1,6 @@
-import {
-  fetchWithTimeout,
-  type FetchFunction,
-} from "@src/shared/http/fetch-with-timeout.ts";
+import OpenAI from "openai";
+
+import type { FetchFunction } from "@src/shared/http/fetch-with-timeout.ts";
 
 import type { GroqSpeechToTextConfig } from "../config.ts";
 import {
@@ -14,8 +13,7 @@ import {
 } from "../types.ts";
 import { validateProviderSpeechTranscriptionRequest } from "../validation.ts";
 
-const GROQ_TRANSCRIPTIONS_URL =
-  "https://api.groq.com/openai/v1/audio/transcriptions";
+const GROQ_OPENAI_BASE_URL = "https://api.groq.com/openai/v1";
 
 export class GroqSpeechToTextProvider {
   constructor(
@@ -39,43 +37,38 @@ export class GroqSpeechToTextProvider {
 
     const validated = validateProviderSpeechTranscriptionRequest(request);
     const language = validateGroqLanguage(validated.language);
-    const body = new FormData();
-    body.set("file", validated.audio.content, validated.audio.fileName);
-    body.set("model", request.model);
-    body.set("response_format", "verbose_json");
-
-    if (language) {
-      body.set("language", language);
-    }
-
-    for (const granularity of validated.timestamps) {
-      body.append("timestamp_granularities[]", granularity);
-    }
-
+    const client = new OpenAI({
+      apiKey,
+      baseURL: GROQ_OPENAI_BASE_URL,
+      fetch: this.fetchFn,
+      logLevel: "off",
+      maxRetries: 0,
+      timeout: this.config.timeoutMs,
+    });
+    const file = new File(
+      [validated.audio.content],
+      validated.audio.fileName,
+      { type: validated.audio.content.type },
+    );
     let response: Response;
 
     try {
-      response = await fetchWithTimeout(
-        GROQ_TRANSCRIPTIONS_URL,
-        {
-          method: "POST",
-          headers: { authorization: `Bearer ${apiKey}` },
-          body,
-          signal: validated.signal,
-        },
-        this.config.timeoutMs,
-        this.fetchFn,
-      );
+      response = await client.audio.transcriptions
+        .create(
+          {
+            file,
+            model: request.model,
+            response_format: "verbose_json",
+            ...(language ? { language } : {}),
+            ...(validated.timestamps.length > 0
+              ? { timestamp_granularities: [...validated.timestamps] }
+              : {}),
+          },
+          { signal: validated.signal },
+        )
+        .asResponse();
     } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error("Groq transcription request timed out");
-      }
-
-      throw new Error("Groq transcription request failed");
-    }
-
-    if (!response.ok) {
-      throw createGroqStatusError(response.status);
+      throw createGroqRequestError(error);
     }
 
     let payload: unknown;
@@ -109,6 +102,27 @@ function validateGroqLanguage(value: string | undefined): string | undefined {
   }
 
   return normalized;
+}
+
+function createGroqRequestError(error: unknown): Error {
+  if (
+    error instanceof OpenAI.APIConnectionTimeoutError ||
+    (typeof error === "object" &&
+      error !== null &&
+      Reflect.get(error, "name") === "APIConnectionTimeoutError")
+  ) {
+    return new Error("Groq transcription request timed out");
+  }
+
+  if (typeof error === "object" && error !== null) {
+    const status = Reflect.get(error, "status");
+
+    if (typeof status === "number" && Number.isInteger(status)) {
+      return createGroqStatusError(status);
+    }
+  }
+
+  return new Error("Groq transcription request failed");
 }
 
 function createGroqStatusError(status: number): Error {

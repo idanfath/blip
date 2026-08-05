@@ -18,12 +18,12 @@ describe("GroqSpeechToTextProvider", () => {
     const provider = new GroqSpeechToTextProvider(
       { ...defaultGroqSpeechToTextConfig, apiKey: "groq-secret" },
       async (input, init) => {
-        const headers = new Headers(init?.headers);
+        const request = new Request(input, init);
         invocation = {
-          input: input.toString(),
-          authorization: headers.get("authorization") ?? undefined,
-          body: init?.body instanceof FormData ? init.body : undefined,
-          contentType: headers.get("content-type") ?? undefined,
+          input: request.url,
+          authorization: request.headers.get("authorization") ?? undefined,
+          body: await request.formData(),
+          contentType: request.headers.get("content-type") ?? undefined,
         };
         return Response.json({
           text: " hello world ",
@@ -52,7 +52,7 @@ describe("GroqSpeechToTextProvider", () => {
       "https://api.groq.com/openai/v1/audio/transcriptions",
     );
     expect(invocation?.authorization).toBe("Bearer groq-secret");
-    expect(invocation?.contentType).toBeUndefined();
+    expect(invocation?.contentType).toStartWith("multipart/form-data;");
     expect(invocation?.body?.get("model")).toBe("whisper-large-v3");
     expect(invocation?.body?.get("response_format")).toBe("verbose_json");
     expect(invocation?.body?.get("language")).toBe("en");
@@ -129,11 +129,17 @@ describe("GroqSpeechToTextProvider", () => {
     ).rejects.toThrow("invalid word timestamps");
   });
 
-  test("maps provider failures without exposing credentials or response bodies", async () => {
+  test("disables retries and maps failures without exposing credentials or response bodies", async () => {
     const apiKey = "private-groq-key";
+    let limitedCalls = 0;
     const limited = new GroqSpeechToTextProvider(
       { ...defaultGroqSpeechToTextConfig, apiKey },
-      async () => new Response("private response", { status: 429 }),
+      async (input) => {
+        if (input.toString().startsWith("https://api.groq.com/")) {
+          limitedCalls += 1;
+        }
+        return new Response("private response", { status: 429 });
+      },
     );
     const failed = new GroqSpeechToTextProvider(
       { ...defaultGroqSpeechToTextConfig, apiKey },
@@ -149,6 +155,7 @@ describe("GroqSpeechToTextProvider", () => {
     await expect(limited.transcribe(request)).rejects.toThrow(
       "Groq transcription was rate limited",
     );
+    expect(limitedCalls).toBe(1);
 
     try {
       await failed.transcribe(request);
