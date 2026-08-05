@@ -27,7 +27,10 @@ describe("diagnoseCredentials", () => {
     expect(findDiagnostic(diagnostics, "speech-to-text").details).toEqual([
       "default provider: not set",
       "Groq key: missing",
-      "default model: whisper-large-v3-turbo",
+      "Groq default model: whisper-large-v3-turbo",
+      "9Router key: missing",
+      "9Router base URL: configured",
+      "9Router default model: not set",
     ]);
   });
 
@@ -50,7 +53,10 @@ describe("diagnoseCredentials", () => {
       details: [
         "default provider: groq",
         "Groq key: missing",
-        "default model: whisper-large-v3-turbo",
+        "Groq default model: whisper-large-v3-turbo",
+        "9Router key: missing",
+        "9Router base URL: configured",
+        "9Router default model: not set",
       ],
       message: "default speech-to-text provider is missing its key: groq",
     });
@@ -60,10 +66,58 @@ describe("diagnoseCredentials", () => {
       details: [
         "default provider: groq",
         "Groq key: configured",
-        "default model: whisper-large-v3",
+        "Groq default model: whisper-large-v3",
+        "9Router key: missing",
+        "9Router base URL: configured",
+        "9Router default model: not set",
       ],
     });
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
+  });
+
+  test("validates complete and partial 9router speech-to-text configuration", () => {
+    const missingModel = diagnoseCredentials(
+      createAppConfig({
+        BLIP_STT_PROVIDER: "9router",
+        BLIP_9ROUTER_API_KEY: "r",
+      }),
+    );
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_STT_PROVIDER: "9router",
+        BLIP_9ROUTER_API_KEY: "r",
+        BLIP_9ROUTER_STT_MODEL: "groq/whisper-large-v3",
+      }),
+    );
+
+    expect(findDiagnostic(missingModel, "speech-to-text")).toMatchObject({
+      status: "failed",
+      message:
+        "default speech-to-text provider is missing its model: 9router",
+    });
+    expect(findDiagnostic(configured, "speech-to-text")).toMatchObject({
+      status: "ok",
+      details: [
+        "default provider: 9router",
+        "Groq key: missing",
+        "Groq default model: whisper-large-v3-turbo",
+        "9Router key: configured",
+        "9Router base URL: configured",
+        "9Router default model: groq/whisper-large-v3",
+      ],
+    });
+  });
+
+  test("allows a 9router key without a default model for explicit requests", () => {
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({ BLIP_9ROUTER_API_KEY: "r" }),
+    );
+
+    expect(findDiagnostic(diagnostics, "speech-to-text")).toMatchObject({
+      status: "warning",
+      message:
+        "9router has no default speech-to-text model; select it with an explicit model",
+    });
   });
 
   test("fails when the default search provider is missing its key", () => {
@@ -245,6 +299,8 @@ describe("diagnoseCredentials", () => {
         BLIP_OPEN_METEO_API_KEY: configuredValue,
         BLIP_WEATHERAPI_API_KEY: configuredValue,
         BLIP_GROQ_API_KEY: configuredValue,
+        ["BLIP_9ROUTER_API_KEY"]: configuredValue,
+        BLIP_9ROUTER_STT_MODEL: "groq/whisper-large-v3",
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
         BLIP_TELEGRAM_CHAT_ID: configuredValue,

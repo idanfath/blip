@@ -129,18 +129,28 @@ describe("createAppConfig", () => {
 
   test("loads speech-to-text configuration from the environment", () => {
     const config = createAppConfig({
-      BLIP_STT_PROVIDER: " groq ",
-      BLIP_GROQ_API_KEY: " groq-secret ",
+      BLIP_STT_PROVIDER: " 9router ",
+      BLIP_GROQ_API_KEY: " g ",
       BLIP_GROQ_STT_MODEL: " whisper-large-v3 ",
       BLIP_GROQ_STT_TIMEOUT_MS: "16000",
+      BLIP_9ROUTER_API_KEY: " r ",
+      BLIP_9ROUTER_BASE_URL: " https://router.example/v1/ ",
+      BLIP_9ROUTER_STT_MODEL: " groq/whisper-large-v3 ",
+      BLIP_9ROUTER_STT_TIMEOUT_MS: "17000",
     });
 
     expect(config.speechToText).toEqual({
-      defaultProvider: "groq",
+      defaultProvider: "9router",
       groq: {
-        apiKey: "groq-secret",
+        apiKey: "g",
         defaultModel: "whisper-large-v3",
         timeoutMs: 16000,
+      },
+      nineRouter: {
+        apiKey: "r",
+        baseUrl: "https://router.example/v1",
+        defaultModel: "groq/whisper-large-v3",
+        timeoutMs: 17000,
       },
     });
   });
@@ -194,13 +204,25 @@ describe("createAppConfig", () => {
     ).toThrow("BLIP_NEWS_COUNTRY must be a two-letter code");
   });
 
-  test("rejects unknown speech-to-text provider and model", () => {
+  test("rejects invalid speech-to-text provider and configuration", () => {
     expect(() => createAppConfig({ BLIP_STT_PROVIDER: "other" })).toThrow(
-      "BLIP_STT_PROVIDER must be one of: groq",
+      "BLIP_STT_PROVIDER must be one of: groq, 9router",
     );
     expect(() => createAppConfig({ BLIP_GROQ_STT_MODEL: "other" })).toThrow(
       "BLIP_GROQ_STT_MODEL must be one of: whisper-large-v3-turbo, whisper-large-v3",
     );
+    expect(() =>
+      createAppConfig({ BLIP_9ROUTER_STT_MODEL: "bad model" }),
+    ).toThrow("BLIP_9ROUTER_STT_MODEL must be a non-empty model ID");
+    expect(() =>
+      createAppConfig({
+        BLIP_9ROUTER_BASE_URL:
+          "https://router.example/v1/audio/transcriptions",
+      }),
+    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL");
+    expect(() =>
+      createAppConfig({ BLIP_9ROUTER_BASE_URL: "http://router.example/v1" }),
+    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL");
   });
 
   test("rejects an unknown default search provider", () => {

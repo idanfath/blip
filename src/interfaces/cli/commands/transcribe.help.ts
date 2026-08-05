@@ -27,9 +27,12 @@ export const transcribeHelp: CliCommandSpec = {
     {
       flags: ["--model"],
       valueName: "model",
-      description: "Select the Groq transcription model",
-      choices: groqSpeechToTextModels,
-      notes: ["Requires --provider groq"],
+      description: "Select the provider transcription model",
+      notes: [
+        "Requires an explicit --provider",
+        `Groq models: ${groqSpeechToTextModels.join(", ")}`,
+        "9Router accepts a configured router model ID such as groq/whisper-large-v3",
+      ],
     },
     {
       flags: ["--language"],
@@ -41,7 +44,10 @@ export const transcribeHelp: CliCommandSpec = {
       valueName: "values",
       description: "Include comma-separated timestamp granularities",
       choices: speechTimestampGranularities,
-      notes: ["Requires --format json"],
+      notes: [
+        "Requires --format json",
+        "9Router supports segment timestamps but not word timestamps",
+      ],
     },
     {
       flags: ["--format"],
@@ -62,7 +68,7 @@ export const transcribeHelp: CliCommandSpec = {
     },
     {
       command:
-        "blip transcribe recording.m4a --timestamps segment,word --format json",
+        "blip transcribe recording.wav --provider 9router --model groq/whisper-large-v3 --timestamps segment --format json",
     },
   ],
 };

@@ -44,7 +44,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning.
 
-Doctor also reports local configuration status for search, news, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional search, news, or notification integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected search, news, or WeatherAPI provider without its required key and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for search, news, speech-to-text, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
 ## Search
 
@@ -209,15 +209,15 @@ News results normalize article and source identifiers, titles, HTTP or HTTPS URL
 
 ## Speech to text
 
-Configure Groq speech transcription with `BLIP_GROQ_API_KEY`. The optional `BLIP_STT_PROVIDER` default currently accepts `groq`, and `BLIP_GROQ_STT_MODEL` chooses `whisper-large-v3-turbo` or `whisper-large-v3`.
+Configure direct Groq transcription with `BLIP_GROQ_API_KEY`, or configure 9Router with `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, and an optional `BLIP_9ROUTER_STT_MODEL`. `BLIP_STT_PROVIDER` accepts `groq` or `9router`. Groq uses its fixed Whisper model list; 9Router accepts a router model ID such as `groq/whisper-large-v3`.
 
-Transcribe a local audio file:
+Transcribe with the configured or sole available provider:
 
 ```bash
 bun run blip transcribe recording.mp3
 ```
 
-Select Groq's accuracy-focused model and provide a language hint:
+Select direct Groq and provide a language hint:
 
 ```bash
 bun run blip transcribe recording.wav \
@@ -226,15 +226,17 @@ bun run blip transcribe recording.wav \
   --language id
 ```
 
-Request normalized segment and word timestamps as JSON:
+Select 9Router explicitly. A model may come from `BLIP_9ROUTER_STT_MODEL` or `--model`:
 
 ```bash
-bun run blip transcribe recording.m4a \
-  --timestamps segment,word \
+bun run blip transcribe recording.wav \
+  --provider 9router \
+  --model groq/whisper-large-v3 \
+  --timestamps segment \
   --format json
 ```
 
-`--model` requires an explicit `--provider groq`. Timestamp output requires JSON so requested structured data is not discarded. Plain text is the default output.
+Groq supports requested `segment` and `word` timestamps. 9Router currently returns segments with `verbose_json` but does not forward word timestamp requests, so Blip rejects `word` for 9Router before making a request. Timestamp output requires JSON. `--model` always requires an explicit provider.
 
 The same capability accepts a provider-neutral Blob through TypeScript:
 
@@ -244,16 +246,16 @@ const result = await blip.speechToText.transcribe({
     content: Bun.file("recording.wav"),
     fileName: "recording.wav",
   },
-  provider: "groq",
-  model: "whisper-large-v3-turbo",
+  provider: "9router",
+  model: "groq/whisper-large-v3",
   language: "id",
   timestamps: ["segment"],
 });
 ```
 
-The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, fallback, caching, and transcript persistence are outside this operation. A future workflow may download or extract audio before passing a Blob to the same transcription contract.
+The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, Blip-level fallback, caching, and transcript persistence are outside this operation. Blip makes one request to the selected provider. 9Router remains responsible for its own connection selection and internal routing.
 
-Results normalize the provider and actual model, full transcript text, optional detected language, requested segment and word timestamps in integer milliseconds, optional audio duration, and processing duration. If requested timestamp data is unsupported or missing, the operation fails instead of silently returning a weaker result.
+Results normalize the selected provider and requested model, full transcript text, optional detected language, supported requested timestamps in integer milliseconds, optional audio duration, and processing duration. Unrequested timestamp arrays are omitted even when a provider returns them. Unsupported or missing requested data fails instead of silently returning a weaker result.
 
 ## Weather
 
@@ -637,10 +639,14 @@ BLIP_CURRENTS_API_KEY            optional Currents credential
 BLIP_CURRENTS_TIMEOUT_MS         positive integer, default: 30000
 BLIP_NEWSDATA_API_KEY            optional NewsData credential
 BLIP_NEWSDATA_TIMEOUT_MS         positive integer, default: 30000
-BLIP_STT_PROVIDER                optional default: groq
+BLIP_STT_PROVIDER                optional default: groq or 9router
 BLIP_GROQ_API_KEY                optional Groq credential shared by Groq capabilities
 BLIP_GROQ_STT_MODEL              optional Groq STT model, default: whisper-large-v3-turbo
 BLIP_GROQ_STT_TIMEOUT_MS         positive integer, default: 120000
+BLIP_9ROUTER_BASE_URL            9Router API root, default: http://127.0.0.1:20128/v1
+BLIP_9ROUTER_API_KEY             optional 9Router credential
+BLIP_9ROUTER_STT_MODEL           optional default 9Router model ID
+BLIP_9ROUTER_STT_TIMEOUT_MS      positive integer, default: 120000
 BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
 BLIP_WEATHER_LOCATION            optional default place query
 BLIP_OPEN_METEO_API_KEY          optional Open-Meteo customer credential
@@ -760,6 +766,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through Groq, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

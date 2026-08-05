@@ -11,14 +11,23 @@ describe("GroqSpeechToTextProvider", () => {
       | {
           input: string;
           authorization?: string;
-          body?: FormData;
+          body?: {
+            get(name: string): unknown;
+            getAll(name: string): unknown[];
+          };
           contentType?: string;
         }
       | undefined;
     const provider = new GroqSpeechToTextProvider(
       { ...defaultGroqSpeechToTextConfig, apiKey: "groq-secret" },
       async (input, init) => {
-        const request = new Request(input, init);
+        const request =
+          input instanceof globalThis.Request
+            ? input
+            : new globalThis.Request(
+                input.toString(),
+                init as unknown as RequestInit,
+              );
         invocation = {
           input: request.url,
           authorization: request.headers.get("authorization") ?? undefined,

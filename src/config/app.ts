@@ -29,6 +29,7 @@ import {
 } from "@src/services/search/index.ts";
 import {
   defaultGroqSpeechToTextConfig,
+  defaultNineRouterSpeechToTextConfig,
   type SpeechToTextConfig,
 } from "@src/services/speech-to-text/index.ts";
 import {
@@ -153,6 +154,17 @@ export function createAppConfig(environment?: Environment): AppConfig {
           parsed.groqSttModel ?? defaultGroqSpeechToTextConfig.defaultModel,
         timeoutMs:
           parsed.groqSttTimeoutMs ?? defaultGroqSpeechToTextConfig.timeoutMs,
+      },
+      nineRouter: {
+        ...defaultNineRouterSpeechToTextConfig,
+        apiKey: parsed.nineRouterApiKey,
+        baseUrl:
+          parsed.nineRouterBaseUrl ??
+          defaultNineRouterSpeechToTextConfig.baseUrl,
+        defaultModel: parsed.nineRouterSttModel,
+        timeoutMs:
+          parsed.nineRouterSttTimeoutMs ??
+          defaultNineRouterSpeechToTextConfig.timeoutMs,
       },
     },
     weather: {

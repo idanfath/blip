@@ -32,6 +32,29 @@ describe("parseTranscribeCommand", () => {
     });
   });
 
+  test("parses a dynamic 9router model and segment timestamps", () => {
+    expect(
+      parseTranscribeCommand([
+        "recording.wav",
+        "--provider",
+        "9router",
+        "--model",
+        "groq/whisper-large-v3",
+        "--timestamps",
+        "segment",
+        "--format",
+        "json",
+      ]),
+    ).toEqual({
+      inputPath: "recording.wav",
+      provider: "9router",
+      model: "groq/whisper-large-v3",
+      language: undefined,
+      timestamps: ["segment"],
+      format: "json",
+    });
+  });
+
   test("defaults to automatic provider and text output", () => {
     expect(parseTranscribeCommand(["recording.mp3"])).toEqual({
       inputPath: "recording.mp3",
@@ -58,6 +81,17 @@ describe("parseTranscribeCommand", () => {
         "word",
       ]),
     ).toThrow("--timestamps requires --format json");
+    expect(() =>
+      parseTranscribeCommand([
+        "recording.wav",
+        "--provider",
+        "9router",
+        "--timestamps",
+        "word",
+        "--format",
+        "json",
+      ]),
+    ).toThrow("9router speech-to-text does not support word timestamps");
   });
 });
 

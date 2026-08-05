@@ -155,10 +155,24 @@ function diagnoseSpeechToTextCredentials(
 ): CredentialDiagnostic {
   const defaultProvider = config.speechToText.defaultProvider;
   const groqConfigured = Boolean(config.speechToText.groq.apiKey?.trim());
+  const nineRouterKeyConfigured = Boolean(
+    config.speechToText.nineRouter.apiKey?.trim(),
+  );
+  const nineRouterModelConfigured = Boolean(
+    config.speechToText.nineRouter.defaultModel?.trim(),
+  );
+  const nineRouterConfigured =
+    nineRouterKeyConfigured && nineRouterModelConfigured;
+  const configuredProviders = [groqConfigured, nineRouterConfigured].filter(
+    Boolean,
+  ).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `Groq key: ${formatConfigured(groqConfigured)}`,
-    `default model: ${config.speechToText.groq.defaultModel}`,
+    `Groq default model: ${config.speechToText.groq.defaultModel}`,
+    `9Router key: ${formatConfigured(nineRouterKeyConfigured)}`,
+    "9Router base URL: configured",
+    `9Router default model: ${config.speechToText.nineRouter.defaultModel ?? "not set"}`,
   ];
 
   if (defaultProvider === "groq" && !groqConfigured) {
@@ -170,14 +184,64 @@ function diagnoseSpeechToTextCredentials(
     };
   }
 
-  return groqConfigured
-    ? { name: "speech-to-text", status: "ok", details }
-    : {
-        name: "speech-to-text",
-        status: "warning",
-        details,
-        message: "no speech-to-text provider key is configured",
-      };
+  if (defaultProvider === "9router" && !nineRouterKeyConfigured) {
+    return {
+      name: "speech-to-text",
+      status: "failed",
+      details,
+      message: "default speech-to-text provider is missing its key: 9router",
+    };
+  }
+
+  if (defaultProvider === "9router" && !nineRouterModelConfigured) {
+    return {
+      name: "speech-to-text",
+      status: "failed",
+      details,
+      message:
+        "default speech-to-text provider is missing its model: 9router",
+    };
+  }
+
+  if (!nineRouterKeyConfigured && nineRouterModelConfigured) {
+    return {
+      name: "speech-to-text",
+      status: "failed",
+      details,
+      message: "9router default speech-to-text model requires its API key",
+    };
+  }
+
+  if (configuredProviders === 0 && nineRouterKeyConfigured) {
+    return {
+      name: "speech-to-text",
+      status: "warning",
+      details,
+      message:
+        "9router has no default speech-to-text model; select it with an explicit model",
+    };
+  }
+
+  if (configuredProviders === 0) {
+    return {
+      name: "speech-to-text",
+      status: "warning",
+      details,
+      message: "no speech-to-text provider is configured",
+    };
+  }
+
+  if (configuredProviders > 1 && !defaultProvider) {
+    return {
+      name: "speech-to-text",
+      status: "warning",
+      details,
+      message:
+        "multiple speech-to-text providers are configured; set BLIP_STT_PROVIDER or use --provider",
+    };
+  }
+
+  return { name: "speech-to-text", status: "ok", details };
 }
 
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {

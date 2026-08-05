@@ -197,7 +197,7 @@ The CLI exposes `blip news search <query>` and `blip news headlines`, with `--pr
 
 ### Speech-to-text providers
 
-Speech transcription accepts audio through a provider-neutral Blob contract and currently uses Groq:
+Speech transcription accepts audio through a provider-neutral Blob contract and supports direct Groq plus 9Router:
 
 ```ts
 await blip.speechToText.transcribe({
@@ -205,19 +205,23 @@ await blip.speechToText.transcribe({
     content: Bun.file("recording.wav"),
     fileName: "recording.wav",
   },
-  provider: "groq",
-  model: "whisper-large-v3-turbo",
-  timestamps: ["segment", "word"],
+  provider: "9router",
+  model: "groq/whisper-large-v3",
+  timestamps: ["segment"],
 });
 ```
 
-`SpeechToTextService` owns explicit/default/sole-provider selection, Groq default-model resolution, and requested-output postconditions. `GroqSpeechToTextProvider` owns authentication, multipart request construction, Groq language/model rules, response parsing, error mapping, and normalization. Provider failure never triggers retry or fallback.
+`SpeechToTextService` owns explicit/default/sole-provider selection, provider-specific default-model resolution, ambiguity handling, and requested-output postconditions. When Groq and 9Router are both usable, callers must set a default or select one explicitly. Provider failure never invokes the other provider.
+
+`GroqSpeechToTextProvider` and `NineRouterSpeechToTextProvider` both use the OpenAI SDK for compatible multipart transport while retaining concrete provider identities, configuration, model validation, error wording, runtime response validation, and normalized results. OpenAI compatibility is a wire protocol detail rather than a public catch-all provider.
 
 The shared input is `{ content: Blob, fileName: string }`. CLI paths, HTTP multipart files, MCP resources or bounded base64 payloads, and downloaded files are interface or workflow concerns that must be converted into that input before calling the service. The service accepts audio only and does not download URLs, inspect remote resources, or extract audio from video.
 
-The normalized output contains the actual provider and model, transcript text, optional language and audio duration, processing duration, and requested segment or word timestamps in integer milliseconds. Providers must return every requested timestamp collection, including an empty array for silence, or fail explicitly. Exact segmentation boundaries remain provider-defined even though their normalized structure is shared.
+The normalized output contains the selected provider and requested model, transcript text, optional language and audio duration, processing duration, and supported requested timestamps in integer milliseconds. Providers must return every requested timestamp collection, including an empty array for silence, or fail explicitly. Unrequested collections are omitted. Exact segmentation boundaries remain provider-defined.
 
-Groq model selection is available only on the Groq request branch. Future providers without model selection should use `model?: never`; providers or models with different timestamp capabilities must reject unsupported requests before doing work. Translation, streaming, asynchronous jobs, diarization, confidence values, prompt hints, subtitle formatting, persistence, caching, batching, and media conversion remain separate future operations or workflows.
+Groq has a fixed validated model list and supports segment and word timestamps. 9Router accepts a validated dynamic router model ID, always requests `verbose_json`, and supports segment timestamps from that response. Because the current 9Router STT proxy does not forward word timestamp granularities, its provider rejects any request containing `word` before network access. Blip sends one request to 9Router and does not select or expose its configured upstream accounts; routing or account fallback inside 9Router remains behind that provider boundary.
+
+Translation, streaming, asynchronous jobs, diarization, confidence values, prompt hints, subtitle formatting, persistence, caching, batching, and media conversion remain separate future operations or workflows.
 
 ### Weather providers
 
@@ -352,7 +356,7 @@ export interface InstaloaderConfig {
 
 `src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
 
-Speech-to-text configuration uses `BLIP_STT_PROVIDER`, `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`. The Groq API key is named generically so future Groq capabilities such as text-to-speech can receive the same root credential through their own service configuration.
+Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`; 9Router uses `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, `BLIP_9ROUTER_STT_MODEL`, and `BLIP_9ROUTER_STT_TIMEOUT_MS`. A 9Router default model is optional when every request supplies an explicit 9Router model. Provider credentials remain root configuration and are injected into service-local provider configuration.
 
 `src/config/index.ts` exports the public configuration API.
 

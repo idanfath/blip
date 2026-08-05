@@ -24,6 +24,7 @@ import {
 } from "@src/services/search/index.ts";
 import {
   GroqSpeechToTextProvider,
+  NineRouterSpeechToTextProvider,
   SpeechToTextService,
 } from "@src/services/speech-to-text/index.ts";
 import {
@@ -48,6 +49,9 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const groqSpeechToText = new GroqSpeechToTextProvider(
     config.speechToText.groq,
   );
+  const nineRouterSpeechToText = new NineRouterSpeechToTextProvider(
+    config.speechToText.nineRouter,
+  );
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
@@ -71,6 +75,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     ),
     speechToText: new SpeechToTextService(
       groqSpeechToText,
+      nineRouterSpeechToText,
       config.speechToText.defaultProvider,
     ),
     weather: new WeatherService(

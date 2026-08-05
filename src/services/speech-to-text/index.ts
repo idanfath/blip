@@ -1,9 +1,16 @@
-export { defaultGroqSpeechToTextConfig } from "./config.ts";
+export {
+  defaultGroqSpeechToTextConfig,
+  defaultNineRouterSpeechToTextConfig,
+  normalizeNineRouterBaseUrl,
+  validateNineRouterSpeechToTextModel,
+} from "./config.ts";
 export type {
   GroqSpeechToTextConfig,
+  NineRouterSpeechToTextConfig,
   SpeechToTextConfig,
 } from "./config.ts";
 export { GroqSpeechToTextProvider } from "./providers/groq.ts";
+export { NineRouterSpeechToTextProvider } from "./providers/nine-router.ts";
 export {
   selectSpeechToTextProvider,
   SpeechToTextService,
@@ -21,6 +28,10 @@ export type {
   GroqSpeechToTextModel,
   GroqSpeechTranscriptionRequest,
   GroqSpeechTranscriptionResult,
+  NineRouterProviderSpeechTranscriptionRequest,
+  NineRouterSpeechToTextModel,
+  NineRouterSpeechTranscriptionRequest,
+  NineRouterSpeechTranscriptionResult,
   ProviderSpeechTranscriptionRequest,
   SpeechAudioInput,
   SpeechTimestampGranularity,

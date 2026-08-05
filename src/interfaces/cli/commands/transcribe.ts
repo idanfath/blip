@@ -6,6 +6,7 @@ import {
   groqSpeechToTextModels,
   speechTimestampGranularities,
   speechToTextProviders,
+  validateNineRouterSpeechToTextModel,
   type GroqSpeechToTextModel,
   type SpeechTimestampGranularity,
   type SpeechToTextProvider,
@@ -18,14 +19,26 @@ export const transcriptionOutputFormats = ["text", "json"] as const;
 export type TranscriptionOutputFormat =
   (typeof transcriptionOutputFormats)[number];
 
-export type ParsedTranscribeCommand = {
+type ParsedTranscribeCommandBase = {
   inputPath: string;
-  provider?: SpeechToTextProvider;
-  model?: GroqSpeechToTextModel;
   language?: string;
   timestamps?: SpeechTimestampGranularity[];
   format: TranscriptionOutputFormat;
 };
+
+export type ParsedTranscribeCommand =
+  | (ParsedTranscribeCommandBase & {
+      provider?: undefined;
+      model?: undefined;
+    })
+  | (ParsedTranscribeCommandBase & {
+      provider: "groq";
+      model?: GroqSpeechToTextModel;
+    })
+  | (ParsedTranscribeCommandBase & {
+      provider: "9router";
+      model?: string;
+    });
 
 export async function runTranscribe(args: readonly string[]): Promise<number> {
   const parsed = parseTranscribeCommand(args);
@@ -53,7 +66,13 @@ export async function runTranscribe(args: readonly string[]): Promise<number> {
           provider: "groq",
           model: parsed.model,
         })
-      : await blip.speechToText.transcribe(common);
+      : parsed.provider === "9router"
+        ? await blip.speechToText.transcribe({
+            ...common,
+            provider: "9router",
+            model: parsed.model,
+          })
+        : await blip.speechToText.transcribe(common);
 
   process.stdout.write(formatSpeechTranscriptionResult(result, parsed.format));
   return 0;
@@ -69,7 +88,7 @@ export function parseTranscribeCommand(
   }
 
   let provider: SpeechToTextProvider | undefined;
-  let model: GroqSpeechToTextModel | undefined;
+  let rawModel: string | undefined;
   let language: string | undefined;
   let timestamps: SpeechTimestampGranularity[] | undefined;
   let format: TranscriptionOutputFormat = "text";
@@ -83,7 +102,7 @@ export function parseTranscribeCommand(
     }
 
     if (option === "--model") {
-      model = readModel(readOptionValue(args, ++index, option));
+      rawModel = readOptionValue(args, ++index, option);
       continue;
     }
 
@@ -105,22 +124,45 @@ export function parseTranscribeCommand(
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
-  if (model !== undefined && provider !== "groq") {
-    throw new CliUsageError("--model requires --provider groq");
+  if (rawModel !== undefined && provider === undefined) {
+    throw new CliUsageError("--model requires an explicit --provider");
   }
 
   if (timestamps !== undefined && format !== "json") {
     throw new CliUsageError("--timestamps requires --format json");
   }
 
-  return {
+  if (provider === "9router" && timestamps?.includes("word")) {
+    throw new CliUsageError(
+      "9router speech-to-text does not support word timestamps",
+    );
+  }
+
+  const common = {
     inputPath,
-    provider,
-    model,
     language,
     timestamps,
     format,
   };
+
+  if (provider === "groq") {
+    return {
+      ...common,
+      provider,
+      model: rawModel === undefined ? undefined : readGroqModel(rawModel),
+    };
+  }
+
+  if (provider === "9router") {
+    return {
+      ...common,
+      provider,
+      model:
+        rawModel === undefined ? undefined : readNineRouterModel(rawModel),
+    };
+  }
+
+  return { ...common, provider: undefined, model: undefined };
 }
 
 export function formatSpeechTranscriptionResult(
@@ -150,12 +192,24 @@ function readProvider(value: string): SpeechToTextProvider {
   return value as SpeechToTextProvider;
 }
 
-function readModel(value: string): GroqSpeechToTextModel {
+function readGroqModel(value: string): GroqSpeechToTextModel {
   if (!(groqSpeechToTextModels as readonly string[]).includes(value)) {
     throw new CliUsageError(`unknown Groq speech-to-text model: ${value}`);
   }
 
   return value as GroqSpeechToTextModel;
+}
+
+function readNineRouterModel(value: string): string {
+  try {
+    return validateNineRouterSpeechToTextModel(value);
+  } catch (error) {
+    throw new CliUsageError(
+      error instanceof Error
+        ? error.message
+        : "invalid 9Router speech-to-text model",
+    );
+  }
 }
 
 function readTimestamps(value: string): SpeechTimestampGranularity[] {

@@ -5,7 +5,9 @@ import {
 import type { SearchProvider } from "@src/services/search/index.ts";
 import {
   groqSpeechToTextModels,
+  normalizeNineRouterBaseUrl,
   speechToTextProviders,
+  validateNineRouterSpeechToTextModel,
   type GroqSpeechToTextModel,
   type SpeechToTextProvider,
 } from "@src/services/speech-to-text/index.ts";
@@ -33,6 +35,10 @@ export type ParsedEnvironment = {
   groqApiKey?: string;
   groqSttModel?: GroqSpeechToTextModel;
   groqSttTimeoutMs?: number;
+  nineRouterApiKey?: string;
+  nineRouterBaseUrl?: string;
+  nineRouterSttModel?: string;
+  nineRouterSttTimeoutMs?: number;
   newsLanguage?: string;
   newsCountry?: string;
   newsProvider?: NewsProvider;
@@ -107,6 +113,17 @@ export function readEnvironment(
     groqSttTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_GROQ_STT_TIMEOUT_MS,
       "BLIP_GROQ_STT_TIMEOUT_MS",
+    ),
+    nineRouterApiKey: readOptionalString(environment.BLIP_9ROUTER_API_KEY),
+    nineRouterBaseUrl: readOptionalNineRouterBaseUrl(
+      environment.BLIP_9ROUTER_BASE_URL,
+    ),
+    nineRouterSttModel: readOptionalNineRouterSpeechToTextModel(
+      environment.BLIP_9ROUTER_STT_MODEL,
+    ),
+    nineRouterSttTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_9ROUTER_STT_TIMEOUT_MS,
+      "BLIP_9ROUTER_STT_TIMEOUT_MS",
     ),
     newsLanguage: readOptionalNewsCode(
       environment.BLIP_NEWS_LANGUAGE,
@@ -266,6 +283,42 @@ function readOptionalGroqSpeechToTextModel(
   }
 
   return normalized as GroqSpeechToTextModel;
+}
+
+function readOptionalNineRouterBaseUrl(
+  value: string | undefined,
+): string | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  try {
+    return normalizeNineRouterBaseUrl(normalized);
+  } catch {
+    throw new Error(
+      "BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL without credentials, query parameters, a fragment, or /audio/transcriptions",
+    );
+  }
+}
+
+function readOptionalNineRouterSpeechToTextModel(
+  value: string | undefined,
+): string | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  try {
+    return validateNineRouterSpeechToTextModel(normalized);
+  } catch {
+    throw new Error(
+      "BLIP_9ROUTER_STT_MODEL must be a non-empty model ID without whitespace or control characters and at most 200 characters",
+    );
+  }
 }
 
 function readOptionalWeatherProvider(
