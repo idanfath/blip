@@ -359,3 +359,27 @@ describe("selectNewsProvider", () => {
     ).toThrow("multiple news providers are configured");
   });
 });
+
+
+test("forwards search date ranges and search fields", async () => {
+  let received: ProviderNewsSearchRequest | undefined;
+  const service = createGNewsService({
+    search: async (request) => {
+      received = request;
+      return searchResult;
+    },
+  });
+
+  await service.search({
+    query: "hello",
+    from: "2026-08-01",
+    to: "2026-08-03",
+    searchFields: ["title", "description"],
+  });
+
+  expect(received).toMatchObject({
+    from: "2026-08-01",
+    to: "2026-08-03",
+    searchFields: ["title", "description"],
+  });
+});

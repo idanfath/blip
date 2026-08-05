@@ -13,7 +13,9 @@ describe("SqliteCache", () => {
 
     cache.set("weather", "makassar", { temperature: 30 }, 100);
 
-    expect(cache.get("weather", "makassar")).toEqual({ temperature: 30 });
+    expect(
+      cache.get<{ temperature: number }>("weather", "makassar"),
+    ).toEqual({ temperature: 30 });
     expect(cache.get("search", "makassar")).toBeUndefined();
   });
 
@@ -29,7 +31,9 @@ describe("SqliteCache", () => {
     cache.set("weather", "makassar", { temperature: 31 }, 100);
     now = 1_011;
 
-    expect(cache.get("weather", "makassar")).toEqual({ temperature: 31 });
+    expect(
+      cache.get<{ temperature: number }>("weather", "makassar"),
+    ).toEqual({ temperature: 31 });
   });
 
   test("returns a miss and removes expired entries", () => {

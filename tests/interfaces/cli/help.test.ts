@@ -115,3 +115,14 @@ describe("renderHelp", () => {
     expect(output).toContain("blip help [command [topic]]");
   });
 });
+
+
+test("renders news date and search-field options dynamically", () => {
+  const resolved = resolveHelpRequest(rootCommandSpec, ["help", "news", "search"]);
+  const output = renderHelp(resolved!.command);
+
+  expect(output).toContain("--from <date>");
+  expect(output).toContain("--to <date>");
+  expect(output).toContain("--in <fields>");
+  expect(output).toContain("title, description, content");
+});

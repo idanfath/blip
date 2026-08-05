@@ -103,6 +103,25 @@ bun run blip news search "AI regulation" --provider currents
 bun run blip news search "AI regulation" --provider newsdata
 ```
 
+Filter GNews or Currents search results by publication time. Date-only values use UTC day boundaries: `--from` starts at `00:00:00.000Z`, while `--to` ends at `23:59:59.999Z`.
+
+```bash
+bun run blip news search "AI regulation" \
+  --provider gnews \
+  --from 2026-08-01 \
+  --to 2026-08-03
+```
+
+GNews can also restrict keyword matching to `title`, `description`, or `content`:
+
+```bash
+bun run blip news search "AI regulation" \
+  --provider gnews \
+  --in title,description
+```
+
+Date ranges apply only to search. NewsData's implemented latest endpoint does not support arbitrary ranges, and search-field selection is GNews-only; unsupported combinations fail before a provider request.
+
 GNews alone supports the shared `--sort` option:
 
 ```bash
@@ -157,6 +176,8 @@ const articles = await blip.news.search({
   maxResults: 10,
   language: "en",
   country: "us",
+  from: "2026-08-01",
+  to: "2026-08-03",
 });
 
 const headlines = await blip.news.headlines({

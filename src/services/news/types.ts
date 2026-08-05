@@ -4,6 +4,9 @@ export type NewsProvider = (typeof newsProviders)[number];
 export const newsSortValues = ["publishedAt", "relevance"] as const;
 export type NewsSortBy = (typeof newsSortValues)[number];
 
+export const newsSearchFields = ["title", "description", "content"] as const;
+export type NewsSearchField = (typeof newsSearchFields)[number];
+
 export const newsCategories = [
   "general",
   "world",
@@ -26,6 +29,9 @@ export type ProviderNewsRequest = {
 
 export type ProviderNewsSearchRequest = ProviderNewsRequest & {
   query: string;
+  from?: string;
+  to?: string;
+  searchFields?: readonly NewsSearchField[];
   sortBy?: NewsSortBy;
 };
 

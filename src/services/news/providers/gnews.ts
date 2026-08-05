@@ -34,6 +34,9 @@ export class GNewsProvider {
     url.searchParams.set("sortby", validated.sortBy ?? "publishedAt");
     setOptionalParameter(url, "lang", validated.language);
     setOptionalParameter(url, "country", validated.country);
+    setOptionalParameter(url, "from", validated.from);
+    setOptionalParameter(url, "to", validated.to);
+    setOptionalParameter(url, "in", validated.searchFields?.join(","));
 
     const payload = await this.request(url, "search", validated.signal);
     const parsed = readGNewsPayload(payload, validated.maxResults);

@@ -118,3 +118,35 @@ describe("CurrentsProvider", () => {
     expect(called).toBe(false);
   });
 });
+
+
+test("maps supported search date ranges and rejects search fields", async () => {
+  let requestUrl: URL | undefined;
+  let calls = 0;
+  const provider = new CurrentsProvider(
+    { apiKey: "x", timeoutMs: 1_000 },
+    async (input) => {
+      calls += 1;
+      requestUrl = new URL(input.toString());
+      return Response.json({ status: "ok", news: [] });
+    },
+  );
+
+  await provider.search({
+    query: "ai",
+    from: "2026-08-01",
+    to: "2026-08-03T12:30:00+08:00",
+  });
+
+  expect(requestUrl?.searchParams.get("start_date")).toBe(
+    "2026-08-01T00:00:00.000Z",
+  );
+  expect(requestUrl?.searchParams.get("end_date")).toBe(
+    "2026-08-03T04:30:00.000Z",
+  );
+
+  await expect(
+    provider.search({ query: "ai", searchFields: ["title"] }),
+  ).rejects.toThrow("Currents news search does not support search fields");
+  expect(calls).toBe(1);
+});

@@ -118,3 +118,23 @@ describe("NewsDataProvider", () => {
     expect(called).toBe(false);
   });
 });
+
+
+test("rejects date ranges and search fields before fetching", async () => {
+  let called = false;
+  const provider = new NewsDataProvider(
+    { apiKey: "x", timeoutMs: 1_000 },
+    async () => {
+      called = true;
+      return Response.json({ status: "success", results: [] });
+    },
+  );
+
+  await expect(
+    provider.search({ query: "ai", from: "2026-08-01" }),
+  ).rejects.toThrow("NewsData news search does not support date ranges");
+  await expect(
+    provider.search({ query: "ai", searchFields: ["title"] }),
+  ).rejects.toThrow("NewsData news search does not support search fields");
+  expect(called).toBe(false);
+});

@@ -16,6 +16,7 @@ export { NewsService, selectNewsProvider } from "./service.ts";
 export {
   newsCategories,
   newsProviders,
+  newsSearchFields,
   newsSortValues,
 } from "./types.ts";
 export type {
@@ -29,6 +30,7 @@ export type {
   NewsSearchOperationResult,
   NewsSearchRequest,
   NewsSearchResult,
+  NewsSearchField,
   NewsSortBy,
   NewsSource,
   ProviderNewsHeadlinesRequest,

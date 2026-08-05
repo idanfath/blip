@@ -55,6 +55,9 @@ export class NewsService {
       maxResults: request.maxResults,
       language: request.language ?? this.defaultLanguage,
       country: request.country ?? this.defaultCountry,
+      from: request.from,
+      to: request.to,
+      searchFields: request.searchFields,
       sortBy: request.sortBy,
       signal: request.signal,
     });

@@ -175,3 +175,52 @@ describe("GNewsProvider", () => {
     );
   });
 });
+
+
+describe("GNews search filters", () => {
+  test("maps normalized dates and selected search fields", async () => {
+    let input: string | undefined;
+    const provider = new GNewsProvider(
+      { ...defaultGNewsConfig, apiKey: "x" },
+      async (value) => {
+        input = value.toString();
+        return Response.json({ articles: [] });
+      },
+    );
+
+    await provider.search({
+      query: "AI regulation",
+      from: "2026-08-01",
+      to: "2026-08-03",
+      searchFields: ["title", "description"],
+    });
+
+    const url = new URL(input!);
+    expect(url.searchParams.get("from")).toBe("2026-08-01T00:00:00.000Z");
+    expect(url.searchParams.get("to")).toBe("2026-08-03T23:59:59.999Z");
+    expect(url.searchParams.get("in")).toBe("title,description");
+  });
+
+  test("rejects invalid and reversed date ranges before fetching", async () => {
+    let called = false;
+    const provider = new GNewsProvider(
+      { ...defaultGNewsConfig, apiKey: "x" },
+      async () => {
+        called = true;
+        return Response.json({ articles: [] });
+      },
+    );
+
+    await expect(
+      provider.search({ query: "AI", from: "2026-02-30" }),
+    ).rejects.toThrow("news from must be YYYY-MM-DD or an ISO 8601 timestamp");
+    await expect(
+      provider.search({
+        query: "AI",
+        from: "2026-08-04",
+        to: "2026-08-03",
+      }),
+    ).rejects.toThrow("news from date must not be later than news to date");
+    expect(called).toBe(false);
+  });
+});

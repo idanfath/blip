@@ -44,11 +44,17 @@ export class CurrentsProvider {
       throw new TypeError("Currents news search does not support sorting");
     }
 
+    if (validated.searchFields !== undefined) {
+      throw new TypeError("Currents news search does not support search fields");
+    }
+
     const url = new URL("search", CURRENTS_BASE_URL);
     url.searchParams.set("keywords", validated.query);
     url.searchParams.set("page_size", String(validated.maxResults));
     setOptionalParameter(url, "language", validated.language);
     setOptionalParameter(url, "country", validated.country);
+    setOptionalParameter(url, "start_date", validated.from);
+    setOptionalParameter(url, "end_date", validated.to);
 
     const payload = await this.request(url, "search", validated.signal);
 

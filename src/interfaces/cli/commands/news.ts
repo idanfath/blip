@@ -2,12 +2,14 @@ import { createBlip } from "@src/bootstrap.ts";
 import {
   newsCategories,
   newsProviders,
+  newsSearchFields,
   newsSortValues,
   type NewsCategory,
   type NewsHeadlinesRequest,
   type NewsProvider,
   type NewsResult,
   type NewsSearchRequest,
+  type NewsSearchField,
   type NewsSortBy,
 } from "@src/services/news/index.ts";
 
@@ -113,6 +115,23 @@ function parseNewsSearch(args: readonly string[]): NewsSearchRequest {
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
 
+    if (option === "--from") {
+      request.from = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--to") {
+      request.to = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--in") {
+      request.searchFields = readSearchFields(
+        readOptionValue(args, ++index, option),
+      );
+      continue;
+    }
+
     if (option === "--sort") {
       request.sortBy = readSortBy(readOptionValue(args, ++index, option));
       continue;
@@ -130,6 +149,10 @@ function parseNewsHeadlines(args: readonly string[]): NewsHeadlinesRequest {
 
   for (let index = 0; index < args.length; index += 1) {
     const option = args[index];
+
+    if (option === "--from" || option === "--to" || option === "--in") {
+      throw new CliUsageError(`news headlines do not support ${option}`);
+    }
 
     if (option === "--category") {
       request.category = readCategory(readOptionValue(args, ++index, option));
@@ -225,6 +248,33 @@ function readCode(value: string, option: string): string {
 
   if (!/^[a-z]{2}$/.test(normalized)) {
     throw new CliUsageError(`${option} must be a two-letter code`);
+  }
+
+  return normalized;
+}
+
+function readSearchFields(value: string): NewsSearchField[] {
+  const fields = value
+    .split(",")
+    .map((field) => field.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (fields.length === 0) {
+    throw new CliUsageError("--in requires at least one search field");
+  }
+
+  const normalized: NewsSearchField[] = [];
+
+  for (const field of fields) {
+    if (!(newsSearchFields as readonly string[]).includes(field)) {
+      throw new CliUsageError(
+        `--in fields must be one of: ${newsSearchFields.join(", ")}`,
+      );
+    }
+
+    if (!normalized.includes(field as NewsSearchField)) {
+      normalized.push(field as NewsSearchField);
+    }
   }
 
   return normalized;

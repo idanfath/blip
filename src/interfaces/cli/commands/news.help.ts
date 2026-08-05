@@ -1,6 +1,7 @@
 import {
   newsCategories,
   newsProviders,
+  newsSearchFields,
   newsSortValues,
 } from "@src/services/news/index.ts";
 
@@ -48,6 +49,25 @@ const newsSearchHelp: CliCommandSpec = {
   options: [
     ...newsCommonOptions,
     {
+      flags: ["--from"],
+      valueName: "date",
+      description:
+        "Filter articles published at or after a date or ISO timestamp (GNews and Currents)",
+    },
+    {
+      flags: ["--to"],
+      valueName: "date",
+      description:
+        "Filter articles published at or before a date or ISO timestamp (GNews and Currents)",
+    },
+    {
+      flags: ["--in"],
+      valueName: "fields",
+      description: "Search selected article fields (GNews only)",
+      choices: newsSearchFields,
+      notes: ["Comma-separate multiple fields."],
+    },
+    {
       flags: ["--sort"],
       valueName: "order",
       description: "Sort the search result (GNews only)",
@@ -56,7 +76,8 @@ const newsSearchHelp: CliCommandSpec = {
   ],
   examples: [
     {
-      command: 'blip news search "AI regulation" --sort relevance',
+      command:
+        'blip news search "AI regulation" --from 2026-08-01 --to 2026-08-03 --in title,description',
     },
   ],
 };

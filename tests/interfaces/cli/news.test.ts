@@ -20,6 +20,12 @@ describe("parseNewsCommand", () => {
         "EN",
         "--country",
         "US",
+        "--from",
+        "2026-08-01",
+        "--to",
+        "2026-08-03T12:00:00Z",
+        "--in",
+        "title,description,title",
         "--sort",
         "relevance",
         "--out",
@@ -34,6 +40,9 @@ describe("parseNewsCommand", () => {
         maxResults: 8,
         language: "en",
         country: "us",
+        from: "2026-08-01",
+        to: "2026-08-03T12:00:00Z",
+        searchFields: ["title", "description"],
         sortBy: "relevance",
         outputPath: "storage/news/ai.json",
         overwrite: true,
@@ -91,6 +100,12 @@ describe("parseNewsCommand", () => {
     ).toThrow(CliUsageError);
     expect(() =>
       parseNewsCommand(["headlines", "--category", "weather"]),
+    ).toThrow(CliUsageError);
+    expect(() =>
+      parseNewsCommand(["search", "hello", "--in", "title,unknown"]),
+    ).toThrow(CliUsageError);
+    expect(() =>
+      parseNewsCommand(["headlines", "--from", "2026-08-01"]),
     ).toThrow(CliUsageError);
     expect(() =>
       parseNewsCommand(["headlines", "--force"]),

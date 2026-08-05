@@ -46,6 +46,14 @@ export class NewsDataProvider {
       throw new TypeError("NewsData news search does not support sorting");
     }
 
+    if (validated.from !== undefined || validated.to !== undefined) {
+      throw new TypeError("NewsData news search does not support date ranges");
+    }
+
+    if (validated.searchFields !== undefined) {
+      throw new TypeError("NewsData news search does not support search fields");
+    }
+
     const url = this.createUrl();
     url.searchParams.set("q", validated.query);
     url.searchParams.set("size", String(validated.maxResults));
