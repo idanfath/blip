@@ -56,9 +56,9 @@ export function normalizeNineRouterBaseUrl(value: string): string {
     );
   }
 
-  if (/\/audio\/transcriptions\/?$/.test(url.pathname)) {
+  if (/\/audio\/(?:transcriptions|speech)\/?$/.test(url.pathname)) {
     throw new TypeError(
-      "9Router base URL must be the API root, not the audio transcriptions endpoint",
+      "9Router base URL must be the API root, not an audio operation endpoint",
     );
   }
 

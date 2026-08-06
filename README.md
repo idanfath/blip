@@ -262,7 +262,7 @@ Results normalize the selected provider and requested model, full transcript tex
 
 ## Text to speech
 
-Configure direct Deepgram synthesis with `BLIP_DEEPGRAM_API_KEY`. The default model is `aura-2-thalia-en`, the default format is MP3, and CLI output defaults to `storage/tts` or `BLIP_TTS_OUTPUT_DIR`.
+Configure direct Deepgram synthesis with `BLIP_DEEPGRAM_API_KEY`, or configure 9Router with the shared `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY`. Set `BLIP_TTS_PROVIDER` when both are usable. Deepgram defaults to `aura-2-thalia-en`; 9Router requires an explicit model or `BLIP_9ROUTER_TTS_MODEL`. CLI output defaults to `storage/tts` or `BLIP_TTS_OUTPUT_DIR`.
 
 Synthesize and save with the configured defaults:
 
@@ -290,6 +290,37 @@ bun run blip speak "Your appointment is confirmed" \
   --out appointment.mp3
 ```
 
+9Router TTS uses `/v1/audio/speech` and supports three verified route shapes. Edge encodes locale and voice in the model, Google uses its language code as the model suffix, and Inworld requires both model and voice:
+
+```bash
+bun run blip speak "Halo dunia" \
+  --provider 9router \
+  --model edge-tts/id-ID-GadisNeural
+
+bun run blip speak "Selamat datang" \
+  --provider 9router \
+  --model google-tts/id
+
+bun run blip speak "Welcome" \
+  --provider 9router \
+  --model inworld/inworld-tts-1.5-mini/Shaun
+```
+
+List current models without synthesis text. Provider summaries avoid dumping hundreds of entries; `--route` shows full rows, `--language` accepts a language name, code, or locale, and `--json` returns the same structured catalog for shell automation:
+
+```bash
+bun run blip speak --list-models --provider deepgram
+bun run blip speak --list-models --provider deepgram --route aura --language es
+bun run blip speak --list-models --provider deepgram --route flux
+bun run blip speak --list-models --provider 9router --route edge-tts --language id
+bun run blip speak --list-models --provider 9router --route google-tts --json
+bun run blip speak --list-models --provider 9router --route inworld
+```
+
+Deepgram Aura entries come from its authenticated model endpoint. Flux uses the current built-in launch catalog because Deepgram's model endpoint does not include Flux. 9Router Edge entries come from the same dynamic Bing voice catalog used by 9Router, while Google uses 9Router's built-in 60-language list. Inworld always shows its two verified model IDs and adds dynamic voices when the connected 9Router voice endpoint succeeds; otherwise the command prints a warning and keeps the model list.
+
+All supported 9Router synthesis routes return MP3 and reject `--speed`. Google TTS accepts at most 200 characters per request; Edge TTS and Inworld accept at most 2000 in Blip. NVIDIA NIM, OpenRouter, Local Device, and ElevenLabs routes are intentionally unsupported because they were not reliable in the tested 9Router setup.
+
 Use `--play` to pass the returned audio Blob through the speak-and-play workflow. Without `--out`, playback uses a temporary file and removes it afterward. With both flags, Blip synthesizes once, saves the audio, and plays the same Blob:
 
 ```bash
@@ -300,6 +331,12 @@ bun run blip speak "Save and play" --out speech.mp3 --play
 The library service returns audio as a Blob and writes only when `outputPath` is supplied:
 
 ```ts
+const models = await blip.textToSpeech.listModels({
+  provider: "9router",
+  route: "edge-tts",
+  language: "id",
+});
+
 const speech = await blip.textToSpeech.synthesize({
   text: "Hello from the library",
   provider: "deepgram",
@@ -322,7 +359,7 @@ await blip.workflows.speakAndPlay.run({
 });
 ```
 
-The initial REST operation supports MP3, WAV, Ogg Opus, FLAC, and AAC and limits each synthesis request to 2000 characters. Aura models use `/v1/speak`; Flux batch models use the Early Access `/v2/speak` route. Model IDs are syntax-validated but not hardcoded to a complete voice allowlist. Streaming WebSockets, callbacks, pronunciation controls, text chunking, and 9Router TTS are outside this first operation.
+Direct Deepgram supports MP3, WAV, Ogg Opus, FLAC, and AAC and limits each synthesis request to 2000 characters. Aura models use `/v1/speak`; Flux batch models use the Early Access `/v2/speak` route. Model discovery returns structured provider, route, model, voice, language, source, and warning fields for reuse by future HTTP and MCP interfaces. Deepgram and Edge voice IDs are syntax-validated without complete hard allowlists. Google language codes and Inworld model IDs use the verified 9Router v0.5.50 catalog. Streaming WebSockets, callbacks, pronunciation controls, text chunking, and automatic audio conversion remain outside this operation.
 
 ## Weather
 
@@ -715,9 +752,12 @@ BLIP_9ROUTER_BASE_URL            9Router API root, default: http://127.0.0.1:201
 BLIP_9ROUTER_API_KEY             optional 9Router credential
 BLIP_9ROUTER_STT_MODEL           optional default 9Router model ID
 BLIP_9ROUTER_STT_TIMEOUT_MS      positive integer, default: 120000
+BLIP_TTS_PROVIDER                optional default: deepgram or 9router
 BLIP_TTS_OUTPUT_DIR              default text-to-speech directory, default: storage/tts
 BLIP_DEEPGRAM_TTS_MODEL          default Deepgram Aura or Flux model, default: aura-2-thalia-en
 BLIP_DEEPGRAM_TTS_TIMEOUT_MS     positive integer, default: 120000
+BLIP_9ROUTER_TTS_MODEL           optional default Edge, Google, or Inworld route model
+BLIP_9ROUTER_TTS_TIMEOUT_MS      positive integer, default: 120000
 BLIP_AUDIO_PLAYER_BINARY         playback executable name or path, default: ffplay
 BLIP_AUDIO_PLAYER_TIMEOUT_MS     positive integer, default: 600000
 BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
@@ -849,6 +889,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

@@ -12,8 +12,12 @@ import {
   type SpeechToTextProvider,
 } from "@src/services/speech-to-text/index.ts";
 import {
+  textToSpeechProviders,
   validateDeepgramTextToSpeechModel,
+  validateNineRouterTextToSpeechModel,
   type DeepgramTextToSpeechModel,
+  type NineRouterTextToSpeechModel,
+  type TextToSpeechProvider,
 } from "@src/services/text-to-speech/index.ts";
 import {
   weatherProviders,
@@ -48,6 +52,8 @@ export type ParsedEnvironment = {
   nineRouterBaseUrl?: string;
   nineRouterSttModel?: string;
   nineRouterSttTimeoutMs?: number;
+  nineRouterTtsModel?: NineRouterTextToSpeechModel;
+  nineRouterTtsTimeoutMs?: number;
   newsLanguage?: string;
   newsCountry?: string;
   newsProvider?: NewsProvider;
@@ -65,6 +71,7 @@ export type ParsedEnvironment = {
   telegramChatId?: string;
   telegramTimeoutMs?: number;
   textToSpeechOutputDir?: string;
+  textToSpeechProvider?: TextToSpeechProvider;
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
@@ -150,6 +157,13 @@ export function readEnvironment(
       environment.BLIP_9ROUTER_STT_TIMEOUT_MS,
       "BLIP_9ROUTER_STT_TIMEOUT_MS",
     ),
+    nineRouterTtsModel: readOptionalNineRouterTextToSpeechModel(
+      environment.BLIP_9ROUTER_TTS_MODEL,
+    ),
+    nineRouterTtsTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_9ROUTER_TTS_TIMEOUT_MS,
+      "BLIP_9ROUTER_TTS_TIMEOUT_MS",
+    ),
     newsLanguage: readOptionalNewsCode(
       environment.BLIP_NEWS_LANGUAGE,
       "BLIP_NEWS_LANGUAGE",
@@ -195,6 +209,9 @@ export function readEnvironment(
     ),
     textToSpeechOutputDir: readOptionalString(
       environment.BLIP_TTS_OUTPUT_DIR,
+    ),
+    textToSpeechProvider: readOptionalTextToSpeechProvider(
+      environment.BLIP_TTS_PROVIDER,
     ),
     weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
     weatherProvider: readOptionalWeatherProvider(
@@ -326,7 +343,7 @@ function readOptionalNineRouterBaseUrl(
     return normalizeNineRouterBaseUrl(normalized);
   } catch {
     throw new Error(
-      "BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL without credentials, query parameters, a fragment, or /audio/transcriptions",
+      "BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API root without credentials, query parameters, a fragment, or an audio operation path",
     );
   }
 }
@@ -347,6 +364,42 @@ function readOptionalNineRouterSpeechToTextModel(
       "BLIP_9ROUTER_STT_MODEL must be a non-empty model ID without whitespace or control characters and at most 200 characters",
     );
   }
+}
+
+function readOptionalNineRouterTextToSpeechModel(
+  value: string | undefined,
+): NineRouterTextToSpeechModel | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  try {
+    return validateNineRouterTextToSpeechModel(normalized);
+  } catch {
+    throw new Error(
+      "BLIP_9ROUTER_TTS_MODEL must use edge-tts/<voice-id>, google-tts/<language-code>, or inworld/<model-id>/<voice-id>",
+    );
+  }
+}
+
+function readOptionalTextToSpeechProvider(
+  value: string | undefined,
+): TextToSpeechProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(textToSpeechProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_TTS_PROVIDER must be one of: ${textToSpeechProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as TextToSpeechProvider;
 }
 
 function readOptionalDeepgramTextToSpeechModel(

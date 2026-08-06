@@ -134,7 +134,12 @@ describe("createAppConfig", () => {
       BLIP_DEEPGRAM_API_KEY: " d ",
       BLIP_DEEPGRAM_TTS_MODEL: " flux-haley-en ",
       BLIP_DEEPGRAM_TTS_TIMEOUT_MS: "18000",
+      BLIP_9ROUTER_API_KEY: " r ",
+      BLIP_9ROUTER_BASE_URL: " https://router.example/v1/ ",
+      BLIP_9ROUTER_TTS_MODEL: " google-tts/id ",
+      BLIP_9ROUTER_TTS_TIMEOUT_MS: "19000",
       BLIP_TTS_OUTPUT_DIR: " storage/speech ",
+      BLIP_TTS_PROVIDER: " 9router ",
     });
 
     expect(config.audioPlayer).toEqual({
@@ -144,10 +149,17 @@ describe("createAppConfig", () => {
     expect(config.textToSpeech).toEqual({
       outputDir: "storage/speech",
       defaultFormat: "mp3",
+      defaultProvider: "9router",
       deepgram: {
         apiKey: "d",
         defaultModel: "flux-haley-en",
         timeoutMs: 18000,
+      },
+      nineRouter: {
+        apiKey: "r",
+        baseUrl: "https://router.example/v1",
+        defaultModel: "google-tts/id",
+        timeoutMs: 19000,
       },
     });
   });
@@ -244,16 +256,22 @@ describe("createAppConfig", () => {
         BLIP_9ROUTER_BASE_URL:
           "https://router.example/v1/audio/transcriptions",
       }),
-    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL");
+    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API root");
     expect(() =>
       createAppConfig({ BLIP_9ROUTER_BASE_URL: "http://router.example/v1" }),
-    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL");
+    ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API root");
   });
 
   test("rejects invalid text-to-speech configuration", () => {
     expect(() =>
       createAppConfig({ BLIP_DEEPGRAM_TTS_MODEL: "nova-3" }),
     ).toThrow("BLIP_DEEPGRAM_TTS_MODEL must be an Aura or Flux");
+    expect(() =>
+      createAppConfig({ BLIP_9ROUTER_TTS_MODEL: "nvidia/fastpitch/voice" }),
+    ).toThrow("BLIP_9ROUTER_TTS_MODEL must use");
+    expect(() => createAppConfig({ BLIP_TTS_PROVIDER: "other" })).toThrow(
+      "BLIP_TTS_PROVIDER must be one of: deepgram, 9router",
+    );
     expect(() =>
       createAppConfig({ BLIP_AUDIO_PLAYER_TIMEOUT_MS: "0" }),
     ).toThrow("BLIP_AUDIO_PLAYER_TIMEOUT_MS must be a positive integer");

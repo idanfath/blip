@@ -6,6 +6,100 @@ import {
 } from "@src/services/text-to-speech/index.ts";
 
 describe("DeepgramTextToSpeechProvider", () => {
+  test("lists dynamic Aura models", async () => {
+    let request: Request | undefined;
+    const provider = new DeepgramTextToSpeechProvider(
+      {
+        ...defaultDeepgramTextToSpeechConfig,
+        apiKey: "fixture",
+      },
+      async (input, init) => {
+        request = new Request(input.toString(), init);
+        return Response.json({
+          languages: { en: "English", "en-US": "English (United States)" },
+          tts: [
+            {
+              name: "thalia",
+              canonical_name: "aura-2-thalia-en",
+              architecture: "aura-2",
+              languages: ["en", "en-US"],
+              metadata: {
+                display_name: "Thalia",
+                tags: ["feminine"],
+              },
+            },
+          ],
+        });
+      },
+    );
+
+    const result = await provider.listModels({ route: "aura" });
+
+    expect(request?.method).toBe("GET");
+    expect(request?.url).toBe("https://api.deepgram.com/v1/models");
+    expect(request?.headers.get("authorization")).toBe("Token fixture");
+    expect(result).toEqual({
+      provider: "deepgram",
+      routes: [
+        {
+          route: "aura",
+          models: [
+            {
+              model: "aura-2-thalia-en",
+              source: "dynamic",
+              name: "Thalia",
+              family: "Aura 2",
+              languages: ["en", "en-US"],
+              languageNames: ["English", "English (United States)"],
+              voice: "Thalia",
+              gender: "female",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test("lists built-in Flux models without fetching", async () => {
+    let calls = 0;
+    const provider = new DeepgramTextToSpeechProvider(
+      defaultDeepgramTextToSpeechConfig,
+      async () => {
+        calls += 1;
+        return Response.json({});
+      },
+    );
+
+    const result = await provider.listModels({ route: "flux" });
+
+    expect(calls).toBe(0);
+    expect(result.routes[0]?.models[0]).toMatchObject({
+      model: "flux-haley-en",
+      source: "built-in",
+      family: "Flux",
+      languages: ["en"],
+    });
+  });
+
+  test("rejects unknown model-list routes before fetching", async () => {
+    let calls = 0;
+    const provider = new DeepgramTextToSpeechProvider(
+      {
+        ...defaultDeepgramTextToSpeechConfig,
+        apiKey: "fixture",
+      },
+      async () => {
+        calls += 1;
+        return Response.json({});
+      },
+    );
+
+    await expect(provider.listModels({ route: "other" })).rejects.toThrow(
+      "must be one of: aura, flux",
+    );
+    expect(calls).toBe(0);
+  });
+
   test("posts Aura text and returns binary WAV audio", async () => {
     let request: Request | undefined;
     const provider = new DeepgramTextToSpeechProvider(

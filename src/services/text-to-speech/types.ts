@@ -1,4 +1,4 @@
-export const textToSpeechProviders = ["deepgram"] as const;
+export const textToSpeechProviders = ["deepgram", "9router"] as const;
 export type TextToSpeechProvider = (typeof textToSpeechProviders)[number];
 
 export const textToSpeechFormats = [
@@ -11,6 +11,54 @@ export const textToSpeechFormats = [
 export type TextToSpeechFormat = (typeof textToSpeechFormats)[number];
 
 export type DeepgramTextToSpeechModel = string;
+export type NineRouterTextToSpeechModel = string;
+
+export type TextToSpeechModelSource = "dynamic" | "built-in";
+
+export type TextToSpeechModelCatalogEntry = {
+  model: string;
+  source: TextToSpeechModelSource;
+  name?: string;
+  family?: string;
+  languages: string[];
+  languageNames: string[];
+  locale?: string;
+  voice?: string;
+  gender?: string;
+};
+
+export type TextToSpeechVoiceCatalogEntry = {
+  voice: string;
+  source: TextToSpeechModelSource;
+  name: string;
+  languages: string[];
+  languageNames: string[];
+  gender?: string;
+};
+
+export type TextToSpeechRouteCatalog = {
+  route: string;
+  models: TextToSpeechModelCatalogEntry[];
+  voices?: TextToSpeechVoiceCatalogEntry[];
+  warnings?: string[];
+};
+
+export type TextToSpeechModelCatalog = {
+  provider: TextToSpeechProvider;
+  routes: TextToSpeechRouteCatalog[];
+};
+
+export type ListTextToSpeechModelsRequest = {
+  provider: TextToSpeechProvider;
+  route?: string;
+  language?: string;
+  signal?: AbortSignal;
+};
+
+export type ProviderTextToSpeechModelListRequest = {
+  route?: string;
+  signal?: AbortSignal;
+};
 
 export type BaseTextToSpeechRequest = {
   text: string;
@@ -31,13 +79,27 @@ export type DeepgramTextToSpeechRequest = BaseTextToSpeechRequest & {
   model?: DeepgramTextToSpeechModel;
 };
 
+export type NineRouterTextToSpeechRequest = BaseTextToSpeechRequest & {
+  provider: "9router";
+  model?: NineRouterTextToSpeechModel;
+};
+
 export type TextToSpeechRequest =
   | AutomaticTextToSpeechRequest
-  | DeepgramTextToSpeechRequest;
+  | DeepgramTextToSpeechRequest
+  | NineRouterTextToSpeechRequest;
 
 export type DeepgramProviderTextToSpeechRequest = {
   text: string;
   model: DeepgramTextToSpeechModel;
+  format: TextToSpeechFormat;
+  speed?: number;
+  signal?: AbortSignal;
+};
+
+export type NineRouterProviderTextToSpeechRequest = {
+  text: string;
+  model: NineRouterTextToSpeechModel;
   format: TextToSpeechFormat;
   speed?: number;
   signal?: AbortSignal;
@@ -57,4 +119,11 @@ export type DeepgramTextToSpeechResult = TextToSpeechResultBase & {
   model: DeepgramTextToSpeechModel;
 };
 
-export type TextToSpeechResult = DeepgramTextToSpeechResult;
+export type NineRouterTextToSpeechResult = TextToSpeechResultBase & {
+  provider: "9router";
+  model: NineRouterTextToSpeechModel;
+};
+
+export type TextToSpeechResult =
+  | DeepgramTextToSpeechResult
+  | NineRouterTextToSpeechResult;

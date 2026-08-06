@@ -1,6 +1,9 @@
 import {
   knownDeepgramAuraTextToSpeechModels,
   knownDeepgramFluxTextToSpeechModels,
+  knownNineRouterEdgeTextToSpeechModels,
+  knownNineRouterGoogleTextToSpeechModels,
+  knownNineRouterInworldTextToSpeechModels,
   textToSpeechFormats,
   textToSpeechProviders,
 } from "@src/services/text-to-speech/index.ts";
@@ -10,11 +13,14 @@ import type { CliCommandSpec } from "../help/types.ts";
 export const speakHelp: CliCommandSpec = {
   name: "speak",
   summary: "Synthesize speech from text",
-  usage: ["blip speak <text> [options]"],
+  usage: [
+    "blip speak <text> [options]",
+    "blip speak --list-models --provider <provider> [options]",
+  ],
   arguments: [
     {
       name: "text",
-      description: "Text to synthesize",
+      description: "Text to synthesize; omit when using --list-models",
     },
   ],
   options: [
@@ -25,14 +31,43 @@ export const speakHelp: CliCommandSpec = {
       choices: textToSpeechProviders,
     },
     {
+      flags: ["--list-models"],
+      description: "List available text-to-speech models and voices",
+      notes: ["Requires --provider and does not accept synthesis text"],
+    },
+    {
+      flags: ["--route"],
+      valueName: "route",
+      description: "Filter model listing by provider route",
+      notes: [
+        "Deepgram routes: aura, flux",
+        "9Router routes: edge-tts, google-tts, inworld",
+        "Requires --list-models",
+      ],
+    },
+    {
+      flags: ["--language"],
+      valueName: "name-or-code",
+      description: "Filter model listing by language name, code, or locale",
+      notes: ["Requires --list-models"],
+    },
+    {
+      flags: ["--json"],
+      description: "Print model listing as JSON",
+      notes: ["Requires --list-models"],
+    },
+    {
       flags: ["--model"],
       valueName: "model",
-      description: "Select the Deepgram voice model",
+      description: "Select a provider model, language, or voice route",
       notes: [
         "Requires an explicit --provider",
-        `Known Aura models: ${knownDeepgramAuraTextToSpeechModels.join(", ")}`,
-        `Known Flux models: ${knownDeepgramFluxTextToSpeechModels.join(", ")}`,
-        "Other valid Deepgram Aura and Flux model IDs are accepted",
+        `Known Deepgram Aura models: ${knownDeepgramAuraTextToSpeechModels.join(", ")}`,
+        `Known Deepgram Flux models: ${knownDeepgramFluxTextToSpeechModels.join(", ")}`,
+        `9Router Edge examples: ${knownNineRouterEdgeTextToSpeechModels.join(", ")}`,
+        `9Router Google examples: ${knownNineRouterGoogleTextToSpeechModels.join(", ")}`,
+        `9Router Inworld models: ${knownNineRouterInworldTextToSpeechModels.join(", ")}`,
+        "9Router routes use edge-tts/<voice-id>, google-tts/<language-code>, or inworld/<model-id>/<voice-id>",
       ],
     },
     {
@@ -41,12 +76,15 @@ export const speakHelp: CliCommandSpec = {
       description: "Choose the saved audio format",
       choices: textToSpeechFormats,
       defaultValue: "mp3",
+      notes: ["9Router routes support MP3 only"],
     },
     {
       flags: ["--speed"],
       valueName: "value",
-      description: "Set Aura speaking speed from 0.7 to 1.5",
-      notes: ["Flux batch synthesis does not support speed control"],
+      description: "Set Deepgram Aura speaking speed from 0.7 to 1.5",
+      notes: [
+        "Deepgram Flux batch and 9Router routes do not support speed control",
+      ],
     },
     {
       flags: ["--out"],
@@ -71,6 +109,15 @@ export const speakHelp: CliCommandSpec = {
     },
   ],
   examples: [
+    { command: "blip speak --list-models --provider deepgram" },
+    {
+      command:
+        "blip speak --list-models --provider 9router --route edge-tts --language id",
+    },
+    {
+      command:
+        "blip speak --list-models --provider 9router --route google-tts --json",
+    },
     { command: 'blip speak "Hello from Blip"' },
     {
       command:
@@ -78,7 +125,15 @@ export const speakHelp: CliCommandSpec = {
     },
     {
       command:
-        'blip speak "Appointment confirmed" --provider deepgram --model flux-haley-en --format wav --out appointment.wav',
+        'blip speak "Halo dunia" --provider 9router --model edge-tts/id-ID-GadisNeural',
+    },
+    {
+      command:
+        'blip speak "Selamat datang" --provider 9router --model google-tts/id',
+    },
+    {
+      command:
+        'blip speak "Welcome" --provider 9router --model inworld/inworld-tts-1.5-mini/Shaun --play',
     },
     { command: 'blip speak "Play this now" --play' },
     { command: 'blip speak "Save and play" --out speech.mp3 --play' },

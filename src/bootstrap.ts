@@ -30,6 +30,7 @@ import {
 } from "@src/services/speech-to-text/index.ts";
 import {
   DeepgramTextToSpeechProvider,
+  NineRouterTextToSpeechProvider,
   TextToSpeechService,
 } from "@src/services/text-to-speech/index.ts";
 import {
@@ -62,8 +63,12 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const deepgramTextToSpeech = new DeepgramTextToSpeechProvider(
     config.textToSpeech.deepgram,
   );
+  const nineRouterTextToSpeech = new NineRouterTextToSpeechProvider(
+    config.textToSpeech.nineRouter,
+  );
   const textToSpeech = new TextToSpeechService(
     deepgramTextToSpeech,
+    nineRouterTextToSpeech,
     config.textToSpeech,
   );
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);

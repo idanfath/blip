@@ -225,9 +225,15 @@ Translation, streaming, asynchronous jobs, diarization, confidence values, promp
 
 ### Text-to-speech and audio playback
 
-Text-to-speech accepts text and returns generated audio as a Blob. Direct Deepgram is the first provider:
+Text-to-speech accepts text and returns generated audio as a Blob. Direct Deepgram and 9Router share the same normalized service contract:
 
 ```ts
+const models = await blip.textToSpeech.listModels({
+  provider: "9router",
+  route: "edge-tts",
+  language: "id",
+});
+
 const speech = await blip.textToSpeech.synthesize({
   text: "Hello from Blip",
   provider: "deepgram",
@@ -236,15 +242,17 @@ const speech = await blip.textToSpeech.synthesize({
 });
 ```
 
-`DeepgramTextToSpeechProvider` owns authentication, Aura versus Flux endpoint selection, model syntax validation, route-specific options, output-format query mapping, HTTP status handling, binary response validation, and normalized Blob construction. Aura models use `/v1/speak`; Flux batch models use `/v2/speak`. Model names remain dynamic because Deepgram's voice catalog changes. The initial operation exposes deterministic MP3, WAV, Ogg Opus, FLAC, and AAC outputs, limits one synthesis request to 2000 characters, accepts Aura speed from 0.7 through 1.5, and rejects Flux batch speed before network access.
+`DeepgramTextToSpeechProvider` owns authentication, Aura versus Flux endpoint selection, model syntax validation, route-specific options, output-format query mapping, HTTP status handling, binary response validation, and normalized Blob construction. Aura models use `/v1/speak`; Flux batch models use `/v2/speak`. Direct Deepgram exposes MP3, WAV, Ogg Opus, FLAC, and AAC, limits one synthesis request to 2000 characters, accepts Aura speed from 0.7 through 1.5, and rejects Flux batch speed before network access. Model listing reads current Aura entries from authenticated `/v1/models`; Flux uses a small built-in launch catalog because that endpoint currently omits Flux.
 
-`TextToSpeechService` resolves the configured Deepgram default model and default format, enforces provider identity, and optionally persists returned bytes through the shared exclusive output-file helper. Omitting `outputPath` performs no filesystem write, allowing HTTP, MCP, and workflows to consume the Blob directly. Supplying `outputPath` requires an extension matching the requested format and preserves existing files unless overwrite is explicit.
+`NineRouterTextToSpeechProvider` calls `/v1/audio/speech` with `{ model, input }`, requests the binary response, and keeps 9Router account selection and fallback behind the provider boundary. Small route modules validate `edge-tts/<voice-id>`, `google-tts/<language-code>`, and `inworld/<model-id>/<voice-id>`. Edge and Inworld accept at most 2000 characters in Blip; Google accepts 200. All three verified routes return MP3 and reject speed before network access. Discovery reads Edge voices from the same dynamic Bing catalog used by 9Router, exposes Google's verified language list as built-in entries, and combines built-in Inworld model IDs with dynamic 9Router voices when available. Inworld voice-list failure becomes a catalog warning rather than deleting known models. NVIDIA NIM, OpenRouter, Local Device, and ElevenLabs routes remain unsupported because live verification did not prove a reliable contract.
 
-The CLI exposes `blip speak <text>`. Without `--out` or `--play`, it supplies a generated path under `BLIP_TTS_OUTPUT_DIR`. `--out` supplies an explicit service path. `--play` calls the speak-and-play workflow instead of the service directly. Play-only synthesis leaves no persistent output; `--out --play` saves and plays one synthesis result.
+`TextToSpeechService` selects an explicit, configured default, or sole usable provider for synthesis; resolves provider-specific default models; enforces provider identity and output format; and optionally persists returned bytes through the shared exclusive output-file helper. Model listing requires an explicit provider, delegates route discovery to that provider, and applies a provider-neutral exact language-name, code, or locale filter to structured catalog entries. Omitting `outputPath` performs no filesystem write, allowing HTTP, MCP, and workflows to consume the Blob directly. Supplying `outputPath` requires an extension matching the requested format and preserves existing files unless overwrite is explicit.
+
+The CLI exposes `blip speak <text>` plus `blip speak --list-models --provider <provider>`. Listing accepts optional `--route`, `--language`, and `--json`; provider summaries stay compact while filtered listings show complete rows. Without `--out` or `--play`, synthesis supplies a generated path under `BLIP_TTS_OUTPUT_DIR`. `--out` supplies an explicit service path. `--play` calls the speak-and-play workflow instead of the service directly. Play-only synthesis leaves no persistent output; `--out --play` saves and plays one synthesis result.
 
 `AudioPlayerService` is a standalone local capability with no provider abstraction. It receives a Blob and filename, writes a temporary file, invokes configured `ffplay` with display disabled and automatic exit, and removes the temporary directory in a `finally` block. Playback does not belong in the TTS provider because HTTP and MCP callers may never have access to a local audio device.
 
-Streaming TTS, callbacks, pronunciation controls, text chunking, direct stream-to-player piping, and 9Router TTS remain separate future operations.
+Streaming TTS, callbacks, pronunciation controls, text chunking, direct stream-to-player piping, automatic format conversion, and unverified 9Router routes remain separate future operations.
 
 ### Weather providers
 
@@ -384,7 +392,7 @@ export interface InstaloaderConfig {
 
 Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`; 9Router uses `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, `BLIP_9ROUTER_STT_MODEL`, and `BLIP_9ROUTER_STT_TIMEOUT_MS`. A 9Router default model is optional when every request supplies an explicit 9Router model.
 
-Text-to-speech uses the shared `BLIP_DEEPGRAM_API_KEY`, `BLIP_DEEPGRAM_TTS_MODEL`, `BLIP_DEEPGRAM_TTS_TIMEOUT_MS`, and `BLIP_TTS_OUTPUT_DIR`. Optional playback uses `BLIP_AUDIO_PLAYER_BINARY` and `BLIP_AUDIO_PLAYER_TIMEOUT_MS`. Provider credentials remain root configuration and are injected into service-local provider configuration.
+Text-to-speech uses `BLIP_TTS_PROVIDER`, `BLIP_TTS_OUTPUT_DIR`, the shared `BLIP_DEEPGRAM_API_KEY`, `BLIP_DEEPGRAM_TTS_MODEL`, and `BLIP_DEEPGRAM_TTS_TIMEOUT_MS`. 9Router TTS reuses `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY` plus `BLIP_9ROUTER_TTS_MODEL` and `BLIP_9ROUTER_TTS_TIMEOUT_MS`. A 9Router default model is optional when every request selects a route explicitly. Optional playback uses `BLIP_AUDIO_PLAYER_BINARY` and `BLIP_AUDIO_PLAYER_TIMEOUT_MS`. Provider credentials remain root configuration and are injected into service-local provider configuration.
 
 `src/config/index.ts` exports the public configuration API.
 
@@ -398,7 +406,12 @@ const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
 const instaloader = new InstaloaderProvider(config.mediaDownloader.instaloader);
 const mediaDownloader = new MediaDownloaderService(aria2c, ytDlp, instaloader);
 const deepgramTts = new DeepgramTextToSpeechProvider(config.textToSpeech.deepgram);
-const textToSpeech = new TextToSpeechService(deepgramTts, config.textToSpeech);
+const nineRouterTts = new NineRouterTextToSpeechProvider(config.textToSpeech.nineRouter);
+const textToSpeech = new TextToSpeechService(
+  deepgramTts,
+  nineRouterTts,
+  config.textToSpeech,
+);
 const audioPlayer = new AudioPlayerService(config.audioPlayer);
 const speakAndPlay = new SpeakAndPlayWorkflow(textToSpeech, audioPlayer);
 ```

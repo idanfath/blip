@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   createDefaultSpeechOutputPath,
+  formatTextToSpeechModelCatalog,
   parseSpeakCommand,
 } from "@src/interfaces/cli/commands/speak.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
+import type { TextToSpeechModelCatalog } from "@src/services/text-to-speech/index.ts";
 
 describe("parseSpeakCommand", () => {
   test("parses Deepgram Aura synthesis with explicit output", () => {
@@ -22,6 +24,7 @@ describe("parseSpeakCommand", () => {
         "--force",
       ]),
     ).toEqual({
+      operation: "synthesize",
       text: "hello",
       provider: "deepgram",
       model: "aura-2-thalia-en",
@@ -30,6 +33,31 @@ describe("parseSpeakCommand", () => {
       outputPath: "speech.wav",
       overwrite: true,
       play: false,
+    });
+  });
+
+  test("parses 9Router Edge TTS synthesis", () => {
+    expect(
+      parseSpeakCommand([
+        "halo dunia",
+        "--provider",
+        "9router",
+        "--model",
+        "edge-tts/id-ID-GadisNeural",
+        "--out",
+        "speech.mp3",
+        "--play",
+      ]),
+    ).toEqual({
+      operation: "synthesize",
+      text: "halo dunia",
+      provider: "9router",
+      model: "edge-tts/id-ID-GadisNeural",
+      format: "mp3",
+      speed: undefined,
+      outputPath: "speech.mp3",
+      overwrite: false,
+      play: true,
     });
   });
 
@@ -46,6 +74,7 @@ describe("parseSpeakCommand", () => {
         "--play",
       ]),
     ).toEqual({
+      operation: "synthesize",
       text: "appointment confirmed",
       provider: "deepgram",
       model: "flux-haley-en",
@@ -57,8 +86,30 @@ describe("parseSpeakCommand", () => {
     });
   });
 
+  test("parses filtered JSON model listing without text", () => {
+    expect(
+      parseSpeakCommand([
+        "--list-models",
+        "--provider",
+        "9router",
+        "--route",
+        "edge-tts",
+        "--language",
+        "id",
+        "--json",
+      ]),
+    ).toEqual({
+      operation: "list-models",
+      provider: "9router",
+      route: "edge-tts",
+      language: "id",
+      json: true,
+    });
+  });
+
   test("defaults provider, format, persistence, and playback options", () => {
     expect(parseSpeakCommand(["hello"])).toEqual({
+      operation: "synthesize",
       text: "hello",
       provider: undefined,
       model: undefined,
@@ -86,7 +137,112 @@ describe("parseSpeakCommand", () => {
     expect(() => parseSpeakCommand(["hello", "--force"])).toThrow(
       "--force requires --out",
     );
+    expect(() =>
+      parseSpeakCommand([
+        "hello",
+        "--provider",
+        "9router",
+        "--model",
+        "google-tts/en",
+        "--speed",
+        "1",
+      ]),
+    ).toThrow("--speed is not supported");
+    expect(() =>
+      parseSpeakCommand([
+        "hello",
+        "--provider",
+        "9router",
+        "--model",
+        "google-tts/en",
+        "--format",
+        "wav",
+      ]),
+    ).toThrow("supports only MP3");
+    expect(() =>
+      parseSpeakCommand([
+        "hello",
+        "--provider",
+        "9router",
+        "--model",
+        "nvidia/fastpitch/voice",
+      ]),
+    ).toThrow("must use one of");
+    expect(() =>
+      parseSpeakCommand(["--list-models", "--provider", "deepgram", "--play"]),
+    ).toThrow("cannot be combined with synthesis options");
+    expect(() => parseSpeakCommand(["--list-models"])).toThrow(
+      "requires --provider",
+    );
+    expect(() =>
+      parseSpeakCommand([
+        "hello",
+        "--list-models",
+        "--provider",
+        "deepgram",
+      ]),
+    ).toThrow("does not accept synthesis text");
+    expect(() => parseSpeakCommand(["hello", "--json"])).toThrow(
+      "require --list-models",
+    );
     expect(() => parseSpeakCommand([])).toThrow(CliUsageError);
+  });
+});
+
+describe("formatTextToSpeechModelCatalog", () => {
+  const catalog: TextToSpeechModelCatalog = {
+    provider: "9router",
+    routes: [
+      {
+        route: "edge-tts",
+        models: [
+          {
+            model: "edge-tts/id-ID-GadisNeural",
+            source: "dynamic",
+            family: "Edge TTS",
+            languages: ["id"],
+            languageNames: ["Indonesian"],
+            locale: "id-ID",
+            voice: "Gadis",
+            gender: "female",
+          },
+        ],
+      },
+      {
+        route: "google-tts",
+        models: [
+          {
+            model: "google-tts/id",
+            source: "built-in",
+            languages: ["id"],
+            languageNames: ["Indonesian"],
+          },
+        ],
+      },
+    ],
+  };
+
+  test("formats provider summary", () => {
+    const output = formatTextToSpeechModelCatalog(catalog);
+
+    expect(output).toContain("ROUTE");
+    expect(output).toContain("edge-tts");
+    expect(output).toContain("1 voices across 1 languages");
+    expect(output).toContain("google-tts");
+    expect(output).toContain("1 language models");
+  });
+
+  test("formats detailed model rows", () => {
+    const output = formatTextToSpeechModelCatalog(
+      { ...catalog, routes: [catalog.routes[0]!] },
+      true,
+    );
+
+    expect(output).toContain("edge-tts/id-ID-GadisNeural");
+    expect(output).toContain("Indonesian");
+    expect(output).toContain("id-ID");
+    expect(output).toContain("Gadis");
+    expect(output).toContain("female");
   });
 });
 

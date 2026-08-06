@@ -36,12 +36,16 @@ describe("diagnoseCredentials", () => {
     expect(findDiagnostic(diagnostics, "text-to-speech")).toMatchObject({
       status: "warning",
       details: [
+        "default provider: not set",
         "Deepgram key: missing",
         "Deepgram default model: aura-2-thalia-en",
+        "9Router key: missing",
+        "9Router base URL: configured",
+        "9Router default model: not set",
         "default format: mp3",
         "output directory: storage/tts",
       ],
-      message: "Deepgram text-to-speech is not configured",
+      message: "no text-to-speech provider is configured",
     });
   });
 
@@ -59,13 +63,51 @@ describe("diagnoseCredentials", () => {
     expect(diagnostic).toMatchObject({
       status: "ok",
       details: [
+        "default provider: not set",
         "Deepgram key: configured",
         "Deepgram default model: flux-haley-en",
+        "9Router key: missing",
+        "9Router base URL: configured",
+        "9Router default model: not set",
         "default format: mp3",
         "output directory: storage/speech",
       ],
     });
     expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
+  });
+
+  test("validates 9router text-to-speech configuration", () => {
+    const missingModel = diagnoseCredentials(
+      createAppConfig({
+        BLIP_TTS_PROVIDER: "9router",
+        BLIP_9ROUTER_API_KEY: "r",
+      }),
+    );
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_TTS_PROVIDER: "9router",
+        BLIP_9ROUTER_API_KEY: "r",
+        BLIP_9ROUTER_TTS_MODEL: "google-tts/id",
+      }),
+    );
+
+    expect(findDiagnostic(missingModel, "text-to-speech")).toMatchObject({
+      status: "failed",
+      message: "default text-to-speech provider is missing its model: 9router",
+    });
+    expect(findDiagnostic(configured, "text-to-speech")).toMatchObject({
+      status: "ok",
+      details: [
+        "default provider: 9router",
+        "Deepgram key: missing",
+        "Deepgram default model: aura-2-thalia-en",
+        "9Router key: configured",
+        "9Router base URL: configured",
+        "9Router default model: google-tts/id",
+        "default format: mp3",
+        "output directory: storage/tts",
+      ],
+    });
   });
 
   test("validates speech-to-text provider configuration", () => {

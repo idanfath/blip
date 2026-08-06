@@ -254,22 +254,98 @@ function diagnoseSpeechToTextCredentials(
 function diagnoseTextToSpeechCredentials(
   config: AppConfig,
 ): CredentialDiagnostic {
-  const configured = Boolean(config.textToSpeech.deepgram.apiKey?.trim());
+  const defaultProvider = config.textToSpeech.defaultProvider;
+  const deepgramConfigured = Boolean(
+    config.textToSpeech.deepgram.apiKey?.trim(),
+  );
+  const nineRouterKeyConfigured = Boolean(
+    config.textToSpeech.nineRouter.apiKey?.trim(),
+  );
+  const nineRouterModelConfigured = Boolean(
+    config.textToSpeech.nineRouter.defaultModel?.trim(),
+  );
+  const nineRouterConfigured =
+    nineRouterKeyConfigured && nineRouterModelConfigured;
+  const configuredProviders = [deepgramConfigured, nineRouterConfigured].filter(
+    Boolean,
+  ).length;
   const details = [
-    `Deepgram key: ${formatConfigured(configured)}`,
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `Deepgram key: ${formatConfigured(deepgramConfigured)}`,
     `Deepgram default model: ${config.textToSpeech.deepgram.defaultModel}`,
+    `9Router key: ${formatConfigured(nineRouterKeyConfigured)}`,
+    "9Router base URL: configured",
+    `9Router default model: ${config.textToSpeech.nineRouter.defaultModel ?? "not set"}`,
     `default format: ${config.textToSpeech.defaultFormat}`,
     `output directory: ${config.textToSpeech.outputDir}`,
   ];
 
-  return configured
-    ? { name: "text-to-speech", status: "ok", details }
-    : {
-        name: "text-to-speech",
-        status: "warning",
-        details,
-        message: "Deepgram text-to-speech is not configured",
-      };
+  if (defaultProvider === "deepgram" && !deepgramConfigured) {
+    return {
+      name: "text-to-speech",
+      status: "failed",
+      details,
+      message: "default text-to-speech provider is missing its key: deepgram",
+    };
+  }
+
+  if (defaultProvider === "9router" && !nineRouterKeyConfigured) {
+    return {
+      name: "text-to-speech",
+      status: "failed",
+      details,
+      message: "default text-to-speech provider is missing its key: 9router",
+    };
+  }
+
+  if (defaultProvider === "9router" && !nineRouterModelConfigured) {
+    return {
+      name: "text-to-speech",
+      status: "failed",
+      details,
+      message: "default text-to-speech provider is missing its model: 9router",
+    };
+  }
+
+  if (!nineRouterKeyConfigured && nineRouterModelConfigured) {
+    return {
+      name: "text-to-speech",
+      status: "failed",
+      details,
+      message: "9router default text-to-speech model requires its API key",
+    };
+  }
+
+  if (configuredProviders === 0 && nineRouterKeyConfigured) {
+    return {
+      name: "text-to-speech",
+      status: "warning",
+      details,
+      message:
+        "9router has no default text-to-speech model; select it with an explicit model",
+    };
+  }
+
+  if (configuredProviders === 0) {
+    return {
+      name: "text-to-speech",
+      status: "warning",
+      details,
+      message: "no text-to-speech provider is configured",
+    };
+  }
+
+  if (configuredProviders > 1 && !defaultProvider) {
+    return {
+      name: "text-to-speech",
+      status: "warning",
+      details,
+      message:
+        "multiple text-to-speech providers are configured; set BLIP_TTS_PROVIDER or use --provider",
+    };
+  }
+
+  return { name: "text-to-speech", status: "ok", details };
 }
 
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {

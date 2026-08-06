@@ -124,7 +124,15 @@ describe("renderHelp", () => {
     expect(output).toContain("blip speak <text> [options]");
     expect(output).toContain("aura-2-thalia-en");
     expect(output).toContain("flux-haley-en");
+    expect(output).toContain("edge-tts/id-ID-GadisNeural");
+    expect(output).toContain("google-tts/id");
+    expect(output).toContain("inworld/<model-id>/<voice-id>");
+    expect(output).toContain("deepgram, 9router");
     expect(output).toContain("mp3, wav, ogg, flac, aac");
+    expect(output).toContain("--list-models");
+    expect(output).toContain("--route <route>");
+    expect(output).toContain("--language <name-or-code>");
+    expect(output).toContain("--json");
     expect(output).toContain("--play");
     expect(output).toContain("--out <path>");
   });

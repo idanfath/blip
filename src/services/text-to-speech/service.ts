@@ -7,19 +7,29 @@ import { extname, resolve } from "node:path";
 
 import {
   validateDeepgramTextToSpeechModel,
+  validateNineRouterTextToSpeechModel,
   type TextToSpeechConfig,
 } from "./config.ts";
 import type { DeepgramTextToSpeechProvider } from "./providers/deepgram.ts";
+import type { NineRouterTextToSpeechProvider } from "./providers/nine-router.ts";
 import {
   textToSpeechFormats,
+  type ListTextToSpeechModelsRequest,
   type TextToSpeechFormat,
+  type TextToSpeechModelCatalog,
+  type TextToSpeechProvider,
   type TextToSpeechRequest,
   type TextToSpeechResult,
 } from "./types.ts";
 
 type DeepgramCapability = Pick<
   DeepgramTextToSpeechProvider,
-  "config" | "synthesize"
+  "config" | "listModels" | "synthesize"
+>;
+
+type NineRouterCapability = Pick<
+  NineRouterTextToSpeechProvider,
+  "config" | "listModels" | "synthesize"
 >;
 
 type TextToSpeechServiceDependencies = {
@@ -35,7 +45,11 @@ export class TextToSpeechService {
 
   constructor(
     readonly deepgram: DeepgramCapability,
-    readonly config: Pick<TextToSpeechConfig, "outputDir" | "defaultFormat">,
+    readonly nineRouter: NineRouterCapability,
+    readonly config: Pick<
+      TextToSpeechConfig,
+      "outputDir" | "defaultFormat" | "defaultProvider"
+    >,
     dependencies: Partial<TextToSpeechServiceDependencies> = {},
   ) {
     this.dependencies = {
@@ -43,11 +57,38 @@ export class TextToSpeechService {
     };
   }
 
+  async listModels(
+    request: ListTextToSpeechModelsRequest,
+  ): Promise<TextToSpeechModelCatalog> {
+    const language =
+      request.language === undefined
+        ? undefined
+        : validateTextToSpeechModelLanguageFilter(request.language);
+    const catalog =
+      request.provider === "deepgram"
+        ? await this.deepgram.listModels({
+            route: request.route,
+            signal: request.signal,
+          })
+        : await this.nineRouter.listModels({
+            route: request.route,
+            signal: request.signal,
+          });
+
+    return language === undefined
+      ? catalog
+      : filterTextToSpeechModelCatalog(catalog, language);
+  }
+
   async synthesize(request: TextToSpeechRequest): Promise<TextToSpeechResult> {
     const runtimeProvider = (request as { provider?: unknown }).provider;
     const runtimeModel = (request as { model?: unknown }).model;
 
-    if (runtimeProvider !== undefined && runtimeProvider !== "deepgram") {
+    if (
+      runtimeProvider !== undefined &&
+      runtimeProvider !== "deepgram" &&
+      runtimeProvider !== "9router"
+    ) {
       throw new TypeError(`unknown text-to-speech provider: ${runtimeProvider}`);
     }
 
@@ -63,11 +104,6 @@ export class TextToSpeechService {
       );
     }
 
-    const model = validateDeepgramTextToSpeechModel(
-      request.provider === "deepgram" && request.model
-        ? request.model
-        : this.deepgram.config.defaultModel,
-    );
     const format = validateTextToSpeechFormat(
       request.format ?? this.config.defaultFormat,
     );
@@ -75,20 +111,52 @@ export class TextToSpeechService {
       request.outputPath === undefined
         ? undefined
         : validateOutputPath(request.outputPath, format);
-    const result = await this.deepgram.synthesize({
-      text: request.text,
-      model,
-      format,
-      speed: request.speed,
-      signal: request.signal,
-    });
+    const selectedProvider = request.provider ?? this.config.defaultProvider;
+    const nineRouterModel =
+      request.provider === "9router"
+        ? request.model ?? this.nineRouter.config.defaultModel
+        : this.nineRouter.config.defaultModel;
+    const provider = selectTextToSpeechProvider(
+      request.provider,
+      this.config.defaultProvider,
+      Boolean(this.deepgram.config.apiKey?.trim()),
+      Boolean(
+        this.nineRouter.config.apiKey?.trim() &&
+          (selectedProvider === "9router" || nineRouterModel?.trim()),
+      ),
+    );
+    let result: TextToSpeechResult;
 
-    if (
-      result.provider !== "deepgram" ||
-      result.model !== model ||
-      result.format !== format
-    ) {
-      throw new Error("text-to-speech provider returned an inconsistent result");
+    if (provider === "deepgram") {
+      const model = validateDeepgramTextToSpeechModel(
+        request.provider === "deepgram" && request.model
+          ? request.model
+          : this.deepgram.config.defaultModel,
+      );
+      result = await this.deepgram.synthesize({
+        text: request.text,
+        model,
+        format,
+        speed: request.speed,
+        signal: request.signal,
+      });
+      enforceTextToSpeechResult(result, provider, model, format);
+    } else {
+      if (nineRouterModel === undefined) {
+        throw new Error(
+          "9Router text-to-speech model is not configured; provide one explicitly or set BLIP_9ROUTER_TTS_MODEL",
+        );
+      }
+
+      const model = validateNineRouterTextToSpeechModel(nineRouterModel);
+      result = await this.nineRouter.synthesize({
+        text: request.text,
+        model,
+        format,
+        speed: request.speed,
+        signal: request.signal,
+      });
+      enforceTextToSpeechResult(result, provider, model, format);
     }
 
     if (outputPath === undefined) {
@@ -113,6 +181,47 @@ export class TextToSpeechService {
   }
 }
 
+export function selectTextToSpeechProvider(
+  requested: TextToSpeechProvider | undefined,
+  defaultProvider: TextToSpeechProvider | undefined,
+  deepgramConfigured: boolean,
+  nineRouterConfigured: boolean,
+): TextToSpeechProvider {
+  const selected = requested ?? defaultProvider;
+
+  if (selected === "deepgram") {
+    if (!deepgramConfigured) {
+      throw new Error("text-to-speech provider is not configured: deepgram");
+    }
+
+    return selected;
+  }
+
+  if (selected === "9router") {
+    if (!nineRouterConfigured) {
+      throw new Error("text-to-speech provider is not configured: 9router");
+    }
+
+    return selected;
+  }
+
+  if (deepgramConfigured && nineRouterConfigured) {
+    throw new Error(
+      "multiple text-to-speech providers are configured; set BLIP_TTS_PROVIDER or select one explicitly",
+    );
+  }
+
+  if (deepgramConfigured) {
+    return "deepgram";
+  }
+
+  if (nineRouterConfigured) {
+    return "9router";
+  }
+
+  throw new Error("no text-to-speech providers are configured");
+}
+
 export function validateTextToSpeechFormat(
   value: unknown,
 ): TextToSpeechFormat {
@@ -126,6 +235,64 @@ export function validateTextToSpeechFormat(
   }
 
   return value as TextToSpeechFormat;
+}
+
+function enforceTextToSpeechResult(
+  result: TextToSpeechResult,
+  provider: TextToSpeechProvider,
+  model: string,
+  format: TextToSpeechFormat,
+): void {
+  if (
+    result.provider !== provider ||
+    result.model !== model ||
+    result.format !== format
+  ) {
+    throw new Error("text-to-speech provider returned an inconsistent result");
+  }
+}
+
+function validateTextToSpeechModelLanguageFilter(value: string): string {
+  const normalized = value.trim().toLowerCase();
+
+  if (!normalized) {
+    throw new TypeError("text-to-speech model language filter must not be empty");
+  }
+
+  return normalized;
+}
+
+function filterTextToSpeechModelCatalog(
+  catalog: TextToSpeechModelCatalog,
+  language: string,
+): TextToSpeechModelCatalog {
+  const matches = (
+    languages: readonly string[],
+    languageNames: readonly string[],
+    locale?: string,
+  ) =>
+    [...languages, ...languageNames, ...(locale ? [locale] : [])].some(
+      (value) => value.toLowerCase() === language,
+    );
+
+  return {
+    ...catalog,
+    routes: catalog.routes.map((route) => ({
+      ...route,
+      models: route.models.filter(
+        (model) =>
+          model.languages.length === 0 ||
+          matches(model.languages, model.languageNames, model.locale),
+      ),
+      ...(route.voices === undefined
+        ? {}
+        : {
+            voices: route.voices.filter((voice) =>
+              matches(voice.languages, voice.languageNames),
+            ),
+          }),
+    })),
+  };
 }
 
 function validateOutputPath(

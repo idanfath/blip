@@ -186,6 +186,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
     },
     textToSpeech: {
       ...defaultTextToSpeechConfig,
+      defaultProvider: parsed.textToSpeechProvider,
       outputDir:
         parsed.textToSpeechOutputDir ?? defaultTextToSpeechConfig.outputDir,
       deepgram: {
@@ -197,6 +198,17 @@ export function createAppConfig(environment?: Environment): AppConfig {
         timeoutMs:
           parsed.deepgramTtsTimeoutMs ??
           defaultTextToSpeechConfig.deepgram.timeoutMs,
+      },
+      nineRouter: {
+        ...defaultTextToSpeechConfig.nineRouter,
+        apiKey: parsed.nineRouterApiKey,
+        baseUrl:
+          parsed.nineRouterBaseUrl ??
+          defaultTextToSpeechConfig.nineRouter.baseUrl,
+        defaultModel: parsed.nineRouterTtsModel,
+        timeoutMs:
+          parsed.nineRouterTtsTimeoutMs ??
+          defaultTextToSpeechConfig.nineRouter.timeoutMs,
       },
     },
     weather: {
