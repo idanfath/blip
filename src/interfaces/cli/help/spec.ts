@@ -4,6 +4,7 @@ import { newsHelp } from "../commands/news.help.ts";
 import { notifyHelp } from "../commands/notify.help.ts";
 import { qrHelp } from "../commands/qr.help.ts";
 import { searchHelp } from "../commands/search.help.ts";
+import { speakHelp } from "../commands/speak.help.ts";
 import { transcribeHelp } from "../commands/transcribe.help.ts";
 import { weatherHelp } from "../commands/weather.help.ts";
 import type { CliCommandSpec } from "./types.ts";
@@ -20,6 +21,7 @@ export const rootCommandSpec: CliCommandSpec = {
     notifyHelp,
     qrHelp,
     searchHelp,
+    speakHelp,
     transcribeHelp,
     weatherHelp,
   ],

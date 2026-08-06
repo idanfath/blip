@@ -11,6 +11,7 @@ The project is intentionally small and capability-driven.
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` are recommended for yt-dlp format merging and post-processing
+- `ffplay` is optional for `blip speak --play`
 
 Executables must be available on `PATH`, or configured with the environment variables below.
 
@@ -42,9 +43,9 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning.
+The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for search, news, speech-to-text, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
 ## Search
 
@@ -258,6 +259,70 @@ const result = await blip.speechToText.transcribe({
 The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, Blip-level fallback, caching, and transcript persistence are outside this operation. Blip makes one request to the selected provider. 9Router route modules only adapt request and response differences; 9Router remains responsible for its own connection selection and internal account routing.
 
 Results normalize the selected provider and requested model, full transcript text, optional detected language, supported requested timestamps in integer milliseconds, optional audio duration, and processing duration. Unrequested timestamp arrays are omitted even when a provider returns them. Unsupported or missing requested data fails instead of silently returning a weaker result.
+
+## Text to speech
+
+Configure direct Deepgram synthesis with `BLIP_DEEPGRAM_API_KEY`. The default model is `aura-2-thalia-en`, the default format is MP3, and CLI output defaults to `storage/tts` or `BLIP_TTS_OUTPUT_DIR`.
+
+Synthesize and save with the configured defaults:
+
+```bash
+bun run blip speak "Hello from Blip"
+```
+
+Choose an explicit Aura voice, speed, format, and path:
+
+```bash
+bun run blip speak "Welcome back" \
+  --provider deepgram \
+  --model aura-2-thalia-en \
+  --speed 0.9 \
+  --format wav \
+  --out welcome.wav
+```
+
+Deepgram Flux batch voices use the `/v2/speak` route and do not accept the Aura speed option:
+
+```bash
+bun run blip speak "Your appointment is confirmed" \
+  --provider deepgram \
+  --model flux-haley-en \
+  --out appointment.mp3
+```
+
+Use `--play` to pass the returned audio Blob through the speak-and-play workflow. Without `--out`, playback uses a temporary file and removes it afterward. With both flags, Blip synthesizes once, saves the audio, and plays the same Blob:
+
+```bash
+bun run blip speak "Play without saving" --play
+bun run blip speak "Save and play" --out speech.mp3 --play
+```
+
+The library service returns audio as a Blob and writes only when `outputPath` is supplied:
+
+```ts
+const speech = await blip.textToSpeech.synthesize({
+  text: "Hello from the library",
+  provider: "deepgram",
+  model: "aura-2-thalia-en",
+  format: "mp3",
+});
+
+await Bun.write("speech.mp3", speech.audio);
+
+const saved = await blip.textToSpeech.synthesize({
+  text: "Save through the service",
+  outputPath: "storage/tts/saved.wav",
+  format: "wav",
+});
+
+await blip.workflows.speakAndPlay.run({
+  text: "Play this Blob",
+  provider: "deepgram",
+  model: "flux-haley-en",
+});
+```
+
+The initial REST operation supports MP3, WAV, Ogg Opus, FLAC, and AAC and limits each synthesis request to 2000 characters. Aura models use `/v1/speak`; Flux batch models use the Early Access `/v2/speak` route. Model IDs are syntax-validated but not hardcoded to a complete voice allowlist. Streaming WebSockets, callbacks, pronunciation controls, text chunking, and 9Router TTS are outside this first operation.
 
 ## Weather
 
@@ -643,12 +708,18 @@ BLIP_NEWSDATA_API_KEY            optional NewsData credential
 BLIP_NEWSDATA_TIMEOUT_MS         positive integer, default: 30000
 BLIP_STT_PROVIDER                optional default: groq or 9router
 BLIP_GROQ_API_KEY                optional Groq credential shared by Groq capabilities
+BLIP_DEEPGRAM_API_KEY            optional Deepgram credential shared by Deepgram capabilities
 BLIP_GROQ_STT_MODEL              optional Groq STT model, default: whisper-large-v3-turbo
 BLIP_GROQ_STT_TIMEOUT_MS         positive integer, default: 120000
 BLIP_9ROUTER_BASE_URL            9Router API root, default: http://127.0.0.1:20128/v1
 BLIP_9ROUTER_API_KEY             optional 9Router credential
 BLIP_9ROUTER_STT_MODEL           optional default 9Router model ID
 BLIP_9ROUTER_STT_TIMEOUT_MS      positive integer, default: 120000
+BLIP_TTS_OUTPUT_DIR              default text-to-speech directory, default: storage/tts
+BLIP_DEEPGRAM_TTS_MODEL          default Deepgram Aura or Flux model, default: aura-2-thalia-en
+BLIP_DEEPGRAM_TTS_TIMEOUT_MS     positive integer, default: 120000
+BLIP_AUDIO_PLAYER_BINARY         playback executable name or path, default: ffplay
+BLIP_AUDIO_PLAYER_TIMEOUT_MS     positive integer, default: 600000
 BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
 BLIP_WEATHER_LOCATION            optional default place query
 BLIP_OPEN_METEO_API_KEY          optional Open-Meteo customer credential
@@ -698,6 +769,16 @@ const transcript = await blip.speechToText.transcribe({
     fileName: "recording.wav",
   },
   timestamps: ["segment"],
+});
+
+const speech = await blip.textToSpeech.synthesize({
+  text: "Hello from Blip",
+  provider: "deepgram",
+  model: "aura-2-thalia-en",
+});
+
+await blip.workflows.speakAndPlay.run({
+  text: "Play this now",
 });
 
 const automatic = await blip.mediaDownloader.download({
@@ -768,6 +849,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

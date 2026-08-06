@@ -3,6 +3,10 @@ import {
 } from "@src/shared/database/sqlite.ts";
 import type { SqliteDatabaseConfig } from "@src/shared/database/types.ts";
 import {
+  defaultAudioPlayerConfig,
+  type AudioPlayerConfig,
+} from "@src/services/audio-player/index.ts";
+import {
   defaultAria2cConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
@@ -33,6 +37,10 @@ import {
   type SpeechToTextConfig,
 } from "@src/services/speech-to-text/index.ts";
 import {
+  defaultTextToSpeechConfig,
+  type TextToSpeechConfig,
+} from "@src/services/text-to-speech/index.ts";
+import {
   defaultOpenMeteoConfig,
   defaultWeatherApiConfig,
   type WeatherConfig,
@@ -40,6 +48,7 @@ import {
 import { readEnvironment, type Environment } from "./env.ts";
 
 export type AppConfig = {
+  audioPlayer: AudioPlayerConfig;
   database: SqliteDatabaseConfig;
   mediaDownloader: {
     aria2c: Aria2cConfig;
@@ -53,6 +62,7 @@ export type AppConfig = {
   };
   search: SearchConfig;
   speechToText: SpeechToTextConfig;
+  textToSpeech: TextToSpeechConfig;
   weather: WeatherConfig;
 };
 
@@ -60,6 +70,13 @@ export function createAppConfig(environment?: Environment): AppConfig {
   const parsed = readEnvironment(environment);
 
   return {
+    audioPlayer: {
+      ...defaultAudioPlayerConfig,
+      binary:
+        parsed.audioPlayerBinary ?? defaultAudioPlayerConfig.binary,
+      timeoutMs:
+        parsed.audioPlayerTimeoutMs ?? defaultAudioPlayerConfig.timeoutMs,
+    },
     database: {
       path: parsed.databasePath ?? defaultSqliteDatabaseConfig.path,
       busyTimeoutMs:
@@ -165,6 +182,21 @@ export function createAppConfig(environment?: Environment): AppConfig {
         timeoutMs:
           parsed.nineRouterSttTimeoutMs ??
           defaultNineRouterSpeechToTextConfig.timeoutMs,
+      },
+    },
+    textToSpeech: {
+      ...defaultTextToSpeechConfig,
+      outputDir:
+        parsed.textToSpeechOutputDir ?? defaultTextToSpeechConfig.outputDir,
+      deepgram: {
+        ...defaultTextToSpeechConfig.deepgram,
+        apiKey: parsed.deepgramApiKey,
+        defaultModel:
+          parsed.deepgramTtsModel ??
+          defaultTextToSpeechConfig.deepgram.defaultModel,
+        timeoutMs:
+          parsed.deepgramTtsTimeoutMs ??
+          defaultTextToSpeechConfig.deepgram.timeoutMs,
       },
     },
     weather: {

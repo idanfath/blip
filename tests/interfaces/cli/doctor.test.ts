@@ -14,6 +14,7 @@ describe("diagnoseCredentials", () => {
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
       { name: "speech-to-text", status: "warning" },
+      { name: "text-to-speech", status: "warning" },
       { name: "weather", status: "ok" },
       { name: "discord", status: "warning" },
       { name: "telegram", status: "warning" },
@@ -32,6 +33,39 @@ describe("diagnoseCredentials", () => {
       "9Router base URL: configured",
       "9Router default model: not set",
     ]);
+    expect(findDiagnostic(diagnostics, "text-to-speech")).toMatchObject({
+      status: "warning",
+      details: [
+        "Deepgram key: missing",
+        "Deepgram default model: aura-2-thalia-en",
+        "default format: mp3",
+        "output directory: storage/tts",
+      ],
+      message: "Deepgram text-to-speech is not configured",
+    });
+  });
+
+  test("validates Deepgram text-to-speech configuration", () => {
+    const configuredValue = "deepgram-diagnostic-fixture";
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_DEEPGRAM_API_KEY: configuredValue,
+        BLIP_DEEPGRAM_TTS_MODEL: "flux-haley-en",
+        BLIP_TTS_OUTPUT_DIR: "storage/speech",
+      }),
+    );
+    const diagnostic = findDiagnostic(diagnostics, "text-to-speech");
+
+    expect(diagnostic).toMatchObject({
+      status: "ok",
+      details: [
+        "Deepgram key: configured",
+        "Deepgram default model: flux-haley-en",
+        "default format: mp3",
+        "output directory: storage/speech",
+      ],
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
   });
 
   test("validates speech-to-text provider configuration", () => {
@@ -299,6 +333,7 @@ describe("diagnoseCredentials", () => {
         BLIP_OPEN_METEO_API_KEY: configuredValue,
         BLIP_WEATHERAPI_API_KEY: configuredValue,
         BLIP_GROQ_API_KEY: configuredValue,
+        BLIP_DEEPGRAM_API_KEY: configuredValue,
         ["BLIP_9ROUTER_API_KEY"]: configuredValue,
         BLIP_9ROUTER_STT_MODEL: "groq/whisper-large-v3",
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,

@@ -1,4 +1,5 @@
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
+import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import {
   Aria2cProvider,
   InstaloaderProvider,
@@ -28,12 +29,18 @@ import {
   SpeechToTextService,
 } from "@src/services/speech-to-text/index.ts";
 import {
+  DeepgramTextToSpeechProvider,
+  TextToSpeechService,
+} from "@src/services/text-to-speech/index.ts";
+import {
   OpenMeteoProvider,
   WeatherApiProvider,
   WeatherService,
 } from "@src/services/weather/index.ts";
+import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
+  const audioPlayer = new AudioPlayerService(config.audioPlayer);
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
   const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
   const instaloader = new InstaloaderProvider(
@@ -52,10 +59,18 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const nineRouterSpeechToText = new NineRouterSpeechToTextProvider(
     config.speechToText.nineRouter,
   );
+  const deepgramTextToSpeech = new DeepgramTextToSpeechProvider(
+    config.textToSpeech.deepgram,
+  );
+  const textToSpeech = new TextToSpeechService(
+    deepgramTextToSpeech,
+    config.textToSpeech,
+  );
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
   return {
+    audioPlayer,
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
     news: new NewsService(
       gnews,
@@ -78,12 +93,16 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       nineRouterSpeechToText,
       config.speechToText.defaultProvider,
     ),
+    textToSpeech,
     weather: new WeatherService(
       openMeteo,
       weatherApi,
       config.weather.defaultProvider,
       config.weather.defaultLocation,
     ),
+    workflows: {
+      speakAndPlay: new SpeakAndPlayWorkflow(textToSpeech, audioPlayer),
+    },
   };
 }
 

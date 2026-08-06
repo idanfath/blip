@@ -127,6 +127,31 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads audio player and text-to-speech configuration", () => {
+    const config = createAppConfig({
+      BLIP_AUDIO_PLAYER_BINARY: " custom-ffplay ",
+      BLIP_AUDIO_PLAYER_TIMEOUT_MS: "45000",
+      BLIP_DEEPGRAM_API_KEY: " d ",
+      BLIP_DEEPGRAM_TTS_MODEL: " flux-haley-en ",
+      BLIP_DEEPGRAM_TTS_TIMEOUT_MS: "18000",
+      BLIP_TTS_OUTPUT_DIR: " storage/speech ",
+    });
+
+    expect(config.audioPlayer).toEqual({
+      binary: "custom-ffplay",
+      timeoutMs: 45000,
+    });
+    expect(config.textToSpeech).toEqual({
+      outputDir: "storage/speech",
+      defaultFormat: "mp3",
+      deepgram: {
+        apiKey: "d",
+        defaultModel: "flux-haley-en",
+        timeoutMs: 18000,
+      },
+    });
+  });
+
   test("loads speech-to-text configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_STT_PROVIDER: " 9router ",
@@ -223,6 +248,15 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_9ROUTER_BASE_URL: "http://router.example/v1" }),
     ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API base URL");
+  });
+
+  test("rejects invalid text-to-speech configuration", () => {
+    expect(() =>
+      createAppConfig({ BLIP_DEEPGRAM_TTS_MODEL: "nova-3" }),
+    ).toThrow("BLIP_DEEPGRAM_TTS_MODEL must be an Aura or Flux");
+    expect(() =>
+      createAppConfig({ BLIP_AUDIO_PLAYER_TIMEOUT_MS: "0" }),
+    ).toThrow("BLIP_AUDIO_PLAYER_TIMEOUT_MS must be a positive integer");
   });
 
   test("rejects an unknown default search provider", () => {

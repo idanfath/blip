@@ -12,6 +12,10 @@ import {
   type SpeechToTextProvider,
 } from "@src/services/speech-to-text/index.ts";
 import {
+  validateDeepgramTextToSpeechModel,
+  type DeepgramTextToSpeechModel,
+} from "@src/services/text-to-speech/index.ts";
+import {
   weatherProviders,
   type WeatherProvider,
 } from "@src/services/weather/index.ts";
@@ -20,11 +24,16 @@ export type Environment = Record<string, string | undefined>;
 
 export type ParsedEnvironment = {
   aria2cBinary?: string;
+  audioPlayerBinary?: string;
+  audioPlayerTimeoutMs?: number;
   aria2cTimeoutMs?: number;
   currentsApiKey?: string;
   currentsTimeoutMs?: number;
   databaseBusyTimeoutMs?: number;
   databasePath?: string;
+  deepgramApiKey?: string;
+  deepgramTtsModel?: DeepgramTextToSpeechModel;
+  deepgramTtsTimeoutMs?: number;
   discordTimeoutMs?: number;
   discordWebhookUrl?: string;
   downloadDir?: string;
@@ -55,6 +64,7 @@ export type ParsedEnvironment = {
   telegramBotToken?: string;
   telegramChatId?: string;
   telegramTimeoutMs?: number;
+  textToSpeechOutputDir?: string;
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
@@ -75,6 +85,13 @@ export function readEnvironment(
       environment.BLIP_ARIA2C_TIMEOUT_MS,
       "BLIP_ARIA2C_TIMEOUT_MS",
     ),
+    audioPlayerBinary: readOptionalString(
+      environment.BLIP_AUDIO_PLAYER_BINARY,
+    ),
+    audioPlayerTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_AUDIO_PLAYER_TIMEOUT_MS,
+      "BLIP_AUDIO_PLAYER_TIMEOUT_MS",
+    ),
     currentsApiKey: readOptionalString(environment.BLIP_CURRENTS_API_KEY),
     currentsTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_CURRENTS_TIMEOUT_MS,
@@ -85,6 +102,14 @@ export function readEnvironment(
       "BLIP_DATABASE_BUSY_TIMEOUT_MS",
     ),
     databasePath: readOptionalString(environment.BLIP_DATABASE_PATH),
+    deepgramApiKey: readOptionalString(environment.BLIP_DEEPGRAM_API_KEY),
+    deepgramTtsModel: readOptionalDeepgramTextToSpeechModel(
+      environment.BLIP_DEEPGRAM_TTS_MODEL,
+    ),
+    deepgramTtsTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_DEEPGRAM_TTS_TIMEOUT_MS,
+      "BLIP_DEEPGRAM_TTS_TIMEOUT_MS",
+    ),
     discordTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_DISCORD_TIMEOUT_MS,
       "BLIP_DISCORD_TIMEOUT_MS",
@@ -167,6 +192,9 @@ export function readEnvironment(
     telegramTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_TELEGRAM_TIMEOUT_MS,
       "BLIP_TELEGRAM_TIMEOUT_MS",
+    ),
+    textToSpeechOutputDir: readOptionalString(
+      environment.BLIP_TTS_OUTPUT_DIR,
     ),
     weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
     weatherProvider: readOptionalWeatherProvider(
@@ -317,6 +345,24 @@ function readOptionalNineRouterSpeechToTextModel(
   } catch {
     throw new Error(
       "BLIP_9ROUTER_STT_MODEL must be a non-empty model ID without whitespace or control characters and at most 200 characters",
+    );
+  }
+}
+
+function readOptionalDeepgramTextToSpeechModel(
+  value: string | undefined,
+): DeepgramTextToSpeechModel | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  try {
+    return validateDeepgramTextToSpeechModel(normalized);
+  } catch {
+    throw new Error(
+      "BLIP_DEEPGRAM_TTS_MODEL must be an Aura or Flux text-to-speech model ID",
     );
   }
 }

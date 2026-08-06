@@ -1,5 +1,6 @@
 import { createBlip } from "@src/bootstrap.ts";
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
+import type { AudioPlayerDiagnostic } from "@src/services/audio-player/index.ts";
 import type {
   Aria2cDiagnostic,
   InstaloaderDiagnostic,
@@ -11,6 +12,7 @@ export type CredentialDiagnostic = {
     | "search"
     | "news"
     | "speech-to-text"
+    | "text-to-speech"
     | "weather"
     | "discord"
     | "telegram";
@@ -22,16 +24,20 @@ export type CredentialDiagnostic = {
 export async function runDoctor(): Promise<number> {
   const config = createAppConfig();
   const blip = createBlip(config);
-  const dependencyDiagnostics = await Promise.all([
+  const [aria2c, ytDlp, instaloader, audioPlayer] = await Promise.all([
     blip.mediaDownloader.aria2c.diagnose(),
     blip.mediaDownloader.ytDlp.diagnose(),
     blip.mediaDownloader.instaloader.diagnose(),
+    blip.audioPlayer.diagnose(),
   ]);
+  const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
   const credentialDiagnostics = diagnoseCredentials(config);
 
   for (const diagnostic of dependencyDiagnostics) {
     printDependencyDiagnostic(diagnostic);
   }
+
+  printDependencyDiagnostic(audioPlayer, true);
 
   for (const diagnostic of credentialDiagnostics) {
     printCredentialDiagnostic(diagnostic);
@@ -48,6 +54,7 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
+    diagnoseTextToSpeechCredentials(config),
     diagnoseWeatherCredentials(config),
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
@@ -244,6 +251,27 @@ function diagnoseSpeechToTextCredentials(
   return { name: "speech-to-text", status: "ok", details };
 }
 
+function diagnoseTextToSpeechCredentials(
+  config: AppConfig,
+): CredentialDiagnostic {
+  const configured = Boolean(config.textToSpeech.deepgram.apiKey?.trim());
+  const details = [
+    `Deepgram key: ${formatConfigured(configured)}`,
+    `Deepgram default model: ${config.textToSpeech.deepgram.defaultModel}`,
+    `default format: ${config.textToSpeech.defaultFormat}`,
+    `output directory: ${config.textToSpeech.outputDir}`,
+  ];
+
+  return configured
+    ? { name: "text-to-speech", status: "ok", details }
+    : {
+        name: "text-to-speech",
+        status: "warning",
+        details,
+        message: "Deepgram text-to-speech is not configured",
+      };
+}
+
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.weather.defaultProvider ?? "open-meteo";
   const openMeteoConfigured = Boolean(config.weather.openMeteo.apiKey?.trim());
@@ -315,9 +343,12 @@ function printDependencyDiagnostic(
   diagnostic:
     | Aria2cDiagnostic
     | YtDlpDiagnostic
-    | InstaloaderDiagnostic,
+    | InstaloaderDiagnostic
+    | AudioPlayerDiagnostic,
+  optional = false,
 ): void {
-  console.log(`${diagnostic.name}: ${diagnostic.ok ? "ok" : "failed"}`);
+  const status = diagnostic.ok ? "ok" : optional ? "warning" : "failed";
+  console.log(`${diagnostic.name}: ${status}`);
   console.log(`  configured: ${diagnostic.configuredBinary}`);
 
   if (diagnostic.resolvedPath) {
@@ -329,7 +360,8 @@ function printDependencyDiagnostic(
   }
 
   if (diagnostic.error) {
-    console.error(`  error: ${diagnostic.error}`);
+    const label = optional ? "warning" : "error";
+    console.error(`  ${label}: ${diagnostic.error}`);
   }
 
   if ("warnings" in diagnostic) {
@@ -339,7 +371,10 @@ function printDependencyDiagnostic(
   }
 
   if (!diagnostic.ok) {
-    console.error(`Install ${diagnostic.name} and ensure it is available on PATH.`);
+    const suffix = optional ? " to use optional playback" : "";
+    console.error(
+      `Install ${diagnostic.name} and ensure it is available on PATH${suffix}.`,
+    );
   }
 }
 

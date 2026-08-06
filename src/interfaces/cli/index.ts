@@ -6,6 +6,7 @@ import { runNews } from "./commands/news.ts";
 import { runNotify } from "./commands/notify.ts";
 import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
+import { runSpeak } from "./commands/speak.ts";
 import { runTranscribe } from "./commands/transcribe.ts";
 import { runWeather } from "./commands/weather.ts";
 import { CliUsageError, handleCliError } from "./errors.ts";
@@ -49,6 +50,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "search") {
       return await runSearch(args.slice(1));
+    }
+
+    if (command === "speak") {
+      return await runSpeak(args.slice(1));
     }
 
     if (command === "transcribe") {

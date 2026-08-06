@@ -223,6 +223,29 @@ Groq has a fixed validated model list and supports segment and word timestamps. 
 
 Translation, streaming, asynchronous jobs, diarization, confidence values, prompt hints, subtitle formatting, persistence, caching, batching, and media conversion remain separate future operations or workflows.
 
+### Text-to-speech and audio playback
+
+Text-to-speech accepts text and returns generated audio as a Blob. Direct Deepgram is the first provider:
+
+```ts
+const speech = await blip.textToSpeech.synthesize({
+  text: "Hello from Blip",
+  provider: "deepgram",
+  model: "aura-2-thalia-en",
+  format: "mp3",
+});
+```
+
+`DeepgramTextToSpeechProvider` owns authentication, Aura versus Flux endpoint selection, model syntax validation, route-specific options, output-format query mapping, HTTP status handling, binary response validation, and normalized Blob construction. Aura models use `/v1/speak`; Flux batch models use `/v2/speak`. Model names remain dynamic because Deepgram's voice catalog changes. The initial operation exposes deterministic MP3, WAV, Ogg Opus, FLAC, and AAC outputs, limits one synthesis request to 2000 characters, accepts Aura speed from 0.7 through 1.5, and rejects Flux batch speed before network access.
+
+`TextToSpeechService` resolves the configured Deepgram default model and default format, enforces provider identity, and optionally persists returned bytes through the shared exclusive output-file helper. Omitting `outputPath` performs no filesystem write, allowing HTTP, MCP, and workflows to consume the Blob directly. Supplying `outputPath` requires an extension matching the requested format and preserves existing files unless overwrite is explicit.
+
+The CLI exposes `blip speak <text>`. Without `--out` or `--play`, it supplies a generated path under `BLIP_TTS_OUTPUT_DIR`. `--out` supplies an explicit service path. `--play` calls the speak-and-play workflow instead of the service directly. Play-only synthesis leaves no persistent output; `--out --play` saves and plays one synthesis result.
+
+`AudioPlayerService` is a standalone local capability with no provider abstraction. It receives a Blob and filename, writes a temporary file, invokes configured `ffplay` with display disabled and automatic exit, and removes the temporary directory in a `finally` block. Playback does not belong in the TTS provider because HTTP and MCP callers may never have access to a local audio device.
+
+Streaming TTS, callbacks, pronunciation controls, text chunking, direct stream-to-player piping, and 9Router TTS remain separate future operations.
+
 ### Weather providers
 
 The weather capability exposes current conditions, bounded upcoming hourly forecasts, and daily forecasts through `WeatherService`. Open-Meteo is the deterministic built-in default; WeatherAPI is available when its key is configured.
@@ -274,11 +297,14 @@ A workflow represents one user goal requiring several services.
 
 Examples:
 
+- synthesize speech, then play the returned audio;
 - download a video, extract audio, then transcribe it;
 - parse a document, store generated assets, then return metadata;
 - read a URL, summarize it, then send a notification.
 
-A single service call is not a workflow. Interfaces should call a service directly when no cross-service coordination exists.
+`SpeakAndPlayWorkflow` is the first concrete workflow. It calls `TextToSpeechService` once, then passes the returned Blob to `AudioPlayerService`. It preserves an optional output path so save-and-play does not synthesize twice or reread the saved file.
+
+A single service call is not a workflow. Interfaces should call a service directly when no cross-service coordination exists. The `speak` CLI therefore calls `TextToSpeechService` normally and switches to `SpeakAndPlayWorkflow` only when `--play` is present.
 
 ## Shared code
 
@@ -356,7 +382,9 @@ export interface InstaloaderConfig {
 
 `src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
 
-Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`; 9Router uses `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, `BLIP_9ROUTER_STT_MODEL`, and `BLIP_9ROUTER_STT_TIMEOUT_MS`. A 9Router default model is optional when every request supplies an explicit 9Router model. Provider credentials remain root configuration and are injected into service-local provider configuration.
+Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`; 9Router uses `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, `BLIP_9ROUTER_STT_MODEL`, and `BLIP_9ROUTER_STT_TIMEOUT_MS`. A 9Router default model is optional when every request supplies an explicit 9Router model.
+
+Text-to-speech uses the shared `BLIP_DEEPGRAM_API_KEY`, `BLIP_DEEPGRAM_TTS_MODEL`, `BLIP_DEEPGRAM_TTS_TIMEOUT_MS`, and `BLIP_TTS_OUTPUT_DIR`. Optional playback uses `BLIP_AUDIO_PLAYER_BINARY` and `BLIP_AUDIO_PLAYER_TIMEOUT_MS`. Provider credentials remain root configuration and are injected into service-local provider configuration.
 
 `src/config/index.ts` exports the public configuration API.
 
@@ -369,6 +397,10 @@ const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
 const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
 const instaloader = new InstaloaderProvider(config.mediaDownloader.instaloader);
 const mediaDownloader = new MediaDownloaderService(aria2c, ytDlp, instaloader);
+const deepgramTts = new DeepgramTextToSpeechProvider(config.textToSpeech.deepgram);
+const textToSpeech = new TextToSpeechService(deepgramTts, config.textToSpeech);
+const audioPlayer = new AudioPlayerService(config.audioPlayer);
+const speakAndPlay = new SpeakAndPlayWorkflow(textToSpeech, audioPlayer);
 ```
 
 Providers must receive configuration through constructors or explicit arguments. They must not import the root application configuration directly. Optional cookie-file authentication is injected through yt-dlp configuration or an explicit local request. Optional Instaloader authentication uses an existing username-bound session file created outside Blip. Providers must not search browser profiles, discover credential files implicitly, accept passwords, or perform interactive login.
@@ -430,7 +462,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, and `instaloader`, running their version commands, and warning when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It also inspects local search, news, weather, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional search, news, or notification integrations are warnings; credential-free Open-Meteo remains available without one. Inconsistent configuration, such as a selected provider without its required key or a partial Telegram pair, is a failure. Downloads and metadata extraction resolve the selected provider binary and credential file immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, `instaloader`, and optional `ffplay`, then running their version commands. Missing ffplay is a warning because only `speak --play` needs it. Doctor also warns when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It inspects local search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; credential-free Open-Meteo remains available without one. Inconsistent configuration, such as a selected provider without its required key or a partial Telegram pair, is a failure. Downloads, metadata extraction, and audio playback resolve their selected binaries immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

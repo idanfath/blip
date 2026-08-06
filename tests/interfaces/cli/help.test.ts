@@ -111,10 +111,24 @@ describe("renderHelp", () => {
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
     expect(output).toContain("news");
+    expect(output).toContain("speak");
     expect(output).toContain("transcribe");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
   });
+
+  test("renders text-to-speech models, formats, and playback", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "speak"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip speak <text> [options]");
+    expect(output).toContain("aura-2-thalia-en");
+    expect(output).toContain("flux-haley-en");
+    expect(output).toContain("mp3, wav, ogg, flac, aac");
+    expect(output).toContain("--play");
+    expect(output).toContain("--out <path>");
+  });
+
   test("renders speech-to-text providers, models, and timestamp choices", () => {
     const resolved = resolveHelpRequest(rootCommandSpec, ["help", "transcribe"]);
     const output = renderHelp(resolved!.command);
