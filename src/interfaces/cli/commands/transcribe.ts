@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { createBlip } from "@src/bootstrap.ts";
 import {
   groqSpeechToTextModels,
+  readNineRouterSpeechToTextRoute,
   speechTimestampGranularities,
   speechToTextProviders,
   validateNineRouterSpeechToTextModel,
@@ -132,12 +133,6 @@ export function parseTranscribeCommand(
     throw new CliUsageError("--timestamps requires --format json");
   }
 
-  if (provider === "9router" && timestamps?.includes("word")) {
-    throw new CliUsageError(
-      "9router speech-to-text does not support word timestamps",
-    );
-  }
-
   const common = {
     inputPath,
     language,
@@ -154,12 +149,26 @@ export function parseTranscribeCommand(
   }
 
   if (provider === "9router") {
-    return {
-      ...common,
-      provider,
-      model:
-        rawModel === undefined ? undefined : readNineRouterModel(rawModel),
-    };
+    const model =
+      rawModel === undefined ? undefined : readNineRouterModel(rawModel);
+
+    if (model !== undefined) {
+      const route = readNineRouterSpeechToTextRoute(model);
+
+      if (route === "groq" && timestamps?.includes("word")) {
+        throw new CliUsageError(
+          "9router groq speech-to-text does not support word timestamps",
+        );
+      }
+
+      if (route === "dg" && timestamps !== undefined) {
+        throw new CliUsageError(
+          "9router deepgram speech-to-text does not support timestamps",
+        );
+      }
+    }
+
+    return { ...common, provider, model };
   }
 
   return { ...common, provider: undefined, model: undefined };

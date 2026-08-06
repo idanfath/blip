@@ -32,7 +32,7 @@ describe("parseTranscribeCommand", () => {
     });
   });
 
-  test("parses a dynamic 9router model and segment timestamps", () => {
+  test("parses route-aware 9router models", () => {
     expect(
       parseTranscribeCommand([
         "recording.wav",
@@ -52,6 +52,24 @@ describe("parseTranscribeCommand", () => {
       language: undefined,
       timestamps: ["segment"],
       format: "json",
+    });
+    expect(
+      parseTranscribeCommand([
+        "recording.wav",
+        "--provider",
+        "9router",
+        "--model",
+        "dg/nova-3",
+        "--language",
+        "en",
+      ]),
+    ).toEqual({
+      inputPath: "recording.wav",
+      provider: "9router",
+      model: "dg/nova-3",
+      language: "en",
+      timestamps: undefined,
+      format: "text",
     });
   });
 
@@ -86,12 +104,27 @@ describe("parseTranscribeCommand", () => {
         "recording.wav",
         "--provider",
         "9router",
+        "--model",
+        "groq/whisper-large-v3",
         "--timestamps",
         "word",
         "--format",
         "json",
       ]),
-    ).toThrow("9router speech-to-text does not support word timestamps");
+    ).toThrow("9router groq speech-to-text does not support word timestamps");
+    expect(() =>
+      parseTranscribeCommand([
+        "recording.wav",
+        "--provider",
+        "9router",
+        "--model",
+        "dg/nova-3",
+        "--timestamps",
+        "segment",
+        "--format",
+        "json",
+      ]),
+    ).toThrow("9router deepgram speech-to-text does not support timestamps");
   });
 });
 

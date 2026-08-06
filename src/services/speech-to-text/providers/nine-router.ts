@@ -2,6 +2,7 @@ import type { FetchFunction } from "@src/shared/http/fetch-with-timeout.ts";
 import { createNineRouterClient } from "@src/shared/nine-router/client.ts";
 
 import {
+  readNineRouterSpeechToTextRoute,
   validateNineRouterSpeechToTextModel,
   type NineRouterSpeechToTextConfig,
 } from "../config.ts";
@@ -10,11 +11,12 @@ import type {
   NineRouterSpeechTranscriptionResult,
 } from "../types.ts";
 import { validateProviderSpeechTranscriptionRequest } from "../validation.ts";
+import { createNineRouterDeepgramTranscription } from "./nine-router/deepgram.ts";
+import { createNineRouterGroqTranscription } from "./nine-router/groq.ts";
 import {
   createSpeechTranscriptionFile,
   isOpenAICompatibleTimeout,
   readOpenAICompatibleStatus,
-  readOpenAICompatibleTranscription,
 } from "./openai-compatible.ts";
 
 export class NineRouterSpeechToTextProvider {
@@ -34,35 +36,35 @@ export class NineRouterSpeechToTextProvider {
     }
 
     const model = validateNineRouterSpeechToTextModel(request.model);
+    const route = readNineRouterSpeechToTextRoute(model);
     const validated = validateProviderSpeechTranscriptionRequest(request);
-
-    if (validated.timestamps.includes("word")) {
-      throw new TypeError(
-        "9Router speech-to-text does not support word timestamps",
-      );
-    }
-
     const language = validateNineRouterLanguage(validated.language);
+    const file = createSpeechTranscriptionFile(validated.audio);
+    const transcription =
+      route === "groq"
+        ? createNineRouterGroqTranscription({
+            file,
+            model,
+            language,
+            timestamps: validated.timestamps,
+          })
+        : createNineRouterDeepgramTranscription({
+            file,
+            model,
+            language,
+            timestamps: validated.timestamps,
+          });
     const client = createNineRouterClient({
       apiKey: credential,
       baseUrl: this.config.baseUrl,
       fetchFn: this.fetchFn,
       timeoutMs: this.config.timeoutMs,
     });
-    const file = createSpeechTranscriptionFile(validated.audio);
     let response: Response;
 
     try {
       response = await client.audio.transcriptions
-        .create(
-          {
-            file,
-            model,
-            response_format: "verbose_json",
-            ...(language ? { language } : {}),
-          },
-          { signal: validated.signal },
-        )
+        .create(transcription.request, { signal: validated.signal })
         .asResponse();
     } catch (error) {
       throw createNineRouterRequestError(error);
@@ -79,11 +81,10 @@ export class NineRouterSpeechToTextProvider {
     return {
       provider: "9router",
       model,
-      ...readOpenAICompatibleTranscription(payload, {
-        providerLabel: "9Router",
-        timestamps: validated.timestamps,
-        durationMs: Math.round(performance.now() - startedAt),
-      }),
+      ...transcription.read(
+        payload,
+        Math.round(performance.now() - startedAt),
+      ),
     };
   }
 }

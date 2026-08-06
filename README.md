@@ -209,7 +209,7 @@ News results normalize article and source identifiers, titles, HTTP or HTTPS URL
 
 ## Speech to text
 
-Configure direct Groq transcription with `BLIP_GROQ_API_KEY`, or configure 9Router with `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, and an optional `BLIP_9ROUTER_STT_MODEL`. `BLIP_STT_PROVIDER` accepts `groq` or `9router`. Groq uses its fixed Whisper model list; 9Router accepts a router model ID such as `groq/whisper-large-v3`.
+Configure direct Groq transcription with `BLIP_GROQ_API_KEY`, or configure 9Router with `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, and an optional `BLIP_9ROUTER_STT_MODEL`. `BLIP_STT_PROVIDER` accepts `groq` or `9router`. Groq uses its fixed Whisper model list. 9Router accepts configured `groq/<model>` and `dg/<model>` route IDs such as `groq/whisper-large-v3` or `dg/nova-3`.
 
 Transcribe with the configured or sole available provider:
 
@@ -236,7 +236,9 @@ bun run blip transcribe recording.wav \
   --format json
 ```
 
-Groq supports requested `segment` and `word` timestamps. 9Router currently returns segments with `verbose_json` but does not forward word timestamp requests, so Blip rejects `word` for 9Router before making a request. Timestamp output requires JSON. `--model` always requires an explicit provider.
+Direct Groq supports requested `segment` and `word` timestamps. 9Router `groq/*` routes use JSON for plain transcripts and `verbose_json` for requested segments; word timestamps are rejected before network access. 9Router `dg/*` routes send only the audio file, model, and optional language and currently reject all timestamp requests. Timestamp output requires JSON. `--model` always requires an explicit provider.
+
+Known 9Router examples are `groq/whisper-large-v3`, `groq/whisper-large-v3-turbo`, `groq/distil-whisper-large-v3-en`, `dg/nova-3`, `dg/nova-2`, `dg/whisper-large`, and `dg/nova`. These are help examples rather than a complete allowlist; the connected 9Router instance decides which model suffixes are configured.
 
 The same capability accepts a provider-neutral Blob through TypeScript:
 
@@ -253,7 +255,7 @@ const result = await blip.speechToText.transcribe({
 });
 ```
 
-The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, Blip-level fallback, caching, and transcript persistence are outside this operation. Blip makes one request to the selected provider. 9Router remains responsible for its own connection selection and internal routing.
+The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, Blip-level fallback, caching, and transcript persistence are outside this operation. Blip makes one request to the selected provider. 9Router route modules only adapt request and response differences; 9Router remains responsible for its own connection selection and internal account routing.
 
 Results normalize the selected provider and requested model, full transcript text, optional detected language, supported requested timestamps in integer milliseconds, optional audio duration, and processing duration. Unrequested timestamp arrays are omitted even when a provider returns them. Unsupported or missing requested data fails instead of silently returning a weaker result.
 

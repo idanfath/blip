@@ -212,7 +212,7 @@ describe("createAppConfig", () => {
       "BLIP_GROQ_STT_MODEL must be one of: whisper-large-v3-turbo, whisper-large-v3",
     );
     expect(() =>
-      createAppConfig({ BLIP_9ROUTER_STT_MODEL: "bad model" }),
+      createAppConfig({ BLIP_9ROUTER_STT_MODEL: "other/model" }),
     ).toThrow("BLIP_9ROUTER_STT_MODEL must be a non-empty model ID");
     expect(() =>
       createAppConfig({

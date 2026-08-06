@@ -1,12 +1,16 @@
 export {
   defaultGroqSpeechToTextConfig,
   defaultNineRouterSpeechToTextConfig,
+  knownNineRouterDeepgramSpeechToTextModels,
+  knownNineRouterGroqSpeechToTextModels,
   normalizeNineRouterBaseUrl,
+  readNineRouterSpeechToTextRoute,
   validateNineRouterSpeechToTextModel,
 } from "./config.ts";
 export type {
   GroqSpeechToTextConfig,
   NineRouterSpeechToTextConfig,
+  NineRouterSpeechToTextRoute,
   SpeechToTextConfig,
 } from "./config.ts";
 export { GroqSpeechToTextProvider } from "./providers/groq.ts";

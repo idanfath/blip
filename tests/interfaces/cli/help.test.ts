@@ -123,6 +123,11 @@ describe("renderHelp", () => {
     expect(output).toContain("groq");
     expect(output).toContain("whisper-large-v3-turbo");
     expect(output).toContain("whisper-large-v3");
+    expect(output).toContain("groq/distil-whisper-large-v3-en");
+    expect(output).toContain("dg/nova-3");
+    expect(output).toContain("dg/whisper-large");
+    expect(output).toContain("groq/<model> or");
+    expect(output).toContain("dg/<model> are also accepted");
     expect(output).toContain("segment, word");
     expect(output).toContain("--timestamps <values>");
     expect(output).toContain("--format <format>");

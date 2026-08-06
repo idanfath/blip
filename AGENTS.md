@@ -3,6 +3,7 @@
 Read `docs/architecture.md` before making structural changes.
 Always load caveman and ponytail skills.
 if you write comments, do not use em dash (—), sentence capitalize (`Comment example.` -> no, `comment example` -> yes), and dont end comment with a period.
+When first connecting to this codebase, read `docs/architecture.md` and `README.md` to understand the architecture and coding conventions.
 
 ## Runtime
 

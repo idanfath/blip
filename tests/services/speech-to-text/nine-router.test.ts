@@ -86,6 +86,44 @@ describe("NineRouterSpeechToTextProvider", () => {
     expect(result.words).toBeUndefined();
   });
 
+  test("posts Deepgram multipart audio without a response format", async () => {
+    let body: { get(name: string): unknown } | undefined;
+    const provider = new NineRouterSpeechToTextProvider(
+      {
+        ...defaultNineRouterSpeechToTextConfig,
+        apiKey: "fixture",
+        baseUrl: "https://router.example/v1",
+      },
+      async (input, init) => {
+        if (!input.toString().startsWith("https://router.example/")) {
+          return new Response("");
+        }
+
+        const request =
+          input instanceof Request
+            ? input
+            : new Request(input.toString(), init as RequestInit);
+        body = await request.formData();
+        return Response.json({ text: " deepgram text " });
+      },
+    );
+
+    const result = await provider.transcribe({
+      audio: { content: new Blob(["x"]), fileName: "audio.wav" },
+      model: "dg/nova-3",
+      language: "EN",
+    });
+
+    expect(body?.get("model")).toBe("dg/nova-3");
+    expect(body?.get("language")).toBe("en");
+    expect(body?.get("response_format")).toBeNull();
+    expect(result).toMatchObject({
+      provider: "9router",
+      model: "dg/nova-3",
+      text: "deepgram text",
+    });
+  });
+
   test("omits segments when they were not requested", async () => {
     const provider = new NineRouterSpeechToTextProvider(
       {
@@ -110,7 +148,7 @@ describe("NineRouterSpeechToTextProvider", () => {
     expect(result.words).toBeUndefined();
   });
 
-  test("rejects word timestamps and invalid models before network access", async () => {
+  test("rejects route-specific timestamps and invalid models before network access", async () => {
     let calls = 0;
     const provider = new NineRouterSpeechToTextProvider(
       {
@@ -130,13 +168,20 @@ describe("NineRouterSpeechToTextProvider", () => {
         model: "groq/whisper-large-v3",
         timestamps: ["word"],
       }),
-    ).rejects.toThrow("does not support word timestamps");
+    ).rejects.toThrow("Groq speech-to-text does not support word timestamps");
     await expect(
       provider.transcribe({
         audio,
-        model: "bad model",
+        model: "dg/nova-3",
+        timestamps: ["segment"],
       }),
-    ).rejects.toThrow("must not contain whitespace");
+    ).rejects.toThrow("Deepgram speech-to-text does not support timestamps");
+    await expect(
+      provider.transcribe({
+        audio,
+        model: "other/model",
+      }),
+    ).rejects.toThrow("must use groq/<model> or dg/<model>");
     expect(calls).toBe(0);
   });
 

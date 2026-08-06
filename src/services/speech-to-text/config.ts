@@ -34,6 +34,21 @@ export const defaultNineRouterSpeechToTextConfig: NineRouterSpeechToTextConfig =
   timeoutMs: 120_000,
 };
 
+export const knownNineRouterGroqSpeechToTextModels = [
+  "groq/whisper-large-v3",
+  "groq/whisper-large-v3-turbo",
+  "groq/distil-whisper-large-v3-en",
+] as const;
+
+export const knownNineRouterDeepgramSpeechToTextModels = [
+  "dg/nova-3",
+  "dg/nova-2",
+  "dg/whisper-large",
+  "dg/nova",
+] as const;
+
+export type NineRouterSpeechToTextRoute = "groq" | "dg";
+
 export function validateNineRouterSpeechToTextModel(value: unknown): string {
   if (typeof value !== "string") {
     throw new TypeError("9Router speech-to-text model must be a string");
@@ -57,5 +72,17 @@ export function validateNineRouterSpeechToTextModel(value: unknown): string {
     );
   }
 
+  if (!/^(groq|dg)\/[A-Za-z0-9._-]+$/.test(normalized)) {
+    throw new TypeError(
+      "9Router speech-to-text model must use groq/<model> or dg/<model>",
+    );
+  }
+
   return normalized;
+}
+
+export function readNineRouterSpeechToTextRoute(
+  model: string,
+): NineRouterSpeechToTextRoute {
+  return model.startsWith("groq/") ? "groq" : "dg";
 }
