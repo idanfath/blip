@@ -1,6 +1,10 @@
 import { createBlip } from "@src/bootstrap.ts";
 import {
+  exaSearchCategories,
+  exaSearchTypes,
   searchProviders,
+  type ExaSearchCategory,
+  type ExaSearchType,
   type SearchProvider,
   type SearchRequest,
   type SearchResult,
@@ -35,6 +39,9 @@ export function parseSearchCommand(
 
   let provider: SearchProvider | undefined;
   let maxResults: number | undefined;
+  let searchType: ExaSearchType | undefined;
+  let category: ExaSearchCategory | undefined;
+  let country: string | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
   let json = false;
@@ -49,6 +56,21 @@ export function parseSearchCommand(
 
     if (option === "--limit") {
       maxResults = readResultLimit(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--type") {
+      searchType = readExaSearchType(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--category") {
+      category = readExaSearchCategory(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--country") {
+      country = readCountry(readOptionValue(args, ++index, option));
       continue;
     }
 
@@ -78,10 +100,20 @@ export function parseSearchCommand(
     throw new CliUsageError("--json cannot be combined with --out");
   }
 
+  if (
+    provider !== "exa" &&
+    (searchType !== undefined || category !== undefined || country !== undefined)
+  ) {
+    throw new CliUsageError("--type, --category, and --country require --provider exa");
+  }
+
   return {
     query,
     provider,
     maxResults,
+    searchType,
+    category,
+    country,
     outputPath,
     overwrite,
     json,
@@ -142,6 +174,32 @@ function readProvider(value: string): SearchProvider {
   }
 
   return value as SearchProvider;
+}
+
+function readExaSearchType(value: string): ExaSearchType {
+  if (!(exaSearchTypes as readonly string[]).includes(value)) {
+    throw new CliUsageError(`unknown Exa search type: ${value}`);
+  }
+
+  return value as ExaSearchType;
+}
+
+function readExaSearchCategory(value: string): ExaSearchCategory {
+  if (!(exaSearchCategories as readonly string[]).includes(value)) {
+    throw new CliUsageError(`unknown Exa search category: ${value}`);
+  }
+
+  return value as ExaSearchCategory;
+}
+
+function readCountry(value: string): string {
+  const normalized = value.trim().toLowerCase();
+
+  if (!/^[a-z]{2}$/.test(normalized)) {
+    throw new CliUsageError("--country must be a two-letter code");
+  }
+
+  return normalized;
 }
 
 function readResultLimit(value: string): number {

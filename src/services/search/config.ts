@@ -10,10 +10,16 @@ export type TavilyConfig = {
   timeoutMs: number;
 };
 
+export type ExaConfig = {
+  apiKey?: string;
+  timeoutMs: number;
+};
+
 export type SearchConfig = {
   defaultProvider?: SearchProvider;
   serper: SerperConfig;
   tavily: TavilyConfig;
+  exa: ExaConfig;
 };
 
 export const defaultSerperConfig: SerperConfig = {
@@ -21,5 +27,9 @@ export const defaultSerperConfig: SerperConfig = {
 };
 
 export const defaultTavilyConfig: TavilyConfig = {
+  timeoutMs: 30_000,
+};
+
+export const defaultExaConfig: ExaConfig = {
   timeoutMs: 30_000,
 };

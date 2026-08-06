@@ -8,6 +8,7 @@ import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
 import { runSpeak } from "./commands/speak.ts";
 import { runTranscribe } from "./commands/transcribe.ts";
+import { runTranslate } from "./commands/translate.ts";
 import { runWeather } from "./commands/weather.ts";
 import { CliUsageError, handleCliError } from "./errors.ts";
 import { renderHelp } from "./help/render.ts";
@@ -58,6 +59,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "transcribe") {
       return await runTranscribe(args.slice(1));
+    }
+
+    if (command === "translate") {
+      return await runTranslate(args.slice(1));
     }
 
     if (command === "weather") {

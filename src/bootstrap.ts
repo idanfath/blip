@@ -19,6 +19,7 @@ import {
 } from "@src/services/notifier/index.ts";
 import { QrService } from "@src/services/qr/index.ts";
 import {
+  ExaProvider,
   SearchService,
   SerperProvider,
   TavilyProvider,
@@ -33,6 +34,7 @@ import {
   NineRouterTextToSpeechProvider,
   TextToSpeechService,
 } from "@src/services/text-to-speech/index.ts";
+import { GoogleWebTranslationProvider } from "@src/services/translation/index.ts";
 import {
   OpenMeteoProvider,
   WeatherApiProvider,
@@ -54,6 +56,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
+  const exa = new ExaProvider(config.search.exa);
   const groqSpeechToText = new GroqSpeechToTextProvider(
     config.speechToText.groq,
   );
@@ -71,6 +74,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     nineRouterTextToSpeech,
     config.textToSpeech,
   );
+  const translation = new GoogleWebTranslationProvider(config.translation);
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
@@ -91,6 +95,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     search: new SearchService(
       serper,
       tavily,
+      exa,
       config.search.defaultProvider,
     ),
     speechToText: new SpeechToTextService(
@@ -99,6 +104,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       config.speechToText.defaultProvider,
     ),
     textToSpeech,
+    translation,
     weather: new WeatherService(
       openMeteo,
       weatherApi,

@@ -1,5 +1,18 @@
-export const searchProviders = ["serper", "tavily"] as const;
+export const searchProviders = ["serper", "tavily", "exa"] as const;
 export type SearchProvider = (typeof searchProviders)[number];
+
+export const exaSearchTypes = ["instant", "fast", "auto"] as const;
+export type ExaSearchType = (typeof exaSearchTypes)[number];
+
+export const exaSearchCategories = [
+  "company",
+  "people",
+  "research-paper",
+  "news",
+  "personal-site",
+  "financial-report",
+] as const;
+export type ExaSearchCategory = (typeof exaSearchCategories)[number];
 
 export type ProviderSearchRequest = {
   query: string;
@@ -7,8 +20,17 @@ export type ProviderSearchRequest = {
   signal?: AbortSignal;
 };
 
+export type ExaSearchRequest = ProviderSearchRequest & {
+  searchType?: ExaSearchType;
+  category?: ExaSearchCategory;
+  country?: string;
+};
+
 export type SearchRequest = ProviderSearchRequest & {
   provider?: SearchProvider;
+  searchType?: ExaSearchType;
+  category?: ExaSearchCategory;
+  country?: string;
   outputPath?: string;
   overwrite?: boolean;
 };

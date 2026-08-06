@@ -5,6 +5,7 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
+import type { ExaProvider } from "./providers/exa.ts";
 import type { SerperProvider } from "./providers/serper.ts";
 import type { TavilyProvider } from "./providers/tavily.ts";
 import type {
@@ -13,8 +14,10 @@ import type {
   SearchRequest,
 } from "./types.ts";
 
-type SerperCapability = Pick<SerperProvider, "config" | "search">;
-type TavilyCapability = Pick<TavilyProvider, "config" | "search">;
+type SearchCapability = {
+  config: { apiKey?: string };
+  search: (request: SearchRequest) => Promise<SearchOperationResult>;
+};
 type OutputWriter = (
   path: string,
   contents: string | Uint8Array,
@@ -23,8 +26,9 @@ type OutputWriter = (
 
 export class SearchService {
   constructor(
-    readonly serper: SerperCapability,
-    readonly tavily: TavilyCapability,
+    readonly serper: Pick<SerperProvider, "config" | "search">,
+    readonly tavily: Pick<TavilyProvider, "config" | "search">,
+    readonly exa: Pick<ExaProvider, "config" | "search">,
     readonly defaultProvider?: SearchProvider,
     private readonly outputWriter: OutputWriter = writeOutputFile,
   ) {}
@@ -39,12 +43,21 @@ export class SearchService {
       this.defaultProvider,
       Boolean(this.serper.config.apiKey),
       Boolean(this.tavily.config.apiKey),
+      Boolean(this.exa.config.apiKey),
     );
-    const capability = provider === "serper" ? this.serper : this.tavily;
+    validateProviderOptions(request, provider);
+    const capability = this[provider] as SearchCapability;
     const result = await capability.search({
       query: request.query,
       maxResults: request.maxResults,
       signal: request.signal,
+      ...(provider === "exa"
+        ? {
+            searchType: request.searchType,
+            category: request.category,
+            country: request.country,
+          }
+        : {}),
     });
 
     if (outputPath === undefined) {
@@ -77,35 +90,52 @@ export function selectSearchProvider(
   defaultProvider: SearchProvider | undefined,
   serperConfigured: boolean,
   tavilyConfigured: boolean,
+  exaConfigured: boolean,
 ): SearchProvider {
+  const configured = {
+    serper: serperConfigured,
+    tavily: tavilyConfigured,
+    exa: exaConfigured,
+  } satisfies Record<SearchProvider, boolean>;
   const selected = requested ?? defaultProvider;
 
   if (selected) {
-    const configured =
-      selected === "serper" ? serperConfigured : tavilyConfigured;
-
-    if (!configured) {
+    if (!configured[selected]) {
       throw new Error(`search provider is not configured: ${selected}`);
     }
 
     return selected;
   }
 
-  if (serperConfigured && !tavilyConfigured) {
-    return "serper";
+  const configuredProviders = Object.entries(configured)
+    .filter(([, isConfigured]) => isConfigured)
+    .map(([provider]) => provider as SearchProvider);
+
+  if (configuredProviders.length === 1) {
+    return configuredProviders[0]!;
   }
 
-  if (tavilyConfigured && !serperConfigured) {
-    return "tavily";
-  }
-
-  if (!serperConfigured && !tavilyConfigured) {
+  if (configuredProviders.length === 0) {
     throw new Error("no search providers are configured");
   }
 
   throw new Error(
     "multiple search providers are configured; set BLIP_SEARCH_PROVIDER or select one explicitly",
   );
+}
+
+function validateProviderOptions(
+  request: SearchRequest,
+  provider: SearchProvider,
+): void {
+  if (
+    provider !== "exa" &&
+    (request.searchType !== undefined ||
+      request.category !== undefined ||
+      request.country !== undefined)
+  ) {
+    throw new TypeError("search type, category, and country require Exa");
+  }
 }
 
 function validateOutputPath(value: string): string {

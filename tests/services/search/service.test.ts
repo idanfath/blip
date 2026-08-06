@@ -20,10 +20,18 @@ const serperResult: SearchResult = {
   ],
 };
 
+function unavailableProvider() {
+  return {
+    config: { timeoutMs: 1_000 },
+    search: async () => {
+      throw new Error("unexpected");
+    },
+  };
+}
+
 describe("SearchService", () => {
   test("uses the sole configured provider", async () => {
     let serperCalled = false;
-    let tavilyCalled = false;
     const service = new SearchService(
       {
         config: { apiKey: "serper-key", timeoutMs: 1_000 },
@@ -32,20 +40,14 @@ describe("SearchService", () => {
           return serperResult;
         },
       },
-      {
-        config: { timeoutMs: 1_000 },
-        search: async () => {
-          tavilyCalled = true;
-          throw new Error("unexpected");
-        },
-      },
+      unavailableProvider(),
+      unavailableProvider(),
     );
 
     await expect(service.search({ query: "hello" })).resolves.toEqual(
       serperResult,
     );
     expect(serperCalled).toBe(true);
-    expect(tavilyCalled).toBe(false);
   });
 
   test("explicit selection wins and provider failures do not fall back", async () => {
@@ -66,6 +68,7 @@ describe("SearchService", () => {
           throw new Error("Tavily failed");
         },
       },
+      unavailableProvider(),
       "serper",
     );
 
@@ -74,6 +77,59 @@ describe("SearchService", () => {
     ).rejects.toThrow("Tavily failed");
     expect(tavilyCalled).toBe(true);
     expect(serperCalled).toBe(false);
+  });
+
+  test("forwards Exa-specific search controls", async () => {
+    let request: unknown;
+    const exaResult: SearchResult = {
+      provider: "exa",
+      query: "hello",
+      results: [],
+    };
+    const service = new SearchService(
+      unavailableProvider(),
+      unavailableProvider(),
+      {
+        config: { apiKey: "exa-key", timeoutMs: 1_000 },
+        search: async (value) => {
+          request = value;
+          return exaResult;
+        },
+      },
+    );
+
+    await expect(
+      service.search({
+        query: "hello",
+        provider: "exa",
+        searchType: "instant",
+        category: "news",
+        country: "id",
+      }),
+    ).resolves.toEqual(exaResult);
+    expect(request).toEqual({
+      query: "hello",
+      maxResults: undefined,
+      signal: undefined,
+      searchType: "instant",
+      category: "news",
+      country: "id",
+    });
+  });
+
+  test("rejects Exa-specific controls for other providers", async () => {
+    const service = new SearchService(
+      {
+        config: { apiKey: "serper-key", timeoutMs: 1_000 },
+        search: async () => serperResult,
+      },
+      unavailableProvider(),
+      unavailableProvider(),
+    );
+
+    await expect(
+      service.search({ query: "hello", provider: "serper", country: "id" }),
+    ).rejects.toThrow("search type, category, and country require Exa");
   });
 
   test("writes normalized JSON and returns the resolved path", async () => {
@@ -89,12 +145,8 @@ describe("SearchService", () => {
         config: { apiKey: "serper-key", timeoutMs: 1_000 },
         search: async () => serperResult,
       },
-      {
-        config: { timeoutMs: 1_000 },
-        search: async () => {
-          throw new Error("unexpected");
-        },
-      },
+      unavailableProvider(),
+      unavailableProvider(),
       undefined,
       async (path, contents, options) => {
         written = {
@@ -132,12 +184,8 @@ describe("SearchService", () => {
           return serperResult;
         },
       },
-      {
-        config: { timeoutMs: 1_000 },
-        search: async () => {
-          throw new Error("unexpected");
-        },
-      },
+      unavailableProvider(),
+      unavailableProvider(),
     );
 
     await expect(
@@ -149,20 +197,26 @@ describe("SearchService", () => {
 
 describe("selectSearchProvider", () => {
   test("uses a configured default", () => {
-    expect(selectSearchProvider(undefined, "tavily", true, true)).toBe(
-      "tavily",
+    expect(selectSearchProvider(undefined, "exa", true, true, true)).toBe(
+      "exa",
+    );
+  });
+
+  test("uses the sole configured provider", () => {
+    expect(selectSearchProvider(undefined, undefined, false, false, true)).toBe(
+      "exa",
     );
   });
 
   test("rejects ambiguous, absent, and unconfigured selection", () => {
     expect(() =>
-      selectSearchProvider(undefined, undefined, true, true),
+      selectSearchProvider(undefined, undefined, true, true, false),
     ).toThrow("multiple search providers are configured");
     expect(() =>
-      selectSearchProvider(undefined, undefined, false, false),
+      selectSearchProvider(undefined, undefined, false, false, false),
     ).toThrow("no search providers are configured");
     expect(() =>
-      selectSearchProvider("tavily", undefined, true, false),
-    ).toThrow("search provider is not configured: tavily");
+      selectSearchProvider("exa", undefined, true, false, false),
+    ).toThrow("search provider is not configured: exa");
   });
 });

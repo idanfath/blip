@@ -2,7 +2,10 @@ import {
   newsProviders,
   type NewsProvider,
 } from "@src/services/news/index.ts";
-import type { SearchProvider } from "@src/services/search/index.ts";
+import {
+  searchProviders,
+  type SearchProvider,
+} from "@src/services/search/index.ts";
 import {
   groqSpeechToTextModels,
   normalizeNineRouterBaseUrl,
@@ -41,10 +44,13 @@ export type ParsedEnvironment = {
   discordTimeoutMs?: number;
   discordWebhookUrl?: string;
   downloadDir?: string;
+  exaApiKey?: string;
+  exaTimeoutMs?: number;
   instaloaderBinary?: string;
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  googleTranslateTimeoutMs?: number;
   groqApiKey?: string;
   groqSttModel?: GroqSpeechToTextModel;
   groqSttTimeoutMs?: number;
@@ -125,6 +131,11 @@ export function readEnvironment(
       environment.BLIP_DISCORD_WEBHOOK_URL,
     ),
     downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
+    exaApiKey: readOptionalString(environment.BLIP_EXA_API_KEY),
+    exaTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_EXA_TIMEOUT_MS,
+      "BLIP_EXA_TIMEOUT_MS",
+    ),
     instaloaderBinary: readOptionalString(
       environment.BLIP_INSTALOADER_BINARY,
     ),
@@ -137,6 +148,10 @@ export function readEnvironment(
     ),
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
+    ),
+    googleTranslateTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS,
+      "BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS",
     ),
     groqApiKey: readOptionalString(environment.BLIP_GROQ_API_KEY),
     groqSttModel: readOptionalGroqSpeechToTextModel(
@@ -287,11 +302,13 @@ function readOptionalSearchProvider(
     return undefined;
   }
 
-  if (normalized !== "serper" && normalized !== "tavily") {
-    throw new Error("BLIP_SEARCH_PROVIDER must be serper or tavily");
+  if (!(searchProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_SEARCH_PROVIDER must be one of: ${searchProviders.join(", ")}`,
+    );
   }
 
-  return normalized;
+  return normalized as SearchProvider;
 }
 
 function readOptionalSpeechToTextProvider(

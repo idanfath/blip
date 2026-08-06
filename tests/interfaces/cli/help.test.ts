@@ -113,8 +113,21 @@ describe("renderHelp", () => {
     expect(output).toContain("news");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
+    expect(output).toContain("translate");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
+  });
+
+  test("renders Exa search controls", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "search"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("serper, tavily, exa");
+    expect(output).toContain("instant, fast, auto");
+    expect(output).toContain("research-paper");
+    expect(output).toContain("financial-report");
+    expect(output).toContain("--country <code>");
+    expect(output).toContain("location bias, not a strict filter");
   });
 
   test("renders text-to-speech models, formats, and playback", () => {
@@ -135,6 +148,17 @@ describe("renderHelp", () => {
     expect(output).toContain("--json");
     expect(output).toContain("--play");
     expect(output).toContain("--out <path>");
+  });
+
+  test("renders translation options and endpoint warning", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "translate"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip translate <text> --to <language> [options]");
+    expect(output).toContain("--from <language>");
+    expect(output).toContain("--to <language>");
+    expect(output).toContain("--json");
+    expect(output).toContain("undocumented Google Translate web endpoint");
   });
 
   test("renders speech-to-text providers, models, and timestamp choices", () => {

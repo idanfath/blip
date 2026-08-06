@@ -65,15 +65,23 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.search.defaultProvider;
   const serperConfigured = Boolean(config.search.serper.apiKey?.trim());
   const tavilyConfigured = Boolean(config.search.tavily.apiKey?.trim());
+  const exaConfigured = Boolean(config.search.exa.apiKey?.trim());
+  const configuredProviders = [
+    serperConfigured,
+    tavilyConfigured,
+    exaConfigured,
+  ].filter(Boolean).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `Serper key: ${formatConfigured(serperConfigured)}`,
     `Tavily key: ${formatConfigured(tavilyConfigured)}`,
+    `Exa key: ${formatConfigured(exaConfigured)}`,
   ];
 
   if (
     (defaultProvider === "serper" && !serperConfigured) ||
-    (defaultProvider === "tavily" && !tavilyConfigured)
+    (defaultProvider === "tavily" && !tavilyConfigured) ||
+    (defaultProvider === "exa" && !exaConfigured)
   ) {
     return {
       name: "search",
@@ -83,7 +91,7 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
     };
   }
 
-  if (!serperConfigured && !tavilyConfigured) {
+  if (configuredProviders === 0) {
     return {
       name: "search",
       status: "warning",
@@ -92,7 +100,7 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
     };
   }
 
-  if (serperConfigured && tavilyConfigured && !defaultProvider) {
+  if (configuredProviders > 1 && !defaultProvider) {
     return {
       name: "search",
       status: "warning",

@@ -146,7 +146,7 @@ HTTP timeout and caller-cancellation composition live in `src/shared/http/fetch-
 
 ### Search providers
 
-The search capability exposes Serper and Tavily directly and provides deterministic single-provider selection through `SearchService`:
+The search capability exposes Serper, Tavily, and Exa directly and provides deterministic single-provider selection through `SearchService`:
 
 ```ts
 await blip.search.search({
@@ -158,13 +158,37 @@ await blip.search.tavily.search({
   query: "latest Bun release",
   maxResults: 5,
 });
+await blip.search.exa.search({
+  query: "recent vector database benchmarks",
+  searchType: "fast",
+  category: "research-paper",
+  country: "id",
+  maxResults: 5,
+});
 ```
 
-The initial capability calls only Serper's and Tavily's basic web-search endpoints. It normalizes titles, HTTP or HTTPS URLs, snippets, result positions, optional Tavily scores, and optional Serper date text. Knowledge graphs, generated answers, raw page content, images, vertical search, extraction, crawling, mapping, and research endpoints remain provider-specific future work.
+The initial capability calls Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API. Exa requests query-relevant highlights and supports `instant`, `fast`, or `auto` search, six specialized categories, and an optional two-letter country location bias. Exa deep modes, full text, summaries, answer output, domain and date filters, and the separate Contents API remain outside this operation. Results normalize titles, HTTP or HTTPS URLs, snippets, result positions, optional Tavily scores, and provider date text. Exa highlight scores are not mapped to result scores because they describe individual excerpts rather than whole-result relevance.
 
-An explicit provider wins. Otherwise `BLIP_SEARCH_PROVIDER` is used. When no default is configured, the service selects the only provider with an API key; zero configured providers or two configured providers without a default are errors. Provider failures never trigger fallback, retries, merging, or deduplication through the other provider.
+An explicit provider wins. Otherwise `BLIP_SEARCH_PROVIDER` is used. When no default is configured, the service selects the only provider with an API key; zero configured providers or several configured providers without a default are errors. Provider failures never trigger fallback, retries, merging, or deduplication through another provider.
 
-The CLI exposes `blip search <query> [--provider serper|tavily] [--limit <1-20>] [--out <path>] [--force]`. Without `--out`, the interface formats normalized terminal output. With `--out`, the service writes normalized JSON and returns the resolved path. API keys come only from application configuration.
+The CLI exposes `blip search <query> [--provider serper|tavily|exa] [--limit <1-20>] [--type instant|fast|auto] [--category <category>] [--country <code>] [--json] [--out <path>] [--force]`. Exa-specific options require explicit Exa selection. Without `--json` or `--out`, the interface formats normalized terminal output. `--json` prints the normalized result to stdout. With `--out`, the service writes normalized JSON and returns the resolved path. API keys come only from application configuration.
+
+### Translation provider
+
+Translation currently has one concrete provider, `GoogleWebTranslationProvider`, exposed directly through the capability-neutral `blip.translation` property:
+
+```ts
+await blip.translation.translate({
+  text: "Hello world",
+  targetLanguage: "id",
+});
+```
+
+The provider calls Google Translate's undocumented web endpoint without an API key. It accepts up to 5000 characters, defaults the source language to automatic detection, joins every translated response segment, and returns normalized source text, translated text, detected source language, target language, and `google-web` provider identity. Language tags receive syntax validation without a hardcoded catalog.
+
+One translation performs one request. Blip does not batch, chunk, retry, cache, or fall back. Malformed successful responses fail explicitly. Transport errors omit source text, request URLs, and response bodies. Because the endpoint is undocumented, availability, limits, and response compatibility are not guaranteed.
+
+No `TranslationService` exists while only one provider and one operation exist. A service should be added only when provider selection or real coordination becomes necessary. The CLI exposes `blip translate <text> --to <language> [--from <language>] [--json]` and prints translated text by default.
 
 ### News providers
 
@@ -394,6 +418,8 @@ Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GR
 
 Text-to-speech uses `BLIP_TTS_PROVIDER`, `BLIP_TTS_OUTPUT_DIR`, the shared `BLIP_DEEPGRAM_API_KEY`, `BLIP_DEEPGRAM_TTS_MODEL`, and `BLIP_DEEPGRAM_TTS_TIMEOUT_MS`. 9Router TTS reuses `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY` plus `BLIP_9ROUTER_TTS_MODEL` and `BLIP_9ROUTER_TTS_TIMEOUT_MS`. A 9Router default model is optional when every request selects a route explicitly. Optional playback uses `BLIP_AUDIO_PLAYER_BINARY` and `BLIP_AUDIO_PLAYER_TIMEOUT_MS`. Provider credentials remain root configuration and are injected into service-local provider configuration.
 
+Translation has no credential or provider-selection setting. `BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS` configures only the undocumented Google web request timeout.
+
 `src/config/index.ts` exports the public configuration API.
 
 ## Bootstrap
@@ -412,6 +438,7 @@ const textToSpeech = new TextToSpeechService(
   nineRouterTts,
   config.textToSpeech,
 );
+const translation = new GoogleWebTranslationProvider(config.translation);
 const audioPlayer = new AudioPlayerService(config.audioPlayer);
 const speakAndPlay = new SpeakAndPlayWorkflow(textToSpeech, audioPlayer);
 ```

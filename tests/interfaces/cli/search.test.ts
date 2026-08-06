@@ -24,6 +24,9 @@ describe("parseSearchCommand", () => {
       query: "latest Bun release",
       provider: "tavily",
       maxResults: 8,
+      searchType: undefined,
+      category: undefined,
+      country: undefined,
       outputPath: "storage/search/bun.json",
       overwrite: true,
       json: false,
@@ -35,13 +38,43 @@ describe("parseSearchCommand", () => {
       query: "hello",
       provider: undefined,
       maxResults: undefined,
+      searchType: undefined,
+      category: undefined,
+      country: undefined,
       outputPath: undefined,
       overwrite: false,
       json: false,
     });
   });
 
-  test("rejects invalid provider, limit, and force usage", () => {
+  test("parses Exa search controls", () => {
+    expect(
+      parseSearchCommand([
+        "latest research",
+        "--provider",
+        "exa",
+        "--type",
+        "instant",
+        "--category",
+        "research-paper",
+        "--country",
+        "ID",
+        "--json",
+      ]),
+    ).toEqual({
+      query: "latest research",
+      provider: "exa",
+      maxResults: undefined,
+      searchType: "instant",
+      category: "research-paper",
+      country: "id",
+      outputPath: undefined,
+      overwrite: false,
+      json: true,
+    });
+  });
+
+  test("rejects invalid provider, limit, and provider-specific usage", () => {
     expect(() =>
       parseSearchCommand(["hello", "--provider", "other"]),
     ).toThrow(CliUsageError);
@@ -53,6 +86,15 @@ describe("parseSearchCommand", () => {
     );
     expect(() =>
       parseSearchCommand(["hello", "--json", "--out", "results.json"]),
+    ).toThrow(CliUsageError);
+    expect(() =>
+      parseSearchCommand(["hello", "--provider", "serper", "--type", "fast"]),
+    ).toThrow("require --provider exa");
+    expect(() =>
+      parseSearchCommand(["hello", "--provider", "exa", "--type", "deep"]),
+    ).toThrow(CliUsageError);
+    expect(() =>
+      parseSearchCommand(["hello", "--provider", "exa", "--country", "indo"]),
     ).toThrow(CliUsageError);
   });
 });

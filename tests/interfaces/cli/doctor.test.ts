@@ -208,11 +208,12 @@ describe("diagnoseCredentials", () => {
     });
   });
 
-  test("warns when both search providers are configured without a default", () => {
+  test("warns when several search providers are configured without a default", () => {
     const diagnostics = diagnoseCredentials(
       createAppConfig({
         BLIP_SERPER_API_KEY: "x",
         BLIP_TAVILY_API_KEY: "y",
+        BLIP_EXA_API_KEY: "z",
       }),
     );
 
@@ -227,8 +228,8 @@ describe("diagnoseCredentials", () => {
   test("accepts a configured search default and Discord webhook", () => {
     const diagnostics = diagnoseCredentials(
       createAppConfig({
-        BLIP_SEARCH_PROVIDER: "tavily",
-        BLIP_TAVILY_API_KEY: "x",
+        BLIP_SEARCH_PROVIDER: "exa",
+        BLIP_EXA_API_KEY: "x",
         BLIP_DISCORD_WEBHOOK_URL: "https://example.com/hook",
       }),
     );

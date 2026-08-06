@@ -27,6 +27,7 @@ import {
   type TelegramBotConfig,
 } from "@src/services/notifier/index.ts";
 import {
+  defaultExaConfig,
   defaultSerperConfig,
   defaultTavilyConfig,
   type SearchConfig,
@@ -40,6 +41,10 @@ import {
   defaultTextToSpeechConfig,
   type TextToSpeechConfig,
 } from "@src/services/text-to-speech/index.ts";
+import {
+  defaultGoogleWebTranslationConfig,
+  type GoogleWebTranslationConfig,
+} from "@src/services/translation/index.ts";
 import {
   defaultOpenMeteoConfig,
   defaultWeatherApiConfig,
@@ -63,6 +68,7 @@ export type AppConfig = {
   search: SearchConfig;
   speechToText: SpeechToTextConfig;
   textToSpeech: TextToSpeechConfig;
+  translation: GoogleWebTranslationConfig;
   weather: WeatherConfig;
 };
 
@@ -149,6 +155,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
     },
     search: {
       defaultProvider: parsed.searchProvider,
+      exa: {
+        ...defaultExaConfig,
+        apiKey: parsed.exaApiKey,
+        timeoutMs: parsed.exaTimeoutMs ?? defaultExaConfig.timeoutMs,
+      },
       serper: {
         ...defaultSerperConfig,
         apiKey: parsed.serperApiKey,
@@ -210,6 +221,12 @@ export function createAppConfig(environment?: Environment): AppConfig {
           parsed.nineRouterTtsTimeoutMs ??
           defaultTextToSpeechConfig.nineRouter.timeoutMs,
       },
+    },
+    translation: {
+      ...defaultGoogleWebTranslationConfig,
+      timeoutMs:
+        parsed.googleTranslateTimeoutMs ??
+        defaultGoogleWebTranslationConfig.timeoutMs,
     },
     weather: {
       defaultLocation: parsed.weatherLocation,

@@ -75,7 +75,9 @@ describe("createAppConfig", () => {
 
   test("loads search provider configuration from the environment", () => {
     const config = createAppConfig({
-      BLIP_SEARCH_PROVIDER: " tavily ",
+      BLIP_SEARCH_PROVIDER: " exa ",
+      BLIP_EXA_API_KEY: " exa-secret ",
+      BLIP_EXA_TIMEOUT_MS: "7000",
       BLIP_SERPER_API_KEY: " serper-secret ",
       BLIP_SERPER_TIMEOUT_MS: "8000",
       BLIP_TAVILY_API_KEY: " tavily-secret ",
@@ -83,7 +85,11 @@ describe("createAppConfig", () => {
     });
 
     expect(config.search).toEqual({
-      defaultProvider: "tavily",
+      defaultProvider: "exa",
+      exa: {
+        apiKey: "exa-secret",
+        timeoutMs: 7000,
+      },
       serper: {
         apiKey: "serper-secret",
         timeoutMs: 8000,
@@ -93,6 +99,14 @@ describe("createAppConfig", () => {
         timeoutMs: 9000,
       },
     });
+  });
+
+  test("loads translation configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS: "10000",
+    });
+
+    expect(config.translation).toEqual({ timeoutMs: 10000 });
   });
 
   test("loads news provider configuration from the environment", () => {
@@ -280,6 +294,6 @@ describe("createAppConfig", () => {
   test("rejects an unknown default search provider", () => {
     expect(() =>
       createAppConfig({ BLIP_SEARCH_PROVIDER: "other" }),
-    ).toThrow("BLIP_SEARCH_PROVIDER must be serper or tavily");
+    ).toThrow("BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa");
   });
 });

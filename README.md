@@ -49,7 +49,7 @@ Doctor also reports local configuration status for search, news, speech-to-text,
 
 ## Search
 
-Configure Serper with `BLIP_SERPER_API_KEY` or Tavily with `BLIP_TAVILY_API_KEY`. When both are configured, set `BLIP_SEARCH_PROVIDER` or select a provider explicitly.
+Configure Serper with `BLIP_SERPER_API_KEY`, Tavily with `BLIP_TAVILY_API_KEY`, or Exa with `BLIP_EXA_API_KEY`. When several are configured, set `BLIP_SEARCH_PROVIDER` or select a provider explicitly.
 
 Search with the configured or sole available provider:
 
@@ -64,6 +64,18 @@ bun run blip search "latest Bun release" \
   --provider tavily \
   --limit 10
 ```
+
+Exa supports normal low-latency search modes, specialized categories, and a two-letter country location bias:
+
+```bash
+bun run blip search "recent vector database benchmarks" \
+  --provider exa \
+  --type fast \
+  --category research-paper \
+  --country id
+```
+
+Exa types are `instant`, `fast`, and `auto`, with `auto` as the provider default. Categories are `company`, `people`, `research-paper`, `news`, `personal-site`, and `financial-report`. `--country` biases ranking toward a location; it is not a strict result-country filter. These three options require `--provider exa`.
 
 Print the normalized result as JSON for shell pipelines:
 
@@ -80,7 +92,7 @@ bun run blip search "latest Bun release" \
 
 `--json` writes to stdout and cannot be combined with `--out`. Existing files are preserved unless `--force` is supplied with `--out`.
 
-Serper and Tavily intentionally return different source material. Serper wraps Google organic results, so `snippet` is usually a short search-result excerpt and may include provider date text. Tavily is optimized for AI search and returns query-focused extracted page content plus a relevance `score`, so its snippets are often much longer. Blip normalizes both to the same title, URL, snippet, and position fields while preserving Tavily scores and Serper date text when available.
+The providers intentionally return different source material. Serper wraps Google organic results, so `snippet` is usually a short search-result excerpt and may include provider date text. Tavily returns query-focused extracted content plus a relevance `score`, so its snippets are often much longer. Exa returns query-relevant page highlights and an estimated publication date when available. Blip normalizes all three to the same title, URL, snippet, and position fields while preserving provider-specific optional fields.
 
 The same capability is available through TypeScript:
 
@@ -95,9 +107,45 @@ const direct = await blip.search.tavily.search({
   query: "latest Bun release",
   maxResults: 5,
 });
+
+const semantic = await blip.search.exa.search({
+  query: "recent vector database benchmarks",
+  searchType: "fast",
+  category: "research-paper",
+  country: "id",
+  maxResults: 5,
+});
 ```
 
-The initial search capability uses only Serper's and Tavily's basic web-search endpoints. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and optional Serper date text. Blip does not merge providers, retry through another provider, or expose either provider's other endpoints yet.
+The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Exa full page text, summaries, answer output, deep search modes, domain and date filters, and the separate Contents API remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
+
+## Translate
+
+Translate up to 5000 characters through Google Translate's undocumented web endpoint. The source language defaults to automatic detection:
+
+```bash
+bun run blip translate "Hello world" --to id
+bun run blip translate "Selamat pagi" --from id --to en
+```
+
+Print the normalized result as JSON:
+
+```bash
+bun run blip translate "Hello world" --to id --json
+```
+
+The same capability is available through TypeScript:
+
+```ts
+const translation = await blip.translation.translate({
+  text: "Hello world",
+  targetLanguage: "id",
+});
+```
+
+Results include the original text, translated text, detected or selected source language, target language, and `google-web` provider identity. Language codes receive syntax validation without a hardcoded catalog. Blip performs one request without batching, chunking, retry, fallback, or caching.
+
+This endpoint requires no API key but is not an official supported Google Cloud Translation API. Availability, limits, and response compatibility may change without notice. Configure only the request timeout with `BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS`.
 
 ## News
 
@@ -737,11 +785,14 @@ BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
-BLIP_SEARCH_PROVIDER             optional default: serper or tavily
+BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential
 BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
+BLIP_EXA_API_KEY                 optional Exa credential
+BLIP_EXA_TIMEOUT_MS              positive integer, default: 30000
+BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS positive integer, default: 30000
 BLIP_NEWS_PROVIDER               optional default: gnews, currents, or newsdata
 BLIP_NEWS_LANGUAGE               optional two-letter language default
 BLIP_NEWS_COUNTRY                optional two-letter country default
@@ -799,6 +850,11 @@ await blip.qr.generate({
 const search = await blip.search.search({
   query: "latest Bun release",
   maxResults: 5,
+});
+
+const translation = await blip.translation.translate({
+  text: "Hello world",
+  targetLanguage: "id",
 });
 
 const news = await blip.news.search({
@@ -897,6 +953,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper or Tavily, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper, Tavily, or Exa, text translation through Google Translate's undocumented web endpoint, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.
