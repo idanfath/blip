@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  formatSearchJson,
   formatSearchResult,
   parseSearchCommand,
 } from "@src/interfaces/cli/commands/search.ts";
@@ -25,6 +26,7 @@ describe("parseSearchCommand", () => {
       maxResults: 8,
       outputPath: "storage/search/bun.json",
       overwrite: true,
+      json: false,
     });
   });
 
@@ -35,6 +37,7 @@ describe("parseSearchCommand", () => {
       maxResults: undefined,
       outputPath: undefined,
       overwrite: false,
+      json: false,
     });
   });
 
@@ -47,6 +50,47 @@ describe("parseSearchCommand", () => {
     ).toThrow(CliUsageError);
     expect(() => parseSearchCommand(["hello", "--force"])).toThrow(
       CliUsageError,
+    );
+    expect(() =>
+      parseSearchCommand(["hello", "--json", "--out", "results.json"]),
+    ).toThrow(CliUsageError);
+  });
+});
+
+describe("formatSearchJson", () => {
+  test("formats normalized JSON with provider-specific fields", () => {
+    expect(
+      formatSearchJson({
+        provider: "tavily",
+        query: "hello",
+        results: [
+          {
+            title: "Example",
+            url: "https://example.com/",
+            snippet: "Result snippet",
+            position: 1,
+            score: 0.9,
+          },
+        ],
+      }),
+    ).toBe(
+      `${JSON.stringify(
+        {
+          provider: "tavily",
+          query: "hello",
+          results: [
+            {
+              title: "Example",
+              url: "https://example.com/",
+              snippet: "Result snippet",
+              position: 1,
+              score: 0.9,
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
     );
   });
 });

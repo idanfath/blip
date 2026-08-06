@@ -26,6 +26,11 @@ export const searchHelp: CliCommandSpec = {
       description: "Maximum number of results from 1 to 20",
       defaultValue: "5",
     },
+    {
+      flags: ["--json"],
+      description: "Print the normalized result as JSON",
+      notes: ["Cannot be combined with --out"],
+    },
     ...outputOptions,
   ],
 };

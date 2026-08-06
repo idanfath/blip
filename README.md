@@ -65,14 +65,22 @@ bun run blip search "latest Bun release" \
   --limit 10
 ```
 
-Write the normalized result as JSON:
+Print the normalized result as JSON for shell pipelines:
+
+```bash
+bun run blip search "latest Bun release" --provider tavily --json
+```
+
+Write the same normalized result to a JSON file:
 
 ```bash
 bun run blip search "latest Bun release" \
   --out storage/search/bun.json
 ```
 
-Existing files are preserved unless `--force` is supplied with `--out`.
+`--json` writes to stdout and cannot be combined with `--out`. Existing files are preserved unless `--force` is supplied with `--out`.
+
+Serper and Tavily intentionally return different source material. Serper wraps Google organic results, so `snippet` is usually a short search-result excerpt and may include provider date text. Tavily is optimized for AI search and returns query-focused extracted page content plus a relevance `score`, so its snippets are often much longer. Blip normalizes both to the same title, URL, snippet, and position fields while preserving Tavily scores and Serper date text when available.
 
 The same capability is available through TypeScript:
 

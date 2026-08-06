@@ -8,10 +8,10 @@ import {
 
 import { CliUsageError } from "../errors.ts";
 
-export type ParsedSearchCommand = SearchRequest;
+export type ParsedSearchCommand = SearchRequest & { json: boolean };
 
 export async function runSearch(args: readonly string[]): Promise<number> {
-  const request = parseSearchCommand(args);
+  const { json, ...request } = parseSearchCommand(args);
   const result = await createBlip().search.search(request);
 
   if (result.outputPath) {
@@ -20,7 +20,7 @@ export async function runSearch(args: readonly string[]): Promise<number> {
     return 0;
   }
 
-  process.stdout.write(formatSearchResult(result));
+  process.stdout.write(json ? formatSearchJson(result) : formatSearchResult(result));
   return 0;
 }
 
@@ -37,6 +37,7 @@ export function parseSearchCommand(
   let maxResults: number | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
+  let json = false;
 
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
@@ -61,11 +62,20 @@ export function parseSearchCommand(
       continue;
     }
 
+    if (option === "--json") {
+      json = true;
+      continue;
+    }
+
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
   if (overwrite && outputPath === undefined) {
     throw new CliUsageError("--force requires --out");
+  }
+
+  if (json && outputPath !== undefined) {
+    throw new CliUsageError("--json cannot be combined with --out");
   }
 
   return {
@@ -74,7 +84,12 @@ export function parseSearchCommand(
     maxResults,
     outputPath,
     overwrite,
+    json,
   };
+}
+
+export function formatSearchJson(result: SearchResult): string {
+  return `${JSON.stringify(result, null, 2)}\n`;
 }
 
 export function formatSearchResult(result: SearchResult): string {
