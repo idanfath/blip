@@ -8,6 +8,7 @@ import { searchHelp } from "../commands/search.help.ts";
 import { speakHelp } from "../commands/speak.help.ts";
 import { transcribeHelp } from "../commands/transcribe.help.ts";
 import { translateHelp } from "../commands/translate.help.ts";
+import { uninstallHelp } from "../commands/uninstall.help.ts";
 import { weatherHelp } from "../commands/weather.help.ts";
 import type { CliCommandSpec } from "./types.ts";
 
@@ -27,6 +28,7 @@ export const rootCommandSpec: CliCommandSpec = {
     speakHelp,
     transcribeHelp,
     translateHelp,
+    uninstallHelp,
     weatherHelp,
   ],
   notes: [

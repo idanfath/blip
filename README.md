@@ -26,14 +26,17 @@ bun install
 Build and install the standalone CLI under `~/.local/bin`:
 
 ```bash
-bun run install:local
+bun run install-cli
 ```
 
-Ensure `~/.local/bin` is on `PATH`. Remove the installed binary with:
+Ensure `~/.local/bin` is on `PATH`. Remove the user installation with either command:
 
 ```bash
-bun run uninstall:local
+blip uninstall
+bun run uninstall-cli
 ```
+
+Uninstall removes the installed binary, its ownership manifest, and any shell completion files recorded by Blip. Configuration, credentials, SQLite data, cache, downloads, and generated files are preserved.
 
 Build without installing:
 
@@ -41,7 +44,7 @@ Build without installing:
 bun run build
 ```
 
-The compiled executable is written to `dist/blip`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
+The compiled executable is written to `dist/blip`. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 

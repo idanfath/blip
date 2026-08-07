@@ -115,6 +115,7 @@ describe("renderHelp", () => {
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
     expect(output).toContain("translate");
+    expect(output).toContain("uninstall");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
   });
@@ -149,6 +150,15 @@ describe("renderHelp", () => {
     expect(output).toContain("--image <path>");
     expect(output).toContain("repeat for multiple inputs");
     expect(output).toContain("Cannot be combined with --image");
+  });
+
+  test("renders uninstall ownership and preservation notes", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "uninstall"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip uninstall");
+    expect(output).toContain("user-installed Blip binary and completions");
+    expect(output).toContain("Configuration, credentials, SQLite data");
   });
 
   test("renders text-to-speech models, formats, and playback", () => {

@@ -61,6 +61,7 @@ src/
 │   ├── files/
 │   ├── http/
 │   ├── database/
+│   ├── installation/
 │   └── errors/
 ├── interfaces/
 │   ├── cli/
@@ -449,6 +450,12 @@ Image generation uses `BLIP_BIFROST_BASE_URL`, `BLIP_BIFROST_API_KEY`, `BLIP_IMA
 Translation has no credential or provider-selection setting. `BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS` configures only the undocumented Google web request timeout.
 
 `src/config/index.ts` exports the public configuration API.
+
+## User installation
+
+`scripts/install.ts` copies the compiled executable to `~/.local/bin/blip`. Shared installation code records ownership under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json` so source scripts and the installed CLI use the same removal rules.
+
+`blip uninstall` removes only the recorded binary, manifest, and supported completion paths. Manifest paths are validated against exact Blip-owned locations before deletion. Configuration, credentials, SQLite data, caches, downloads, and generated output are preserved. System-wide installation and package-manager ownership remain outside the current installer.
 
 ## Bootstrap
 
