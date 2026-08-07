@@ -7,6 +7,10 @@ import {
   type AudioPlayerConfig,
 } from "@src/services/audio-player/index.ts";
 import {
+  defaultImageConfig,
+  type ImageConfig,
+} from "@src/services/image/index.ts";
+import {
   defaultAria2cConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
@@ -55,6 +59,7 @@ import { readEnvironment, type Environment } from "./env.ts";
 export type AppConfig = {
   audioPlayer: AudioPlayerConfig;
   database: SqliteDatabaseConfig;
+  image: ImageConfig;
   mediaDownloader: {
     aria2c: Aria2cConfig;
     instaloader: InstaloaderConfig;
@@ -88,6 +93,19 @@ export function createAppConfig(environment?: Environment): AppConfig {
       busyTimeoutMs:
         parsed.databaseBusyTimeoutMs ??
         defaultSqliteDatabaseConfig.busyTimeoutMs,
+    },
+    image: {
+      outputDir: parsed.imageOutputDir ?? defaultImageConfig.outputDir,
+      vertex: {
+        ...defaultImageConfig.vertex,
+        apiKey: parsed.bifrostApiKey,
+        baseUrl:
+          parsed.bifrostBaseUrl ?? defaultImageConfig.vertex.baseUrl,
+        defaultModel:
+          parsed.vertexImageModel ?? defaultImageConfig.vertex.defaultModel,
+        timeoutMs:
+          parsed.vertexImageTimeoutMs ?? defaultImageConfig.vertex.timeoutMs,
+      },
     },
     mediaDownloader: {
       aria2c: {

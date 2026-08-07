@@ -9,6 +9,7 @@ import type {
 
 export type CredentialDiagnostic = {
   name:
+    | "image"
     | "search"
     | "news"
     | "speech-to-text"
@@ -51,6 +52,7 @@ export async function runDoctor(): Promise<number> {
 
 export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
+    diagnoseImageCredentials(config),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
@@ -59,6 +61,27 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
   ];
+}
+
+function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {
+  const configured = Boolean(config.image.vertex.apiKey?.trim());
+  const details = [
+    `Bifrost key: ${formatConfigured(configured)}`,
+    "Bifrost base URL: configured",
+    `default model: ${config.image.vertex.defaultModel}`,
+    "output directory: configured",
+  ];
+
+  if (!configured) {
+    return {
+      name: "image",
+      status: "warning",
+      details,
+      message: "Bifrost image generation is not configured",
+    };
+  }
+
+  return { name: "image", status: "ok", details };
 }
 
 function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {

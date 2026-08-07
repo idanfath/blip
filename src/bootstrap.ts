@@ -1,5 +1,6 @@
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
 import { AudioPlayerService } from "@src/services/audio-player/index.ts";
+import { VertexImageProvider } from "@src/services/image/index.ts";
 import {
   Aria2cProvider,
   InstaloaderProvider,
@@ -44,6 +45,7 @@ import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
+  const image = new VertexImageProvider(config.image.vertex);
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
   const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
   const instaloader = new InstaloaderProvider(
@@ -80,6 +82,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
 
   return {
     audioPlayer,
+    image,
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
     news: new NewsService(
       gnews,

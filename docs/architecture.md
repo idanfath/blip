@@ -144,6 +144,29 @@ The CLI exposes the same behavior through `blip notify <message>`. Automatic and
 
 HTTP timeout and caller-cancellation composition live in `src/shared/http/fetch-with-timeout.ts`. Provider-specific payloads, status handling, authentication, and error wording stay inside each provider.
 
+### Image generation provider
+
+Image generation currently has one concrete provider, `VertexImageProvider`, exposed directly through the capability-neutral `blip.image` property:
+
+```ts
+await blip.image.generate({
+  prompt: "Combine these references into one cinematic composition",
+  model: "vertex/gemini-3.1-flash-image",
+  images: [
+    { content: Bun.file("subject.png"), fileName: "subject.png" },
+    { content: Bun.file("setting.webp"), fileName: "setting.webp" },
+  ],
+});
+```
+
+The public operation remains `generate` whether the request contains only text or also reference images. Text-only requests call Bifrost's OpenAI-compatible `/v1/images/generations` endpoint with JSON. Requests containing images call its multipart `/v1/images/edits` transport internally with repeated `image[]` fields. Upstream endpoint vocabulary does not define Blip's capability vocabulary.
+
+Supported inputs are PNG, JPEG, WebP, HEIC, and HEIF. Requests may contain up to 14 images, each no larger than 7 MB, matching the common documented Gemini image limits. Input order is preserved. The deployed multipart route accepts one or several references but ignores `aspect_ratio`; Blip rejects aspect selection when references are present rather than expose ineffective behavior.
+
+Both verified routes return exactly one base64 PNG. Blip decodes and validates the PNG signature, returns the image as a Blob, and optionally persists it through the shared exclusive output-file helper. Supported models are the three configured Vertex Gemini aliases: `vertex/gemini-3-pro-image`, `vertex/gemini-3.1-flash-image`, and `vertex/gemini-3.1-flash-lite-image`. Blip exposes only aspect ratios shared by all three documented models for text-only requests. The gateway ignores `n`, accepted `seed` values were not deterministic, and the deployed generation endpoint rejects `image_size`, `temperature`, and `top_p`; none of those fields are part of the public contract.
+
+No `ImageService` exists while one provider and one public operation exist. Masks, explicit reference roles, multiple outputs, output-format selection, and automatic conversion remain deferred. The CLI groups generative media under `blip generate`, exposing `blip generate image <prompt>` now and leaving room for later video or music subcommands without changing the library's capability-oriented `blip.image.generate()` API.
+
 ### Search providers
 
 The search capability exposes Serper, Tavily, and Exa directly and provides deterministic single-provider selection through `SearchService`:
@@ -418,6 +441,8 @@ Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GR
 
 Text-to-speech uses `BLIP_TTS_PROVIDER`, `BLIP_TTS_OUTPUT_DIR`, the shared `BLIP_DEEPGRAM_API_KEY`, `BLIP_DEEPGRAM_TTS_MODEL`, and `BLIP_DEEPGRAM_TTS_TIMEOUT_MS`. 9Router TTS reuses `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY` plus `BLIP_9ROUTER_TTS_MODEL` and `BLIP_9ROUTER_TTS_TIMEOUT_MS`. A 9Router default model is optional when every request selects a route explicitly. Optional playback uses `BLIP_AUDIO_PLAYER_BINARY` and `BLIP_AUDIO_PLAYER_TIMEOUT_MS`. Provider credentials remain root configuration and are injected into service-local provider configuration.
 
+Image generation uses `BLIP_BIFROST_BASE_URL`, `BLIP_BIFROST_API_KEY`, `BLIP_IMAGE_OUTPUT_DIR`, `BLIP_VERTEX_IMAGE_MODEL`, and `BLIP_VERTEX_IMAGE_TIMEOUT_MS`. Bifrost gateway authentication is injected into `VertexImageProvider`; the provider never reads environment variables directly.
+
 Translation has no credential or provider-selection setting. `BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS` configures only the undocumented Google web request timeout.
 
 `src/config/index.ts` exports the public configuration API.
@@ -427,6 +452,7 @@ Translation has no credential or provider-selection setting. `BLIP_GOOGLE_TRANSL
 `src/bootstrap.ts` is the composition root. It chooses concrete providers, supplies configuration, connects dependencies, and returns the configured Blip object.
 
 ```ts
+const image = new VertexImageProvider(config.image.vertex);
 const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
 const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
 const instaloader = new InstaloaderProvider(config.mediaDownloader.instaloader);
@@ -502,7 +528,7 @@ Importing a module must not:
 
 Dependency checks should happen when constructing or invoking the relevant capability, or through an explicit diagnostics command.
 
-Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, `instaloader`, and optional `ffplay`, then running their version commands. Missing ffplay is a warning because only `speak --play` needs it. Doctor also warns when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It inspects local search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; credential-free Open-Meteo remains available without one. Inconsistent configuration, such as a selected provider without its required key or a partial Telegram pair, is a failure. Downloads, metadata extraction, and audio playback resolve their selected binaries immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
+Blip's `doctor` command performs deeper checks such as resolving `aria2c`, `yt-dlp`, `instaloader`, and optional `ffplay`, then running their version commands. Missing ffplay is a warning because only `speak --play` needs it. Doctor also warns when yt-dlp cannot find `ffmpeg`, `ffprobe`, or a configured cookies file, or when Instaloader session configuration is incomplete or missing. It inspects local image generation, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram configuration without making provider requests or exposing credential values. Entirely absent optional integrations are warnings; credential-free Open-Meteo remains available without one. Inconsistent configuration, such as a selected provider without its required key or a partial Telegram pair, is a failure. Downloads, metadata extraction, and audio playback resolve their selected binaries immediately before execution. yt-dlp chooses its own supported JavaScript runtime; Blip does not force the application's Bun runtime into yt-dlp.
 
 ## Public exports
 

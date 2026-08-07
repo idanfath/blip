@@ -17,9 +17,31 @@ Executables must be available on `PATH`, or configured with the environment vari
 
 ## Install
 
+Install dependencies:
+
 ```bash
 bun install
 ```
+
+Build and install the standalone CLI under `~/.local/bin`:
+
+```bash
+bun run install:local
+```
+
+Ensure `~/.local/bin` is on `PATH`. Remove the installed binary with:
+
+```bash
+bun run uninstall:local
+```
+
+Build without installing:
+
+```bash
+bun run build
+```
+
+The compiled executable is written to `dist/blip`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
 
 ## Help
 
@@ -45,7 +67,65 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for image generation, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+
+## Image generation
+
+Configure Bifrost with `BLIP_BIFROST_API_KEY`. Blip defaults to the supplied gateway at `https://llm.notpa.id/v1`, saves CLI output under `storage/images`, and uses `vertex/gemini-3.1-flash-image` unless another supported model is selected.
+
+Generate one PNG from text:
+
+```bash
+bun run blip generate image "A small red cabin in a snowy forest"
+```
+
+Select a model and aspect ratio for text-only generation:
+
+```bash
+bun run blip generate image "A geometric blue poster" \
+  --model vertex/gemini-3-pro-image \
+  --aspect 16:9
+```
+
+Use one or several reference images while keeping the same generate operation:
+
+```bash
+bun run blip generate image "Place this product in a modern studio" \
+  --image product.png
+
+bun run blip generate image "Combine the subject and setting" \
+  --image subject.png \
+  --image setting.webp
+```
+
+Write to an explicit path and print normalized metadata:
+
+```bash
+bun run blip generate image "A minimal botanical illustration" \
+  --out storage/images/botanical.png \
+  --json
+```
+
+Supported models are `vertex/gemini-3-pro-image`, `vertex/gemini-3.1-flash-image`, and `vertex/gemini-3.1-flash-lite-image`. Blip exposes the aspect ratios shared by all three models: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, and `21:9`.
+
+Text-only requests use Bifrost's `/v1/images/generations` endpoint. Requests with reference images use its multipart image endpoint internally while remaining `generate` operations in Blip. Up to 14 PNG, JPEG, WebP, HEIC, or HEIF inputs are accepted, with a 7 MB limit per image. Input order is preserved. The deployed multipart route ignores `aspect_ratio`, so `--aspect` and `aspectRatio` are rejected when reference images are present.
+
+Both routes return one base64-encoded PNG in the verified deployment. Blip requests `b64_json` internally, validates the PNG bytes, and rejects responses containing zero or several images. `n` is not exposed because the gateway ignores it for the verified Gemini models. `seed` is not exposed because repeated requests were not deterministic. `image_size`, `temperature`, and `top_p` are not exposed because the deployed endpoint rejects them.
+
+The library returns the generated image as a Blob and writes it only when `outputPath` is supplied:
+
+```ts
+const generated = await blip.image.generate({
+  prompt: "Combine these references into one cinematic composition",
+  model: "vertex/gemini-3.1-flash-image",
+  images: [
+    { content: Bun.file("subject.png"), fileName: "subject.png" },
+    { content: Bun.file("setting.webp"), fileName: "setting.webp" },
+  ],
+});
+
+await Bun.write("composition.png", generated.image);
+```
 
 ## Search
 
@@ -785,6 +865,11 @@ BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
+BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1
+BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
+BLIP_IMAGE_OUTPUT_DIR            default image directory, default: storage/images
+BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model
+BLIP_VERTEX_IMAGE_TIMEOUT_MS     positive integer, default: 120000
 BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
@@ -845,6 +930,11 @@ await blip.notifier.send({
 
 await blip.qr.generate({
   content: "https://example.com",
+});
+
+const generatedImage = await blip.image.generate({
+  prompt: "A small red cabin in a snowy forest",
+  aspectRatio: "16:9",
 });
 
 const search = await blip.search.search({
@@ -953,6 +1043,6 @@ Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating wor
 
 ## Current capability
 
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, basic web search through Serper, Tavily, or Exa, text translation through Google Translate's undocumented web endpoint, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
+Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, one-image PNG generation through Vertex Gemini on Bifrost, basic web search through Serper, Tavily, or Exa, text translation through Google Translate's undocumented web endpoint, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
 
 HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.

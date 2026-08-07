@@ -2,6 +2,7 @@
 
 import { runDoctor } from "./commands/doctor.ts";
 import { runDownload } from "./commands/download.ts";
+import { runGenerate } from "./commands/image.ts";
 import { runNews } from "./commands/news.ts";
 import { runNotify } from "./commands/notify.ts";
 import { runQr } from "./commands/qr.ts";
@@ -35,6 +36,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "download") {
       return await runDownload(args.slice(1));
+    }
+
+    if (command === "generate") {
+      return await runGenerate(args.slice(1));
     }
 
     if (command === "news") {

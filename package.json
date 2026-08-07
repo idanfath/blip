@@ -7,7 +7,13 @@
     "blip": "bun run src/interfaces/cli/index.ts",
     "start": "bun run src/interfaces/cli/index.ts",
     "test": "bun test",
-    "typecheck": "bunx tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "build": "bun build --compile src/interfaces/cli/index.ts --outfile dist/blip",
+    "install:local": "bun run build && install -Dm755 dist/blip ~/.local/bin/blip",
+    "uninstall:local": "rm -f ~/.local/bin/blip"
+  },
+  "bin": {
+    "blip": "dist/blip"
   },
   "dependencies": {
     "openai": "^6.48.0",

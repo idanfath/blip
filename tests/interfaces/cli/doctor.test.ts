@@ -11,6 +11,7 @@ describe("diagnoseCredentials", () => {
     const diagnostics = diagnoseCredentials(createAppConfig({}));
 
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
+      { name: "image", status: "warning" },
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
       { name: "speech-to-text", status: "warning" },
@@ -19,6 +20,16 @@ describe("diagnoseCredentials", () => {
       { name: "discord", status: "warning" },
       { name: "telegram", status: "warning" },
     ]);
+    expect(findDiagnostic(diagnostics, "image")).toMatchObject({
+      status: "warning",
+      details: [
+        "Bifrost key: missing",
+        "Bifrost base URL: configured",
+        "default model: vertex/gemini-3.1-flash-image",
+        "output directory: configured",
+      ],
+      message: "Bifrost image generation is not configured",
+    });
     expect(findDiagnostic(diagnostics, "news").details).toEqual([
       "default provider: not set",
       "GNews key: missing",
@@ -47,6 +58,28 @@ describe("diagnoseCredentials", () => {
       ],
       message: "no text-to-speech provider is configured",
     });
+  });
+
+  test("validates Bifrost image generation configuration", () => {
+    const configuredValue = "bifrost-diagnostic-fixture";
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_BIFROST_API_KEY: configuredValue,
+        BLIP_VERTEX_IMAGE_MODEL: "vertex/gemini-3-pro-image",
+      }),
+    );
+    const diagnostic = findDiagnostic(diagnostics, "image");
+
+    expect(diagnostic).toMatchObject({
+      status: "ok",
+      details: [
+        "Bifrost key: configured",
+        "Bifrost base URL: configured",
+        "default model: vertex/gemini-3-pro-image",
+        "output directory: configured",
+      ],
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
   });
 
   test("validates Deepgram text-to-speech configuration", () => {

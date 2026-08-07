@@ -1,4 +1,9 @@
 import {
+  normalizeBifrostBaseUrl,
+  validateVertexImageModel,
+  type VertexImageModel,
+} from "@src/services/image/index.ts";
+import {
   newsProviders,
   type NewsProvider,
 } from "@src/services/news/index.ts";
@@ -34,6 +39,8 @@ export type ParsedEnvironment = {
   audioPlayerBinary?: string;
   audioPlayerTimeoutMs?: number;
   aria2cTimeoutMs?: number;
+  bifrostApiKey?: string;
+  bifrostBaseUrl?: string;
   currentsApiKey?: string;
   currentsTimeoutMs?: number;
   databaseBusyTimeoutMs?: number;
@@ -51,6 +58,7 @@ export type ParsedEnvironment = {
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
   googleTranslateTimeoutMs?: number;
+  imageOutputDir?: string;
   groqApiKey?: string;
   groqSttModel?: GroqSpeechToTextModel;
   groqSttTimeoutMs?: number;
@@ -78,6 +86,8 @@ export type ParsedEnvironment = {
   telegramTimeoutMs?: number;
   textToSpeechOutputDir?: string;
   textToSpeechProvider?: TextToSpeechProvider;
+  vertexImageModel?: VertexImageModel;
+  vertexImageTimeoutMs?: number;
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
@@ -104,6 +114,10 @@ export function readEnvironment(
     audioPlayerTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_AUDIO_PLAYER_TIMEOUT_MS,
       "BLIP_AUDIO_PLAYER_TIMEOUT_MS",
+    ),
+    bifrostApiKey: readOptionalString(environment.BLIP_BIFROST_API_KEY),
+    bifrostBaseUrl: readOptionalBifrostBaseUrl(
+      environment.BLIP_BIFROST_BASE_URL,
     ),
     currentsApiKey: readOptionalString(environment.BLIP_CURRENTS_API_KEY),
     currentsTimeoutMs: readOptionalPositiveInteger(
@@ -153,6 +167,7 @@ export function readEnvironment(
       environment.BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS,
       "BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS",
     ),
+    imageOutputDir: readOptionalString(environment.BLIP_IMAGE_OUTPUT_DIR),
     groqApiKey: readOptionalString(environment.BLIP_GROQ_API_KEY),
     groqSttModel: readOptionalGroqSpeechToTextModel(
       environment.BLIP_GROQ_STT_MODEL,
@@ -228,6 +243,13 @@ export function readEnvironment(
     textToSpeechProvider: readOptionalTextToSpeechProvider(
       environment.BLIP_TTS_PROVIDER,
     ),
+    vertexImageModel: readOptionalVertexImageModel(
+      environment.BLIP_VERTEX_IMAGE_MODEL,
+    ),
+    vertexImageTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_VERTEX_IMAGE_TIMEOUT_MS,
+      "BLIP_VERTEX_IMAGE_TIMEOUT_MS",
+    ),
     weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
     weatherProvider: readOptionalWeatherProvider(
       environment.BLIP_WEATHER_PROVIDER,
@@ -256,6 +278,24 @@ export function readEnvironment(
 function readOptionalString(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   return normalized || undefined;
+}
+
+function readOptionalBifrostBaseUrl(
+  value: string | undefined,
+): string | undefined {
+  const normalized = readOptionalString(value);
+  return normalized === undefined
+    ? undefined
+    : normalizeBifrostBaseUrl(normalized);
+}
+
+function readOptionalVertexImageModel(
+  value: string | undefined,
+): VertexImageModel | undefined {
+  const normalized = readOptionalString(value);
+  return normalized === undefined
+    ? undefined
+    : validateVertexImageModel(normalized);
 }
 
 function readOptionalNewsCode(

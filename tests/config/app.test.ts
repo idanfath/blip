@@ -73,6 +73,26 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads image generation configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_BIFROST_API_KEY: " bifrost-secret ",
+      BLIP_BIFROST_BASE_URL: " https://example.com/v1/ ",
+      BLIP_IMAGE_OUTPUT_DIR: " storage/generated-images ",
+      BLIP_VERTEX_IMAGE_MODEL: " vertex/gemini-3-pro-image ",
+      BLIP_VERTEX_IMAGE_TIMEOUT_MS: "45000",
+    });
+
+    expect(config.image).toEqual({
+      outputDir: "storage/generated-images",
+      vertex: {
+        apiKey: "bifrost-secret",
+        baseUrl: "https://example.com/v1",
+        defaultModel: "vertex/gemini-3-pro-image",
+        timeoutMs: 45000,
+      },
+    });
+  });
+
   test("loads search provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_SEARCH_PROVIDER: " exa ",
@@ -289,6 +309,15 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_AUDIO_PLAYER_TIMEOUT_MS: "0" }),
     ).toThrow("BLIP_AUDIO_PLAYER_TIMEOUT_MS must be a positive integer");
+  });
+
+  test("rejects invalid image generation configuration", () => {
+    expect(() =>
+      createAppConfig({ BLIP_BIFROST_BASE_URL: "file:///tmp/bifrost" }),
+    ).toThrow("Bifrost base URL must use HTTP or HTTPS");
+    expect(() =>
+      createAppConfig({ BLIP_VERTEX_IMAGE_MODEL: "vertex/unknown" }),
+    ).toThrow("Vertex image model must be one of");
   });
 
   test("rejects an unknown default search provider", () => {

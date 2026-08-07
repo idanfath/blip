@@ -110,6 +110,7 @@ describe("renderHelp", () => {
 
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
+    expect(output).toContain("generate");
     expect(output).toContain("news");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
@@ -128,6 +129,26 @@ describe("renderHelp", () => {
     expect(output).toContain("financial-report");
     expect(output).toContain("--country <code>");
     expect(output).toContain("location bias, not a strict filter");
+  });
+
+  test("renders Vertex image generation models and aspect ratios", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "generate",
+      "image",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip generate image <prompt> [options]");
+    expect(output).toContain("vertex/gemini-3-pro-image");
+    expect(output).toContain("vertex/gemini-3.1-flash-image");
+    expect(output).toContain("vertex/gemini-3.1-flash-lite-image");
+    expect(output).toContain("--aspect <ratio>");
+    expect(output).toContain("21:9");
+    expect(output).toContain("exactly one PNG");
+    expect(output).toContain("--image <path>");
+    expect(output).toContain("repeat for multiple inputs");
+    expect(output).toContain("Cannot be combined with --image");
   });
 
   test("renders text-to-speech models, formats, and playback", () => {
