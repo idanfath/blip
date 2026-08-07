@@ -21,7 +21,7 @@ export type InstaloaderConfig = {
   sessionFile?: string;
 };
 
-const defaultDownloadDir = "storage/downloads";
+const defaultDownloadDir = ".";
 const defaultTimeoutMs = 30 * 60 * 1000;
 
 export const defaultAria2cConfig: Aria2cConfig = {

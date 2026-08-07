@@ -48,7 +48,7 @@ export const defaultNineRouterTextToSpeechConfig: NineRouterTextToSpeechConfig =
 };
 
 export const defaultTextToSpeechConfig: TextToSpeechConfig = {
-  outputDir: "storage/tts",
+  outputDir: ".",
   defaultFormat: "mp3",
   deepgram: defaultDeepgramTextToSpeechConfig,
   nineRouter: defaultNineRouterTextToSpeechConfig,

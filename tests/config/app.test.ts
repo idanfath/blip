@@ -1,8 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
 
 import { createAppConfig } from "@src/config/index.ts";
 
 describe("createAppConfig", () => {
+  test("uses cwd output defaults and an XDG database path", () => {
+    const config = createAppConfig({ XDG_DATA_HOME: "/tmp/blip-data" });
+
+    expect(config.image.outputDir).toBe(".");
+    expect(config.mediaDownloader.aria2c.downloadDir).toBe(".");
+    expect(config.mediaDownloader.instaloader.downloadDir).toBe(".");
+    expect(config.mediaDownloader.ytDlp.downloadDir).toBe(".");
+    expect(config.textToSpeech.outputDir).toBe(".");
+    expect(config.database.path).toBe(
+      resolve("/tmp/blip-data/blip/blip.sqlite"),
+    );
+  });
+
   test("loads database configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_DATABASE_PATH: " storage/custom.sqlite ",

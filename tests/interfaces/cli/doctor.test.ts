@@ -54,7 +54,7 @@ describe("diagnoseCredentials", () => {
         "9Router base URL: configured",
         "9Router default model: not set",
         "default format: mp3",
-        "output directory: storage/tts",
+        "output directory: .",
       ],
       message: "no text-to-speech provider is configured",
     });
@@ -138,7 +138,7 @@ describe("diagnoseCredentials", () => {
         "9Router base URL: configured",
         "9Router default model: google-tts/id",
         "default format: mp3",
-        "output directory: storage/tts",
+        "output directory: .",
       ],
     });
   });

@@ -67,6 +67,7 @@ src/
 │   ├── http/
 │   └── mcp/
 ├── config/
+│   ├── runtime-env.ts
 │   ├── env.ts
 │   ├── app.ts
 │   └── index.ts
@@ -392,7 +393,7 @@ Services own cache policy, including keys, TTLs, refresh behavior, and whether a
 
 ### Database infrastructure
 
-SQLite connection setup lives under `src/shared/database/` because it is persistence infrastructure, not a user-facing capability. The connection factory uses Bun's native `bun:sqlite` driver, creates parent directories for file-backed databases, enables strict parameter binding and safe integers, enforces foreign keys, applies a configured busy timeout, and disables trusted schema behavior.
+SQLite connection setup lives under `src/shared/database/` because it is persistence infrastructure, not a user-facing capability. The connection factory uses Bun's native `bun:sqlite` driver, creates parent directories for file-backed databases, enables strict parameter binding and safe integers, enforces foreign keys, applies a configured busy timeout, and disables trusted schema behavior. Its default file is `${XDG_DATA_HOME:-~/.local/share}/blip/blip.sqlite`; root configuration may override it through `BLIP_DATABASE_PATH`.
 
 The connection is not constructed by `createBlip()` until a real service needs persistent data. Domain services will own their repository contracts and SQLite repository implementations. Database migrations, tables, repository abstractions, WAL mode, and lifecycle changes must follow a concrete persistent use case rather than precede one.
 
@@ -429,13 +430,15 @@ export interface InstaloaderConfig {
 }
 ```
 
-### Environment parsing
+### Environment discovery and parsing
 
-`src/config/env.ts` reads and validates environment variables. Other modules should not repeatedly parse `process.env`.
+`src/config/runtime-env.ts` discovers the optional Blip environment file without import side effects. It uses `BLIP_ENV_FILE` when explicitly set, otherwise `${XDG_CONFIG_HOME:-~/.config}/blip/.env`. A missing default file is ignored, while a missing explicit file fails. Values already present in the process environment take precedence, including values Bun loaded from a `.env` in the current working directory.
+
+`src/config/env.ts` validates the merged environment. Other modules should not repeatedly parse `process.env` or load environment files.
 
 ### Application configuration
 
-`src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
+`src/config/app.ts` combines parsed environment values with service defaults into the complete application configuration. User-created downloads, generated images, and synthesized speech default to the current working directory; their environment variables may select another directory. The project `.env.example` sets `storage/*` overrides for development without changing source and compiled behavior. Database path and busy timeout are root infrastructure settings. Parsing them does not open a connection.
 
 Speech-to-text configuration uses `BLIP_STT_PROVIDER`; direct Groq uses `BLIP_GROQ_API_KEY`, `BLIP_GROQ_STT_MODEL`, and `BLIP_GROQ_STT_TIMEOUT_MS`; 9Router uses `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, `BLIP_9ROUTER_STT_MODEL`, and `BLIP_9ROUTER_STT_TIMEOUT_MS`. A 9Router default model is optional when every request supplies an explicit 9Router model.
 

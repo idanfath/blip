@@ -13,7 +13,7 @@ export type ImageConfig = {
 };
 
 export const defaultImageConfig: ImageConfig = {
-  outputDir: "storage/images",
+  outputDir: ".",
   vertex: {
     baseUrl: "https://llm.notpa.id/v1",
     defaultModel: "vertex/gemini-3.1-flash-image",

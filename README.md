@@ -43,6 +43,10 @@ bun run build
 
 The compiled executable is written to `dist/blip`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
 
+Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
+
+Generated images, downloads, and synthesized speech default to the current working directory. The repository `.env.example` overrides those defaults with `storage/*` paths for development. SQLite defaults to `${XDG_DATA_HOME:-~/.local/share}/blip/blip.sqlite`; `BLIP_DATABASE_PATH` overrides it.
+
 ## Help
 
 Blip provides hierarchical command help from declarative command specifications:
@@ -71,7 +75,7 @@ Doctor also reports local configuration status for image generation, search, new
 
 ## Image generation
 
-Configure Bifrost with `BLIP_BIFROST_API_KEY`. Blip defaults to the supplied gateway at `https://llm.notpa.id/v1`, saves CLI output under `storage/images`, and uses `vertex/gemini-3.1-flash-image` unless another supported model is selected.
+Configure Bifrost with `BLIP_BIFROST_API_KEY`. Blip defaults to the supplied gateway at `https://llm.notpa.id/v1`, saves CLI output in the current working directory unless `BLIP_IMAGE_OUTPUT_DIR` is set, and uses `vertex/gemini-3.1-flash-image` unless another supported model is selected.
 
 Generate one PNG from text:
 
@@ -398,7 +402,7 @@ Results normalize the selected provider and requested model, full transcript tex
 
 ## Text to speech
 
-Configure direct Deepgram synthesis with `BLIP_DEEPGRAM_API_KEY`, or configure 9Router with the shared `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY`. Set `BLIP_TTS_PROVIDER` when both are usable. Deepgram defaults to `aura-2-thalia-en`; 9Router requires an explicit model or `BLIP_9ROUTER_TTS_MODEL`. CLI output defaults to `storage/tts` or `BLIP_TTS_OUTPUT_DIR`.
+Configure direct Deepgram synthesis with `BLIP_DEEPGRAM_API_KEY`, or configure 9Router with the shared `BLIP_9ROUTER_BASE_URL` and `BLIP_9ROUTER_API_KEY`. Set `BLIP_TTS_PROVIDER` when both are usable. Deepgram defaults to `aura-2-thalia-en`; 9Router requires an explicit model or `BLIP_9ROUTER_TTS_MODEL`. CLI output defaults to the current working directory or `BLIP_TTS_OUTPUT_DIR`.
 
 Synthesize and save with the configured defaults:
 
@@ -859,15 +863,16 @@ BLIP_YTDLP_COOKIES_FILE          optional Netscape-format cookies file
 BLIP_INSTALOADER_BINARY          executable name or path, default: instaloader
 BLIP_INSTALOADER_USERNAME        optional Instagram username
 BLIP_INSTALOADER_SESSION_FILE    optional existing Instaloader session file
-BLIP_DOWNLOAD_DIR                shared download directory, default: storage/downloads
-BLIP_DATABASE_PATH               future persistent SQLite database, default: storage/blip.sqlite
+BLIP_ENV_FILE                    optional explicit Blip environment file
+BLIP_DOWNLOAD_DIR                shared download directory, default: current working directory
+BLIP_DATABASE_PATH               future persistent SQLite database, default: XDG data directory
 BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
 BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1
 BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
-BLIP_IMAGE_OUTPUT_DIR            default image directory, default: storage/images
+BLIP_IMAGE_OUTPUT_DIR            default image directory, default: current working directory
 BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model
 BLIP_VERTEX_IMAGE_TIMEOUT_MS     positive integer, default: 120000
 BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
@@ -897,7 +902,7 @@ BLIP_9ROUTER_API_KEY             optional 9Router credential
 BLIP_9ROUTER_STT_MODEL           optional default 9Router model ID
 BLIP_9ROUTER_STT_TIMEOUT_MS      positive integer, default: 120000
 BLIP_TTS_PROVIDER                optional default: deepgram or 9router
-BLIP_TTS_OUTPUT_DIR              default text-to-speech directory, default: storage/tts
+BLIP_TTS_OUTPUT_DIR              default text-to-speech directory, default: current working directory
 BLIP_DEEPGRAM_TTS_MODEL          default Deepgram Aura or Flux model, default: aura-2-thalia-en
 BLIP_DEEPGRAM_TTS_TIMEOUT_MS     positive integer, default: 120000
 BLIP_9ROUTER_TTS_MODEL           optional default Edge, Google, or Inworld route model

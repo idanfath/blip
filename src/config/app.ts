@@ -1,4 +1,5 @@
 import {
+  createDefaultSqliteDatabasePath,
   defaultSqliteDatabaseConfig,
 } from "@src/shared/database/sqlite.ts";
 import type { SqliteDatabaseConfig } from "@src/shared/database/types.ts";
@@ -55,6 +56,7 @@ import {
   type WeatherConfig,
 } from "@src/services/weather/index.ts";
 import { readEnvironment, type Environment } from "./env.ts";
+import { readRuntimeEnvironment } from "./runtime-env.ts";
 
 export type AppConfig = {
   audioPlayer: AudioPlayerConfig;
@@ -78,7 +80,8 @@ export type AppConfig = {
 };
 
 export function createAppConfig(environment?: Environment): AppConfig {
-  const parsed = readEnvironment(environment);
+  const source = environment ?? readRuntimeEnvironment();
+  const parsed = readEnvironment(source);
 
   return {
     audioPlayer: {
@@ -89,7 +92,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
         parsed.audioPlayerTimeoutMs ?? defaultAudioPlayerConfig.timeoutMs,
     },
     database: {
-      path: parsed.databasePath ?? defaultSqliteDatabaseConfig.path,
+      path: parsed.databasePath ?? createDefaultSqliteDatabasePath(source),
       busyTimeoutMs:
         parsed.databaseBusyTimeoutMs ??
         defaultSqliteDatabaseConfig.busyTimeoutMs,
