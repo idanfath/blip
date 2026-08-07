@@ -132,7 +132,7 @@ describe("renderHelp", () => {
     expect(output).toContain("location bias, not a strict filter");
   });
 
-  test("renders image generation and Sharp processing help", () => {
+  test("renders image generation and processing help", () => {
     const generation = resolveHelpRequest(rootCommandSpec, [
       "help",
       "image",
@@ -158,6 +158,7 @@ describe("renderHelp", () => {
       "resize",
       "crop",
       "rotate",
+      "rmbg",
       "inspect",
     ]) {
       expect(imageOutput).toContain(operation);
@@ -172,6 +173,13 @@ describe("renderHelp", () => {
     expect(resizeOutput).toContain("cover, contain, fill, inside, outside");
     expect(resizeOutput).toContain("--replace");
     expect(resizeOutput).toContain("--force");
+
+    const rmbg = resolveHelpRequest(rootCommandSpec, ["help", "image", "rmbg"]);
+    const rmbgOutput = renderHelp(rmbg!.command);
+    expect(rmbgOutput).toContain("blip image rmbg <file> [options]");
+    expect(rmbgOutput).toContain("birefnet-general");
+    expect(rmbgOutput).toContain("isnet-anime");
+    expect(rmbgOutput).toContain("Output is always PNG");
   });
 
   test("renders uninstall ownership and preservation notes", () => {

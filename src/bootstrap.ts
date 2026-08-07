@@ -7,7 +7,11 @@ import {
   MediaDownloaderService,
   YtDlpProvider,
 } from "@src/services/media-downloader/index.ts";
-import { SharpProvider } from "@src/services/media-processor/index.ts";
+import {
+  MediaProcessorService,
+  RembgProvider,
+  SharpProvider,
+} from "@src/services/media-processor/index.ts";
 import {
   CurrentsProvider,
   GNewsProvider,
@@ -52,7 +56,9 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const instaloader = new InstaloaderProvider(
     config.mediaDownloader.instaloader,
   );
-  const mediaProcessor = new SharpProvider();
+  const sharp = new SharpProvider();
+  const rembg = new RembgProvider();
+  const mediaProcessor = new MediaProcessorService(sharp, rembg);
   const gnews = new GNewsProvider(config.news.gnews);
   const currents = new CurrentsProvider(config.news.currents);
   const newsdata = new NewsDataProvider(config.news.newsdata);

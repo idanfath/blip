@@ -1,10 +1,14 @@
+export { RembgProvider } from "./providers/rembg.ts";
 export { SharpProvider } from "./providers/sharp.ts";
+export { MediaProcessorService } from "./service.ts";
 export {
   imageResizeFits,
+  rembgModels,
   sharpImageFormats,
   type CompressImageRequest,
   type ConvertImageRequest,
   type CropImageRequest,
+  type ImageBackgroundRemover,
   type ImageCompressor,
   type ImageConverter,
   type ImageCropper,
@@ -16,6 +20,10 @@ export {
   type ImageTransformResult,
   type InspectImageRequest,
   type InspectImageResult,
+  type RembgDiagnostic,
+  type RembgModel,
+  type RemoveImageBackgroundRequest,
+  type RemoveImageBackgroundResult,
   type ResizeImageRequest,
   type RotateImageRequest,
   type SharpImageFormat,

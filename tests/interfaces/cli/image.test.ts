@@ -131,6 +131,25 @@ describe("parseImageCommand", () => {
       replace: false,
     });
 
+    expect(
+      parseImageCommand([
+        "rmbg",
+        "portrait.jpg",
+        "--model",
+        "birefnet-portrait",
+        "--out",
+        "portrait-cutout.png",
+        "--force",
+      ]),
+    ).toEqual({
+      operation: "rmbg",
+      inputPath: "portrait.jpg",
+      model: "birefnet-portrait",
+      outputPath: "portrait-cutout.png",
+      overwrite: true,
+      replace: false,
+    });
+
     expect(parseImageCommand(["inspect", "photo.webp", "--json"])).toEqual({
       operation: "inspect",
       inputPath: "photo.webp",
@@ -168,6 +187,12 @@ describe("parseImageCommand", () => {
     expect(() => parseImageCommand(["rotate", "photo.jpg"])).toThrow(
       "image rotate requires --degrees",
     );
+    expect(() =>
+      parseImageCommand(["rmbg", "photo.jpg", "--model", "not-a-model"]),
+    ).toThrow("--model must be one of");
+    expect(() =>
+      parseImageCommand(["rmbg", "photo.jpg", "--replace", "--out", "x.png"]),
+    ).toThrow("--out cannot be combined with --replace");
   });
 });
 

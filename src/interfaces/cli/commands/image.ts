@@ -15,9 +15,11 @@ import {
 } from "@src/services/image/index.ts";
 import {
   imageResizeFits,
+  rembgModels,
   sharpImageFormats,
   type ImageResizeFit,
   type InspectImageResult,
+  type RembgModel,
   type SharpImageFormat,
 } from "@src/services/media-processor/index.ts";
 
@@ -76,6 +78,12 @@ export type ParsedRotateImageCommand = ParsedImageDestination & {
   degrees: number;
 };
 
+export type ParsedRmbgImageCommand = ParsedImageDestination & {
+  operation: "rmbg";
+  inputPath: string;
+  model?: RembgModel;
+};
+
 export type ParsedInspectImageCommand = {
   operation: "inspect";
   inputPath: string;
@@ -89,6 +97,7 @@ export type ParsedImageCommand =
   | ParsedResizeImageCommand
   | ParsedCropImageCommand
   | ParsedRotateImageCommand
+  | ParsedRmbgImageCommand
   | ParsedInspectImageCommand;
 
 export async function runImage(args: readonly string[]): Promise<number> {
@@ -167,6 +176,15 @@ export async function runImage(args: readonly string[]): Promise<number> {
         })
       ).outputPath;
       break;
+    case "rmbg":
+      outputPath = (
+        await mediaProcessor.removeBackground({
+          ...destination,
+          inputPath: parsed.inputPath,
+          model: parsed.model,
+        })
+      ).outputPath;
+      break;
   }
 
   process.stdout.write(`${outputPath}\n`);
@@ -178,7 +196,7 @@ export function parseImageCommand(args: readonly string[]): ParsedImageCommand {
 
   if (!operation) {
     throw new CliUsageError(
-      "image operation is required: generate, compress, convert, resize, crop, rotate, inspect",
+      "image operation is required: generate, compress, convert, resize, crop, rotate, rmbg, inspect",
     );
   }
 
@@ -197,6 +215,8 @@ export function parseImageCommand(args: readonly string[]): ParsedImageCommand {
       return parseCropImageCommand(operationArgs);
     case "rotate":
       return parseRotateImageCommand(operationArgs);
+    case "rmbg":
+      return parseRmbgImageCommand(operationArgs);
     case "inspect":
       return parseInspectImageCommand(operationArgs);
     default:
@@ -555,6 +575,40 @@ function parseRotateImageCommand(args: readonly string[]): ParsedRotateImageComm
   };
 }
 
+function parseRmbgImageCommand(args: readonly string[]): ParsedRmbgImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let model: RembgModel | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--model") {
+      model = readRembgModel(readOptionValue(args, ++index, option));
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return {
+    operation: "rmbg",
+    inputPath,
+    model,
+    outputPath,
+    overwrite,
+    replace,
+  };
+}
+
 function parseInspectImageCommand(args: readonly string[]): ParsedInspectImageCommand {
   const inputPath = readRequiredPositional(args, 0, "image input path");
   let json = false;
@@ -639,6 +693,14 @@ function readImageFormat(value: string): SharpImageFormat {
   }
 
   return normalized as SharpImageFormat;
+}
+
+function readRembgModel(value: string): RembgModel {
+  if (!(rembgModels as readonly string[]).includes(value)) {
+    throw new CliUsageError(`--model must be one of: ${rembgModels.join(", ")}`);
+  }
+
+  return value as RembgModel;
 }
 
 function readResizeFit(value: string): ImageResizeFit {

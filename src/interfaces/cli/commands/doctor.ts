@@ -6,6 +6,7 @@ import type {
   InstaloaderDiagnostic,
   YtDlpDiagnostic,
 } from "@src/services/media-downloader/index.ts";
+import type { RembgDiagnostic } from "@src/services/media-processor/index.ts";
 
 export type CredentialDiagnostic = {
   name:
@@ -25,11 +26,12 @@ export type CredentialDiagnostic = {
 export async function runDoctor(): Promise<number> {
   const config = createAppConfig();
   const blip = createBlip(config);
-  const [aria2c, ytDlp, instaloader, audioPlayer] = await Promise.all([
+  const [aria2c, ytDlp, instaloader, audioPlayer, rembg] = await Promise.all([
     blip.mediaDownloader.aria2c.diagnose(),
     blip.mediaDownloader.ytDlp.diagnose(),
     blip.mediaDownloader.instaloader.diagnose(),
     blip.audioPlayer.diagnose(),
+    blip.mediaProcessor.rembg.diagnose(),
   ]);
   const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
   const credentialDiagnostics = diagnoseCredentials(config);
@@ -39,6 +41,7 @@ export async function runDoctor(): Promise<number> {
   }
 
   printDependencyDiagnostic(audioPlayer, true);
+  printDependencyDiagnostic(rembg, true);
 
   for (const diagnostic of credentialDiagnostics) {
     printCredentialDiagnostic(diagnostic);
@@ -451,7 +454,8 @@ function printDependencyDiagnostic(
     | Aria2cDiagnostic
     | YtDlpDiagnostic
     | InstaloaderDiagnostic
-    | AudioPlayerDiagnostic,
+    | AudioPlayerDiagnostic
+    | RembgDiagnostic,
   optional = false,
 ): void {
   const status = diagnostic.ok ? "ok" : optional ? "warning" : "failed";
@@ -478,7 +482,7 @@ function printDependencyDiagnostic(
   }
 
   if (!diagnostic.ok) {
-    const suffix = optional ? " to use optional playback" : "";
+    const suffix = optional ? ` to use optional ${diagnostic.name} features` : "";
     console.error(
       `Install ${diagnostic.name} and ensure it is available on PATH${suffix}.`,
     );

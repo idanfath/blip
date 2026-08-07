@@ -12,6 +12,7 @@ The project is intentionally small and capability-driven.
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` are recommended for yt-dlp format merging and post-processing
 - `ffplay` is optional for `blip speak --play`
+- [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
 
 Executables must be available on `PATH`, or configured with the environment variables below.
 
@@ -44,7 +45,7 @@ Build without installing:
 bun run build
 ```
 
-The compiled executable is written to `dist/blip`. Sharp's platform-native addon and libvips runtime are embedded in that executable and are materialized lazily under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/` only when image processing is first used. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
+The compiled executable is written to `dist/blip`. Sharp's platform-native addon and libvips runtime are embedded in that executable and are materialized lazily under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/` only when image processing is first used. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, `ffplay`, and `rembg` remain separate runtime dependencies.
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 
@@ -72,7 +73,7 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c`, `yt-dlp`, and `instaloader` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
+The command checks `aria2c`, `yt-dlp`, `instaloader`, and optional `rembg` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
 Doctor also reports local configuration status for image generation, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
@@ -136,7 +137,7 @@ await Bun.write("composition.png", generated.image);
 
 ## Image processing
 
-Blip uses Sharp for local deterministic image processing. The initial media-processor surface supports JPEG, PNG, WebP, AVIF, and TIFF through the image-oriented CLI namespace:
+Blip uses Sharp for deterministic image transforms and the external rembg CLI for local background removal. Sharp supports JPEG, PNG, WebP, AVIF, and TIFF through the image-oriented CLI namespace:
 
 ```bash
 bun run blip image compress photo.jpg --quality 75
@@ -144,13 +145,15 @@ bun run blip image convert photo.png --to webp
 bun run blip image resize photo.jpg --width 1280
 bun run blip image crop photo.jpg --left 100 --top 50 --width 500 --height 500
 bun run blip image rotate photo.jpg --degrees 90
+bun run blip image rmbg portrait.jpg
+bun run blip image rmbg anime.png --model isnet-anime
 bun run blip image inspect photo.jpg
 bun run blip image inspect photo.jpg --json
 ```
 
-Transform commands create a derived sibling file by default, such as `photo-compressed.jpg`, `photo-resized.jpg`, or `photo-rotated.jpg`. Conversion uses the target extension, such as `photo.png` to `photo.webp`.
+Transform commands create a derived sibling file by default, such as `photo-compressed.jpg`, `photo-resized.jpg`, or `photo-rotated.jpg`. Conversion uses the target extension, such as `photo.png` to `photo.webp`. Background removal always produces PNG and defaults to `<source>-rmbg.png` so transparency can be preserved.
 
-Use `--out <path>` for an explicit destination. Existing explicit destinations are preserved unless `--force` is also supplied. Use `--replace` instead of `--out` to replace the source artifact after a successful transformation. Same-format replacement writes a temporary sibling first, then renames it over the source. Format conversion with `--replace` writes the new extension first and removes the old source only after the conversion succeeds.
+Use `--out <path>` for an explicit destination. Existing explicit destinations are preserved unless `--force` is also supplied. Use `--replace` instead of `--out` to replace the source artifact after a successful transformation. Same-format replacement writes a temporary sibling first, then renames it over the source. Format-changing operations write the new extension first and remove the old source only after the operation succeeds; `image rmbg --replace` therefore turns a non-PNG source into a PNG sibling and removes the original only after rembg succeeds.
 
 The library exposes the same operations under `blip.mediaProcessor`:
 
@@ -166,10 +169,16 @@ await blip.mediaProcessor.crop({
   height: 500,
 });
 await blip.mediaProcessor.rotate({ inputPath: "photo.jpg", degrees: 90 });
+await blip.mediaProcessor.removeBackground({
+  inputPath: "portrait.jpg",
+  model: "birefnet-portrait",
+});
 await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
 ```
 
 `resize` accepts `cover`, `contain`, `fill`, `inside`, or `outside` when both target dimensions are present. `compress` and `convert` accept quality values from 1 through 100. PNG quality enables Sharp's palette quantization; compression without an explicit PNG quality uses lossless zlib compression.
+
+`image rmbg` requires the `rembg` executable on `PATH`. Install rembg separately with the CPU, NVIDIA GPU, or ROCm backend appropriate for the machine. Blip exposes rembg's local no-extra-parameter models through `--model` and otherwise leaves the model unspecified so rembg uses its own `u2net` default. rembg downloads local ONNX models on first use and owns their storage; Blip does not download, relocate, or delete those model files.
 
 ## Search
 

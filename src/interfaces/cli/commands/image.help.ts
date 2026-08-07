@@ -6,6 +6,7 @@ import {
 } from "@src/services/image/index.ts";
 import {
   imageResizeFits,
+  rembgModels,
   sharpImageFormats,
 } from "@src/services/media-processor/index.ts";
 
@@ -224,6 +225,33 @@ const rotateHelp: CliCommandSpec = {
   ],
 };
 
+const rmbgHelp: CliCommandSpec = {
+  name: "rmbg",
+  summary: "Remove an image background with rembg",
+  usage: ["blip image rmbg <file> [options]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--model"],
+      valueName: "model",
+      description: "Select a rembg segmentation model",
+      choices: rembgModels,
+      defaultValue: "u2net",
+    },
+    ...destinationOptions,
+  ],
+  notes: [
+    "Output is always PNG so transparency can be preserved.",
+    "Without --out, output uses <source>-rmbg.png.",
+    "With --replace, non-PNG inputs become <source>.png after successful removal.",
+    "rembg is an external executable and downloads local ONNX models on first use.",
+  ],
+  examples: [
+    { command: "blip image rmbg portrait.jpg" },
+    { command: "blip image rmbg anime.png --model isnet-anime --replace" },
+  ],
+};
+
 const inspectHelp: CliCommandSpec = {
   name: "inspect",
   summary: "Read normalized image metadata with Sharp",
@@ -253,6 +281,7 @@ export const imageHelp: CliCommandSpec = {
     resizeHelp,
     cropHelp,
     rotateHelp,
+    rmbgHelp,
     inspectHelp,
   ],
 };

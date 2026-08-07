@@ -10,6 +10,25 @@ export const imageResizeFits = [
 ] as const;
 export type ImageResizeFit = (typeof imageResizeFits)[number];
 
+export const rembgModels = [
+  "u2net",
+  "u2netp",
+  "u2net_human_seg",
+  "u2net_cloth_seg",
+  "silueta",
+  "isnet-general-use",
+  "isnet-anime",
+  "birefnet-general",
+  "birefnet-general-lite",
+  "birefnet-portrait",
+  "birefnet-dis",
+  "birefnet-hrsod",
+  "birefnet-cod",
+  "birefnet-massive",
+  "bria-rmbg",
+] as const;
+export type RembgModel = (typeof rembgModels)[number];
+
 type ImageTransformDestination = {
   outputPath?: string;
   overwrite?: boolean;
@@ -51,6 +70,11 @@ export type InspectImageRequest = {
   inputPath: string;
 };
 
+export type RemoveImageBackgroundRequest = ImageTransformDestination & {
+  inputPath: string;
+  model?: RembgModel;
+};
+
 export type ImageTransformOperation =
   | "compress"
   | "convert"
@@ -85,6 +109,26 @@ export type InspectImageResult = {
   sizeBytes: number;
 };
 
+export type RemoveImageBackgroundResult = {
+  provider: "rembg";
+  operation: "removeBackground";
+  inputPath: string;
+  outputPath: string;
+  format: "png";
+  model?: RembgModel;
+  sizeBytes: number;
+  durationMs: number;
+};
+
+export type RembgDiagnostic = {
+  name: "rembg";
+  ok: boolean;
+  configuredBinary: string;
+  resolvedPath?: string;
+  version?: string;
+  error?: string;
+};
+
 export interface ImageCompressor {
   compress(request: CompressImageRequest): Promise<ImageTransformResult>;
 }
@@ -107,4 +151,10 @@ export interface ImageRotator {
 
 export interface ImageInspector {
   inspect(request: InspectImageRequest): Promise<InspectImageResult>;
+}
+
+export interface ImageBackgroundRemover {
+  removeBackground(
+    request: RemoveImageBackgroundRequest,
+  ): Promise<RemoveImageBackgroundResult>;
 }
