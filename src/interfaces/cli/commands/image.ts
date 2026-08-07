@@ -13,11 +13,24 @@ import {
   type ImageGenerationInput,
   type VertexImageModel,
 } from "@src/services/image/index.ts";
+import {
+  imageResizeFits,
+  sharpImageFormats,
+  type ImageResizeFit,
+  type InspectImageResult,
+  type SharpImageFormat,
+} from "@src/services/media-processor/index.ts";
 
 import { CliUsageError } from "../errors.ts";
 
-export type ParsedGenerateCommand = {
-  operation: "image";
+type ParsedImageDestination = {
+  outputPath?: string;
+  overwrite: boolean;
+  replace: boolean;
+};
+
+export type ParsedGenerateImageCommand = {
+  operation: "generate";
   prompt: string;
   model?: VertexImageModel;
   aspectRatio?: ImageAspectRatio;
@@ -27,8 +40,233 @@ export type ParsedGenerateCommand = {
   json: boolean;
 };
 
-export async function runGenerate(args: readonly string[]): Promise<number> {
-  const parsed = parseGenerateCommand(args);
+export type ParsedCompressImageCommand = ParsedImageDestination & {
+  operation: "compress";
+  inputPath: string;
+  quality?: number;
+};
+
+export type ParsedConvertImageCommand = ParsedImageDestination & {
+  operation: "convert";
+  inputPath: string;
+  format: SharpImageFormat;
+  quality?: number;
+};
+
+export type ParsedResizeImageCommand = ParsedImageDestination & {
+  operation: "resize";
+  inputPath: string;
+  width?: number;
+  height?: number;
+  fit?: ImageResizeFit;
+};
+
+export type ParsedCropImageCommand = ParsedImageDestination & {
+  operation: "crop";
+  inputPath: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+export type ParsedRotateImageCommand = ParsedImageDestination & {
+  operation: "rotate";
+  inputPath: string;
+  degrees: number;
+};
+
+export type ParsedInspectImageCommand = {
+  operation: "inspect";
+  inputPath: string;
+  json: boolean;
+};
+
+export type ParsedImageCommand =
+  | ParsedGenerateImageCommand
+  | ParsedCompressImageCommand
+  | ParsedConvertImageCommand
+  | ParsedResizeImageCommand
+  | ParsedCropImageCommand
+  | ParsedRotateImageCommand
+  | ParsedInspectImageCommand;
+
+export async function runImage(args: readonly string[]): Promise<number> {
+  const parsed = parseImageCommand(args);
+
+  if (parsed.operation === "generate") {
+    return runGenerateImage(parsed);
+  }
+
+  const mediaProcessor = createBlip().mediaProcessor;
+
+  if (parsed.operation === "inspect") {
+    const result = await mediaProcessor.inspect({ inputPath: parsed.inputPath });
+    process.stdout.write(
+      parsed.json ? formatImageInspectionJson(result) : formatImageInspection(result),
+    );
+    return 0;
+  }
+
+  const destination = {
+    outputPath: parsed.outputPath,
+    overwrite: parsed.overwrite,
+    replace: parsed.replace,
+  };
+  let outputPath: string;
+
+  switch (parsed.operation) {
+    case "compress":
+      outputPath = (
+        await mediaProcessor.compress({
+          ...destination,
+          inputPath: parsed.inputPath,
+          quality: parsed.quality,
+        })
+      ).outputPath;
+      break;
+    case "convert":
+      outputPath = (
+        await mediaProcessor.convert({
+          ...destination,
+          inputPath: parsed.inputPath,
+          format: parsed.format,
+          quality: parsed.quality,
+        })
+      ).outputPath;
+      break;
+    case "resize":
+      outputPath = (
+        await mediaProcessor.resize({
+          ...destination,
+          inputPath: parsed.inputPath,
+          width: parsed.width,
+          height: parsed.height,
+          fit: parsed.fit,
+        })
+      ).outputPath;
+      break;
+    case "crop":
+      outputPath = (
+        await mediaProcessor.crop({
+          ...destination,
+          inputPath: parsed.inputPath,
+          left: parsed.left,
+          top: parsed.top,
+          width: parsed.width,
+          height: parsed.height,
+        })
+      ).outputPath;
+      break;
+    case "rotate":
+      outputPath = (
+        await mediaProcessor.rotate({
+          ...destination,
+          inputPath: parsed.inputPath,
+          degrees: parsed.degrees,
+        })
+      ).outputPath;
+      break;
+  }
+
+  process.stdout.write(`${outputPath}\n`);
+  return 0;
+}
+
+export function parseImageCommand(args: readonly string[]): ParsedImageCommand {
+  const operation = args[0];
+
+  if (!operation) {
+    throw new CliUsageError(
+      "image operation is required: generate, compress, convert, resize, crop, rotate, inspect",
+    );
+  }
+
+  const operationArgs = args.slice(1);
+
+  switch (operation) {
+    case "generate":
+      return parseGenerateImageCommand(operationArgs);
+    case "compress":
+      return parseCompressImageCommand(operationArgs);
+    case "convert":
+      return parseConvertImageCommand(operationArgs);
+    case "resize":
+      return parseResizeImageCommand(operationArgs);
+    case "crop":
+      return parseCropImageCommand(operationArgs);
+    case "rotate":
+      return parseRotateImageCommand(operationArgs);
+    case "inspect":
+      return parseInspectImageCommand(operationArgs);
+    default:
+      throw new CliUsageError(`unknown image operation: ${operation}`);
+  }
+}
+
+export function formatImageGenerationJson(
+  result: GenerateImageResult,
+): string {
+  return `${JSON.stringify(
+    {
+      provider: result.provider,
+      model: result.model,
+      prompt: result.prompt,
+      ...(result.aspectRatio ? { aspectRatio: result.aspectRatio } : {}),
+      inputImageCount: result.inputImageCount,
+      contentType: result.contentType,
+      outputPath: result.outputPath,
+      durationMs: result.durationMs,
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+export function formatImageInspectionJson(result: InspectImageResult): string {
+  return `${JSON.stringify(result, null, 2)}\n`;
+}
+
+export function formatImageInspection(result: InspectImageResult): string {
+  const dimensions =
+    result.width !== undefined && result.height !== undefined
+      ? `${result.width} x ${result.height}`
+      : "unknown";
+  const lines = [
+    `Format: ${result.format}`,
+    `Dimensions: ${dimensions}`,
+    `Size: ${formatByteSize(result.sizeBytes)}`,
+  ];
+
+  if (result.channels !== undefined) {
+    lines.push(`Channels: ${result.channels}`);
+  }
+
+  if (result.colorSpace) {
+    lines.push(`Color space: ${result.colorSpace}`);
+  }
+
+  if (result.hasAlpha !== undefined) {
+    lines.push(`Alpha: ${result.hasAlpha ? "yes" : "no"}`);
+  }
+
+  if (result.pages !== undefined) {
+    lines.push(`Pages: ${result.pages}`);
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+export function createDefaultImageOutputPath(
+  outputDir: string,
+  now: number = Date.now(),
+): string {
+  return resolve(outputDir, `image-${now}.png`);
+}
+
+async function runGenerateImage(
+  parsed: ParsedGenerateImageCommand,
+): Promise<number> {
   const config = createAppConfig();
   const outputPath =
     parsed.outputPath ?? createDefaultImageOutputPath(config.image.outputDir);
@@ -53,25 +291,10 @@ export async function runGenerate(args: readonly string[]): Promise<number> {
   return 0;
 }
 
-export function parseGenerateCommand(
+function parseGenerateImageCommand(
   args: readonly string[],
-): ParsedGenerateCommand {
-  const operation = args[0];
-
-  if (!operation) {
-    throw new CliUsageError("generation type is required: image");
-  }
-
-  if (operation !== "image") {
-    throw new CliUsageError(`unknown generation type: ${operation}`);
-  }
-
-  const prompt = args[1];
-
-  if (!prompt || prompt.startsWith("--")) {
-    throw new CliUsageError("image generation prompt is required");
-  }
-
+): ParsedGenerateImageCommand {
+  const prompt = readRequiredPositional(args, 0, "image generation prompt");
   let model: VertexImageModel | undefined;
   let aspectRatio: ImageAspectRatio | undefined;
   const imagePaths: string[] = [];
@@ -79,40 +302,24 @@ export function parseGenerateCommand(
   let overwrite = false;
   let json = false;
 
-  for (let index = 2; index < args.length; index += 1) {
+  for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
 
     if (option === "--model") {
       model = readModel(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--aspect") {
+    } else if (option === "--aspect") {
       aspectRatio = readAspectRatio(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--image") {
+    } else if (option === "--image") {
       imagePaths.push(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--out") {
+    } else if (option === "--out") {
       outputPath = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--force") {
+    } else if (option === "--force") {
       overwrite = true;
-      continue;
-    }
-
-    if (option === "--json") {
+    } else if (option === "--json") {
       json = true;
-      continue;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
     }
-
-    throw new CliUsageError(`unknown option: ${option}`);
   }
 
   if (imagePaths.length > maxImageInputs) {
@@ -128,7 +335,7 @@ export function parseGenerateCommand(
   }
 
   return {
-    operation,
+    operation: "generate",
     prompt,
     model,
     aspectRatio,
@@ -139,30 +346,230 @@ export function parseGenerateCommand(
   };
 }
 
-export function formatImageGenerationJson(
-  result: GenerateImageResult,
-): string {
-  return `${JSON.stringify(
-    {
-      provider: result.provider,
-      model: result.model,
-      prompt: result.prompt,
-      ...(result.aspectRatio ? { aspectRatio: result.aspectRatio } : {}),
-      inputImageCount: result.inputImageCount,
-      contentType: result.contentType,
-      outputPath: result.outputPath,
-      durationMs: result.durationMs,
-    },
-    null,
-    2,
-  )}\n`;
+function parseCompressImageCommand(
+  args: readonly string[],
+): ParsedCompressImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let quality: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--quality") {
+      quality = readQuality(readOptionValue(args, ++index, option));
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return { operation: "compress", inputPath, quality, outputPath, overwrite, replace };
 }
 
-export function createDefaultImageOutputPath(
-  outputDir: string,
-  now: number = Date.now(),
-): string {
-  return resolve(outputDir, `image-${now}.png`);
+function parseConvertImageCommand(
+  args: readonly string[],
+): ParsedConvertImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let format: SharpImageFormat | undefined;
+  let quality: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--to") {
+      format = readImageFormat(readOptionValue(args, ++index, option));
+    } else if (option === "--quality") {
+      quality = readQuality(readOptionValue(args, ++index, option));
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  if (!format) {
+    throw new CliUsageError("image convert requires --to");
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return {
+    operation: "convert",
+    inputPath,
+    format,
+    quality,
+    outputPath,
+    overwrite,
+    replace,
+  };
+}
+
+function parseResizeImageCommand(args: readonly string[]): ParsedResizeImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let width: number | undefined;
+  let height: number | undefined;
+  let fit: ImageResizeFit | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--width") {
+      width = readPositiveInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--height") {
+      height = readPositiveInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--fit") {
+      fit = readResizeFit(readOptionValue(args, ++index, option));
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  if (width === undefined && height === undefined) {
+    throw new CliUsageError("image resize requires --width or --height");
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return {
+    operation: "resize",
+    inputPath,
+    width,
+    height,
+    fit,
+    outputPath,
+    overwrite,
+    replace,
+  };
+}
+
+function parseCropImageCommand(args: readonly string[]): ParsedCropImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let left: number | undefined;
+  let top: number | undefined;
+  let width: number | undefined;
+  let height: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--left") {
+      left = readNonNegativeInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--top") {
+      top = readNonNegativeInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--width") {
+      width = readPositiveInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--height") {
+      height = readPositiveInteger(readOptionValue(args, ++index, option), option);
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  if (left === undefined || top === undefined || width === undefined || height === undefined) {
+    throw new CliUsageError(
+      "image crop requires --left, --top, --width, and --height",
+    );
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return {
+    operation: "crop",
+    inputPath,
+    left,
+    top,
+    width,
+    height,
+    outputPath,
+    overwrite,
+    replace,
+  };
+}
+
+function parseRotateImageCommand(args: readonly string[]): ParsedRotateImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let degrees: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let replace = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--degrees") {
+      degrees = readFiniteNumber(readOptionValue(args, ++index, option), option);
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--replace") {
+      replace = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  if (degrees === undefined) {
+    throw new CliUsageError("image rotate requires --degrees");
+  }
+
+  validateImageDestination(outputPath, overwrite, replace);
+  return {
+    operation: "rotate",
+    inputPath,
+    degrees,
+    outputPath,
+    overwrite,
+    replace,
+  };
+}
+
+function parseInspectImageCommand(args: readonly string[]): ParsedInspectImageCommand {
+  const inputPath = readRequiredPositional(args, 0, "image input path");
+  let json = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--json") {
+      json = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  return { operation: "inspect", inputPath, json };
 }
 
 async function readImageInputs(
@@ -190,6 +597,20 @@ async function readImageInputs(
   );
 }
 
+function validateImageDestination(
+  outputPath: string | undefined,
+  overwrite: boolean,
+  replace: boolean,
+): void {
+  if (outputPath !== undefined && replace) {
+    throw new CliUsageError("--out cannot be combined with --replace");
+  }
+
+  if (overwrite && outputPath === undefined) {
+    throw new CliUsageError("--force requires --out");
+  }
+}
+
 function readModel(value: string): VertexImageModel {
   if (!(vertexImageModels as readonly string[]).includes(value)) {
     throw new CliUsageError(`unknown Vertex image model: ${value}`);
@@ -208,6 +629,94 @@ function readAspectRatio(value: string): ImageAspectRatio {
   return value as ImageAspectRatio;
 }
 
+function readImageFormat(value: string): SharpImageFormat {
+  const normalized = value.toLowerCase() === "jpg" ? "jpeg" : value.toLowerCase();
+
+  if (!(sharpImageFormats as readonly string[]).includes(normalized)) {
+    throw new CliUsageError(
+      `--to must be one of: jpg, ${sharpImageFormats.join(", ")}`,
+    );
+  }
+
+  return normalized as SharpImageFormat;
+}
+
+function readResizeFit(value: string): ImageResizeFit {
+  if (!(imageResizeFits as readonly string[]).includes(value)) {
+    throw new CliUsageError(`--fit must be one of: ${imageResizeFits.join(", ")}`);
+  }
+
+  return value as ImageResizeFit;
+}
+
+function readQuality(value: string): number {
+  const quality = readInteger(value, "--quality");
+
+  if (quality < 1 || quality > 100) {
+    throw new CliUsageError("--quality must be an integer from 1 to 100");
+  }
+
+  return quality;
+}
+
+function readPositiveInteger(value: string, option: string): number {
+  const parsed = readInteger(value, option);
+
+  if (parsed <= 0) {
+    throw new CliUsageError(`${option} must be a positive integer`);
+  }
+
+  return parsed;
+}
+
+function readNonNegativeInteger(value: string, option: string): number {
+  const parsed = readInteger(value, option);
+
+  if (parsed < 0) {
+    throw new CliUsageError(`${option} must be a non-negative integer`);
+  }
+
+  return parsed;
+}
+
+function readInteger(value: string, option: string): number {
+  if (!/^-?\d+$/.test(value)) {
+    throw new CliUsageError(`${option} must be an integer`);
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isSafeInteger(parsed)) {
+    throw new CliUsageError(`${option} must be a safe integer`);
+  }
+
+  return parsed;
+}
+
+function readFiniteNumber(value: string, option: string): number {
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed)) {
+    throw new CliUsageError(`${option} must be a finite number`);
+  }
+
+  return parsed;
+}
+
+function readRequiredPositional(
+  args: readonly string[],
+  index: number,
+  label: string,
+): string {
+  const value = args[index];
+
+  if (!value || value.startsWith("--")) {
+    throw new CliUsageError(`${label} is required`);
+  }
+
+  return value;
+}
+
 function readOptionValue(
   args: readonly string[],
   index: number,
@@ -215,9 +724,23 @@ function readOptionValue(
 ): string {
   const value = args[index];
 
-  if (!value) {
+  if (!value || value.startsWith("--")) {
     throw new CliUsageError(`${option} requires a value`);
   }
 
   return value;
+}
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  const kib = bytes / 1024;
+
+  if (kib < 1024) {
+    return `${kib.toFixed(1)} KiB`;
+  }
+
+  return `${(kib / 1024).toFixed(1)} MiB`;
 }

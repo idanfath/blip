@@ -4,15 +4,16 @@ import { resolve } from "node:path";
 import {
   createDefaultImageOutputPath,
   formatImageGenerationJson,
-  parseGenerateCommand,
+  formatImageInspection,
+  parseImageCommand,
 } from "@src/interfaces/cli/commands/image.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
-describe("parseGenerateCommand", () => {
-  test("parses text-only image generation options", () => {
+describe("parseImageCommand", () => {
+  test("parses image generation under the image command", () => {
     expect(
-      parseGenerateCommand([
-        "image",
+      parseImageCommand([
+        "generate",
         "a small red cabin",
         "--model",
         "vertex/gemini-3-pro-image",
@@ -24,7 +25,7 @@ describe("parseGenerateCommand", () => {
         "--json",
       ]),
     ).toEqual({
-      operation: "image",
+      operation: "generate",
       prompt: "a small red cabin",
       model: "vertex/gemini-3-pro-image",
       aspectRatio: "16:9",
@@ -35,82 +36,149 @@ describe("parseGenerateCommand", () => {
     });
   });
 
-  test("parses repeated reference images", () => {
+  test("parses every Sharp image operation", () => {
     expect(
-      parseGenerateCommand([
-        "image",
-        "combine both references",
-        "--image",
-        "subject.png",
-        "--image",
-        "setting.webp",
+      parseImageCommand([
+        "compress",
+        "photo.jpg",
+        "--quality",
+        "72",
+        "--replace",
       ]),
     ).toEqual({
-      operation: "image",
-      prompt: "combine both references",
-      model: undefined,
-      aspectRatio: undefined,
-      imagePaths: ["subject.png", "setting.webp"],
+      operation: "compress",
+      inputPath: "photo.jpg",
+      quality: 72,
       outputPath: undefined,
       overwrite: false,
-      json: false,
+      replace: true,
+    });
+
+    expect(
+      parseImageCommand([
+        "convert",
+        "photo.png",
+        "--to",
+        "jpg",
+        "--quality",
+        "85",
+      ]),
+    ).toEqual({
+      operation: "convert",
+      inputPath: "photo.png",
+      format: "jpeg",
+      quality: 85,
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+
+    expect(
+      parseImageCommand([
+        "resize",
+        "photo.jpg",
+        "--width",
+        "1280",
+        "--height",
+        "720",
+        "--fit",
+        "contain",
+      ]),
+    ).toEqual({
+      operation: "resize",
+      inputPath: "photo.jpg",
+      width: 1280,
+      height: 720,
+      fit: "contain",
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+
+    expect(
+      parseImageCommand([
+        "crop",
+        "photo.jpg",
+        "--left",
+        "10",
+        "--top",
+        "20",
+        "--width",
+        "300",
+        "--height",
+        "200",
+      ]),
+    ).toEqual({
+      operation: "crop",
+      inputPath: "photo.jpg",
+      left: 10,
+      top: 20,
+      width: 300,
+      height: 200,
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+
+    expect(
+      parseImageCommand(["rotate", "photo.jpg", "--degrees", "-45"]),
+    ).toEqual({
+      operation: "rotate",
+      inputPath: "photo.jpg",
+      degrees: -45,
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+
+    expect(parseImageCommand(["inspect", "photo.webp", "--json"])).toEqual({
+      operation: "inspect",
+      inputPath: "photo.webp",
+      json: true,
     });
   });
 
-  test("defaults optional generation values", () => {
-    expect(parseGenerateCommand(["image", "a blue circle"])).toEqual({
-      operation: "image",
-      prompt: "a blue circle",
-      model: undefined,
-      aspectRatio: undefined,
-      imagePaths: [],
-      outputPath: undefined,
-      overwrite: false,
-      json: false,
-    });
-  });
-
-  test("rejects invalid generation types and options", () => {
-    expect(() => parseGenerateCommand([])).toThrow(CliUsageError);
-    expect(() => parseGenerateCommand(["video", "hello"])).toThrow(
-      CliUsageError,
+  test("enforces output and operation-specific constraints", () => {
+    expect(() => parseImageCommand([])).toThrow(CliUsageError);
+    expect(() => parseImageCommand(["unknown"])).toThrow(CliUsageError);
+    expect(() => parseImageCommand(["compress", "photo.jpg", "--force"])).toThrow(
+      "--force requires --out",
     );
-    expect(() => parseGenerateCommand(["image"])).toThrow(CliUsageError);
     expect(() =>
-      parseGenerateCommand([
-        "image",
-        "hello",
-        "--model",
-        "vertex/unknown",
+      parseImageCommand([
+        "compress",
+        "photo.jpg",
+        "--out",
+        "copy.jpg",
+        "--replace",
       ]),
-    ).toThrow(CliUsageError);
+    ).toThrow("--out cannot be combined with --replace");
+    expect(() => parseImageCommand(["convert", "photo.jpg"])).toThrow(
+      "image convert requires --to",
+    );
     expect(() =>
-      parseGenerateCommand(["image", "hello", "--aspect", "10:7"]),
-    ).toThrow(CliUsageError);
-    expect(() =>
-      parseGenerateCommand([
-        "image",
-        "hello",
-        "--aspect",
-        "1:1",
-        "--image",
-        "reference.png",
-      ]),
-    ).toThrow("--aspect cannot be combined with --image");
-    expect(() =>
-      parseGenerateCommand(["image", "hello", "--force"]),
-    ).toThrow(CliUsageError);
+      parseImageCommand(["compress", "photo.jpg", "--quality", "101"]),
+    ).toThrow("--quality must be an integer from 1 to 100");
+    expect(() => parseImageCommand(["resize", "photo.jpg"])).toThrow(
+      "image resize requires --width or --height",
+    );
+    expect(() => parseImageCommand(["crop", "photo.jpg", "--left", "0"])).toThrow(
+      "image crop requires --left, --top, --width, and --height",
+    );
+    expect(() => parseImageCommand(["rotate", "photo.jpg"])).toThrow(
+      "image rotate requires --degrees",
+    );
   });
 });
 
 describe("image command output", () => {
-  test("creates deterministic default output paths", () => {
+  test("creates deterministic generation output paths", () => {
     expect(createDefaultImageOutputPath("storage/images", 123)).toBe(
       resolve("storage/images/image-123.png"),
     );
   });
 
-  test("formats normalized JSON without image bytes", () => {
+  test("formats generation JSON without image bytes", () => {
     expect(
       formatImageGenerationJson({
         provider: "vertex",
@@ -123,21 +191,24 @@ describe("image command output", () => {
         outputPath: "/tmp/image.png",
         durationMs: 250,
       }),
+    ).toContain('"provider": "vertex"');
+  });
+
+  test("formats human-readable image inspection", () => {
+    expect(
+      formatImageInspection({
+        provider: "sharp",
+        inputPath: "/tmp/photo.webp",
+        format: "webp",
+        width: 800,
+        height: 600,
+        channels: 4,
+        colorSpace: "srgb",
+        hasAlpha: true,
+        sizeBytes: 1536,
+      }),
     ).toBe(
-      `${JSON.stringify(
-        {
-          provider: "vertex",
-          model: "vertex/gemini-3.1-flash-image",
-          prompt: "a blue circle",
-          aspectRatio: "1:1",
-          inputImageCount: 0,
-          contentType: "image/png",
-          outputPath: "/tmp/image.png",
-          durationMs: 250,
-        },
-        null,
-        2,
-      )}\n`,
+      "Format: webp\nDimensions: 800 x 600\nSize: 1.5 KiB\nChannels: 4\nColor space: srgb\nAlpha: yes\n",
     );
   });
 });

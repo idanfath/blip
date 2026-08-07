@@ -1,6 +1,6 @@
 import { doctorHelp } from "../commands/doctor.help.ts";
 import { downloadHelp } from "../commands/download.help.ts";
-import { generateHelp } from "../commands/image.help.ts";
+import { imageHelp } from "../commands/image.help.ts";
 import { newsHelp } from "../commands/news.help.ts";
 import { notifyHelp } from "../commands/notify.help.ts";
 import { qrHelp } from "../commands/qr.help.ts";
@@ -20,7 +20,7 @@ export const rootCommandSpec: CliCommandSpec = {
   subcommands: [
     doctorHelp,
     downloadHelp,
-    generateHelp,
+    imageHelp,
     newsHelp,
     notifyHelp,
     qrHelp,

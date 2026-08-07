@@ -167,7 +167,34 @@ Supported inputs are PNG, JPEG, WebP, HEIC, and HEIF. Requests may contain up to
 
 Both verified routes return exactly one base64 PNG. Blip decodes and validates the PNG signature, returns the image as a Blob, and optionally persists it through the shared exclusive output-file helper. Supported models are the three configured Vertex Gemini aliases: `vertex/gemini-3-pro-image`, `vertex/gemini-3.1-flash-image`, and `vertex/gemini-3.1-flash-lite-image`. Blip exposes only aspect ratios shared by all three documented models for text-only requests. The gateway ignores `n`, accepted `seed` values were not deterministic, and the deployed generation endpoint rejects `image_size`, `temperature`, and `top_p`; none of those fields are part of the public contract.
 
-No `ImageService` exists while one provider and one public operation exist. Masks, explicit reference roles, multiple outputs, output-format selection, and automatic conversion remain deferred. The CLI groups generative media under `blip generate`, exposing `blip generate image <prompt>` now and leaving room for later video or music subcommands without changing the library's capability-oriented `blip.image.generate()` API.
+No `ImageService` exists while one provider and one public operation exist. Masks, explicit reference roles, multiple outputs, and generation output-format selection remain deferred. The CLI groups image actions under `blip image`, exposing generation as `blip image generate <prompt>` without changing the library's capability-oriented `blip.image.generate()` API.
+
+### Media processing provider
+
+Deterministic local media transformations live under the separate `mediaProcessor` capability. The first provider is `SharpProvider`, exposed directly because there is only one implementation and no provider coordination yet:
+
+```ts
+await blip.mediaProcessor.compress({ inputPath: "photo.jpg", quality: 75 });
+await blip.mediaProcessor.convert({ inputPath: "photo.png", format: "webp" });
+await blip.mediaProcessor.resize({ inputPath: "photo.jpg", width: 1280 });
+await blip.mediaProcessor.crop({
+  inputPath: "photo.jpg",
+  left: 100,
+  top: 50,
+  width: 500,
+  height: 500,
+});
+await blip.mediaProcessor.rotate({ inputPath: "photo.jpg", degrees: 90 });
+await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
+```
+
+Sharp supports the initial JPEG, PNG, WebP, AVIF, and TIFF transformation surface. Each operation has a narrow capability interface rather than one oversized provider contract. A future provider may implement only the operations it actually supports; a `MediaProcessorService` should be introduced only when real provider selection or coordination exists.
+
+Transform commands create derived sibling files by default. `--out <path>` selects an explicit destination, `--force` is valid only with `--out` and permits overwriting that destination, and `--replace` replaces the source artifact after a successful transform and cannot be combined with `--out`. Same-format replacement writes a temporary sibling and renames it over the source only after Sharp succeeds. Format conversion with `--replace` writes the target extension first and then removes the old source, refusing to overwrite an existing target.
+
+The CLI is organized by media type rather than mirroring internal service folders: `blip image compress`, `convert`, `resize`, `crop`, `rotate`, and `inspect` all call `blip.mediaProcessor`, while `blip image generate` continues to call `blip.image`. This keeps user-facing image actions together without coupling AI generation to deterministic image transformation internally.
+
+Sharp is loaded lazily so unrelated commands do not initialize native image processing. `scripts/build.ts` replaces Sharp's indirect platform binding loader only for the compiled executable, embeds the current platform's native addon and libvips asset, and materializes them under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/<version>/<platform>/` before the first Sharp operation. This preserves the single-file `dist/blip` and user installation while giving the operating-system dynamic loader real filesystem paths for Sharp's native dependencies. Source and test execution continue to use Sharp's normal package loader.
 
 ### Search providers
 
@@ -453,7 +480,7 @@ Translation has no credential or provider-selection setting. `BLIP_GOOGLE_TRANSL
 
 ## User installation
 
-`scripts/install.ts` copies the compiled executable to `~/.local/bin/blip`. Shared installation code records ownership under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json` so source scripts and the installed CLI use the same removal rules.
+`scripts/build.ts` compiles the executable to `dist/blip` and embeds the platform-specific Sharp native runtime used by image processing. `scripts/install.ts` copies that executable to `~/.local/bin/blip`. Shared installation code records ownership under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json` so source scripts and the installed CLI use the same removal rules.
 
 `blip uninstall` removes only the recorded binary, manifest, and supported completion paths. Manifest paths are validated against exact Blip-owned locations before deletion. Configuration, credentials, SQLite data, caches, downloads, and generated output are preserved. System-wide installation and package-manager ownership remain outside the current installer.
 

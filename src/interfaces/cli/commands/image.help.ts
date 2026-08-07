@@ -4,13 +4,35 @@ import {
   maxImageInputs,
   vertexImageModels,
 } from "@src/services/image/index.ts";
+import {
+  imageResizeFits,
+  sharpImageFormats,
+} from "@src/services/media-processor/index.ts";
 
-import type { CliCommandSpec } from "../help/types.ts";
+import type { CliCommandSpec, CliOptionSpec } from "../help/types.ts";
 
-const generateImageHelp: CliCommandSpec = {
-  name: "image",
+const destinationOptions: readonly CliOptionSpec[] = [
+  {
+    flags: ["--out"],
+    valueName: "path",
+    description: "Write to an explicit output path",
+  },
+  {
+    flags: ["--force"],
+    description: "Overwrite an existing --out destination",
+    notes: ["Requires --out"],
+  },
+  {
+    flags: ["--replace"],
+    description: "Replace the source image after a successful transform",
+    notes: ["Cannot be combined with --out"],
+  },
+];
+
+const generateHelp: CliCommandSpec = {
+  name: "generate",
   summary: "Generate one PNG from text and optional reference images",
-  usage: ["blip generate image <prompt> [options]"],
+  usage: ["blip image generate <prompt> [options]"],
   arguments: [
     {
       name: "prompt",
@@ -52,7 +74,7 @@ const generateImageHelp: CliCommandSpec = {
     },
     {
       flags: ["--force"],
-      description: "Replace an existing output file",
+      description: "Overwrite an existing --out destination",
       notes: ["Requires --out"],
     },
     {
@@ -68,23 +90,169 @@ const generateImageHelp: CliCommandSpec = {
   examples: [
     {
       command:
-        'blip generate image "A small red cabin in a snowy forest" --aspect 16:9',
+        'blip image generate "A small red cabin in a snowy forest" --aspect 16:9',
     },
     {
       command:
-        'blip generate image "Place this product in a modern studio" --image product.png',
-    },
-    {
-      command:
-        'blip generate image "Combine both references into one composition" --image subject.png --image setting.png --json',
+        'blip image generate "Place this product in a modern studio" --image product.png',
     },
   ],
 };
 
-export const generateHelp: CliCommandSpec = {
-  name: "generate",
-  summary: "Generate media through configured AI providers",
-  usage: ["blip generate <type> [options]"],
+const compressHelp: CliCommandSpec = {
+  name: "compress",
+  summary: "Re-encode an image with Sharp to reduce file size",
+  usage: ["blip image compress <file> [options]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--quality"],
+      valueName: "1-100",
+      description: "Set output quality",
+      notes: ["PNG quality enables palette quantization"],
+    },
+    ...destinationOptions,
+  ],
+  examples: [
+    { command: "blip image compress photo.jpg --quality 75" },
+    { command: "blip image compress photo.webp --replace" },
+  ],
+};
+
+const convertHelp: CliCommandSpec = {
+  name: "convert",
+  summary: "Convert an image to another Sharp output format",
+  usage: ["blip image convert <file> --to <format> [options]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--to"],
+      valueName: "format",
+      description: "Select the output image format",
+      choices: ["jpg", ...sharpImageFormats],
+    },
+    {
+      flags: ["--quality"],
+      valueName: "1-100",
+      description: "Set output quality when supported by the target format",
+    },
+    ...destinationOptions,
+  ],
+  notes: [
+    "Without --out, conversion uses the source basename with the target extension.",
+    "With --replace, successful format conversion removes the original source file.",
+  ],
+  examples: [
+    { command: "blip image convert photo.png --to webp" },
+    { command: "blip image convert photo.png --to avif --quality 60 --replace" },
+  ],
+};
+
+const resizeHelp: CliCommandSpec = {
+  name: "resize",
+  summary: "Resize an image with Sharp",
+  usage: ["blip image resize <file> (--width <px> | --height <px>) [options]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--width"],
+      valueName: "pixels",
+      description: "Set the output width",
+    },
+    {
+      flags: ["--height"],
+      valueName: "pixels",
+      description: "Set the output height",
+    },
+    {
+      flags: ["--fit"],
+      valueName: "mode",
+      description: "Choose how both target dimensions are fitted",
+      choices: imageResizeFits,
+      defaultValue: "cover",
+    },
+    ...destinationOptions,
+  ],
+  notes: ["Supplying one dimension preserves the input aspect ratio."],
+  examples: [
+    { command: "blip image resize photo.jpg --width 1280" },
+    {
+      command:
+        "blip image resize photo.jpg --width 1280 --height 720 --fit contain",
+    },
+  ],
+};
+
+const cropHelp: CliCommandSpec = {
+  name: "crop",
+  summary: "Extract a rectangular region from an image",
+  usage: [
+    "blip image crop <file> --left <px> --top <px> --width <px> --height <px> [options]",
+  ],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    { flags: ["--left"], valueName: "pixels", description: "Left crop offset" },
+    { flags: ["--top"], valueName: "pixels", description: "Top crop offset" },
+    { flags: ["--width"], valueName: "pixels", description: "Crop width" },
+    { flags: ["--height"], valueName: "pixels", description: "Crop height" },
+    ...destinationOptions,
+  ],
+  examples: [
+    {
+      command:
+        "blip image crop photo.jpg --left 100 --top 50 --width 500 --height 500",
+    },
+  ],
+};
+
+const rotateHelp: CliCommandSpec = {
+  name: "rotate",
+  summary: "Rotate an image by an angle",
+  usage: ["blip image rotate <file> --degrees <number> [options]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--degrees"],
+      valueName: "number",
+      description: "Rotate clockwise by this many degrees; negatives are allowed",
+    },
+    ...destinationOptions,
+  ],
+  examples: [
+    { command: "blip image rotate photo.jpg --degrees 90" },
+    { command: "blip image rotate photo.jpg --degrees -45 --replace" },
+  ],
+};
+
+const inspectHelp: CliCommandSpec = {
+  name: "inspect",
+  summary: "Read normalized image metadata with Sharp",
+  usage: ["blip image inspect <file> [--json]"],
+  arguments: [{ name: "file", description: "Source image path" }],
+  options: [
+    {
+      flags: ["--json"],
+      description: "Print normalized image metadata as JSON",
+    },
+  ],
+  examples: [
+    { command: "blip image inspect photo.jpg" },
+    { command: "blip image inspect photo.webp --json" },
+  ],
+};
+
+export const imageHelp: CliCommandSpec = {
+  name: "image",
+  summary: "Generate, transform, and inspect images",
+  usage: ["blip image <operation> [options]"],
   runnable: false,
-  subcommands: [generateImageHelp],
+  subcommands: [
+    generateHelp,
+    compressHelp,
+    convertHelp,
+    resizeHelp,
+    cropHelp,
+    rotateHelp,
+    inspectHelp,
+  ],
 };

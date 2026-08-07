@@ -9,6 +9,7 @@ export type {
 export * from "./services/audio-player/index.ts";
 export * from "./services/image/index.ts";
 export * from "./services/media-downloader/index.ts";
+export * from "./services/media-processor/index.ts";
 export * from "./services/news/index.ts";
 export * from "./services/notifier/index.ts";
 export * from "./services/qr/index.ts";

@@ -44,7 +44,7 @@ Build without installing:
 bun run build
 ```
 
-The compiled executable is written to `dist/blip`. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
+The compiled executable is written to `dist/blip`. Sharp's platform-native addon and libvips runtime are embedded in that executable and are materialized lazily under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/` only when image processing is first used. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, and `ffplay` remain separate runtime dependencies.
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 
@@ -83,13 +83,13 @@ Configure Bifrost with `BLIP_BIFROST_API_KEY`. Blip defaults to the supplied gat
 Generate one PNG from text:
 
 ```bash
-bun run blip generate image "A small red cabin in a snowy forest"
+bun run blip image generate "A small red cabin in a snowy forest"
 ```
 
 Select a model and aspect ratio for text-only generation:
 
 ```bash
-bun run blip generate image "A geometric blue poster" \
+bun run blip image generate "A geometric blue poster" \
   --model vertex/gemini-3-pro-image \
   --aspect 16:9
 ```
@@ -97,10 +97,10 @@ bun run blip generate image "A geometric blue poster" \
 Use one or several reference images while keeping the same generate operation:
 
 ```bash
-bun run blip generate image "Place this product in a modern studio" \
+bun run blip image generate "Place this product in a modern studio" \
   --image product.png
 
-bun run blip generate image "Combine the subject and setting" \
+bun run blip image generate "Combine the subject and setting" \
   --image subject.png \
   --image setting.webp
 ```
@@ -108,7 +108,7 @@ bun run blip generate image "Combine the subject and setting" \
 Write to an explicit path and print normalized metadata:
 
 ```bash
-bun run blip generate image "A minimal botanical illustration" \
+bun run blip image generate "A minimal botanical illustration" \
   --out storage/images/botanical.png \
   --json
 ```
@@ -133,6 +133,43 @@ const generated = await blip.image.generate({
 
 await Bun.write("composition.png", generated.image);
 ```
+
+## Image processing
+
+Blip uses Sharp for local deterministic image processing. The initial media-processor surface supports JPEG, PNG, WebP, AVIF, and TIFF through the image-oriented CLI namespace:
+
+```bash
+bun run blip image compress photo.jpg --quality 75
+bun run blip image convert photo.png --to webp
+bun run blip image resize photo.jpg --width 1280
+bun run blip image crop photo.jpg --left 100 --top 50 --width 500 --height 500
+bun run blip image rotate photo.jpg --degrees 90
+bun run blip image inspect photo.jpg
+bun run blip image inspect photo.jpg --json
+```
+
+Transform commands create a derived sibling file by default, such as `photo-compressed.jpg`, `photo-resized.jpg`, or `photo-rotated.jpg`. Conversion uses the target extension, such as `photo.png` to `photo.webp`.
+
+Use `--out <path>` for an explicit destination. Existing explicit destinations are preserved unless `--force` is also supplied. Use `--replace` instead of `--out` to replace the source artifact after a successful transformation. Same-format replacement writes a temporary sibling first, then renames it over the source. Format conversion with `--replace` writes the new extension first and removes the old source only after the conversion succeeds.
+
+The library exposes the same operations under `blip.mediaProcessor`:
+
+```ts
+await blip.mediaProcessor.compress({ inputPath: "photo.jpg", quality: 75 });
+await blip.mediaProcessor.convert({ inputPath: "photo.png", format: "webp" });
+await blip.mediaProcessor.resize({ inputPath: "photo.jpg", width: 1280 });
+await blip.mediaProcessor.crop({
+  inputPath: "photo.jpg",
+  left: 100,
+  top: 50,
+  width: 500,
+  height: 500,
+});
+await blip.mediaProcessor.rotate({ inputPath: "photo.jpg", degrees: 90 });
+await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
+```
+
+`resize` accepts `cover`, `contain`, `fill`, `inside`, or `outside` when both target dimensions are present. `compress` and `convert` accept quality values from 1 through 100. PNG quality enables Sharp's palette quantization; compression without an explicit PNG quality uses lossless zlib compression.
 
 ## Search
 
@@ -873,7 +910,7 @@ BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
-BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1
+BLIP_BIFROST_BASE_URL            Bifrost API root,
 BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
 BLIP_IMAGE_OUTPUT_DIR            default image directory, default: current working directory
 BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model

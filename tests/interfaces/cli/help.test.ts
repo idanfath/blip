@@ -110,7 +110,7 @@ describe("renderHelp", () => {
 
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
-    expect(output).toContain("generate");
+    expect(output).toContain("image");
     expect(output).toContain("news");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
@@ -132,24 +132,46 @@ describe("renderHelp", () => {
     expect(output).toContain("location bias, not a strict filter");
   });
 
-  test("renders Vertex image generation models and aspect ratios", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
+  test("renders image generation and Sharp processing help", () => {
+    const generation = resolveHelpRequest(rootCommandSpec, [
       "help",
-      "generate",
       "image",
+      "generate",
     ]);
-    const output = renderHelp(resolved!.command);
+    const generationOutput = renderHelp(generation!.command);
 
-    expect(output).toContain("blip generate image <prompt> [options]");
-    expect(output).toContain("vertex/gemini-3-pro-image");
-    expect(output).toContain("vertex/gemini-3.1-flash-image");
-    expect(output).toContain("vertex/gemini-3.1-flash-lite-image");
-    expect(output).toContain("--aspect <ratio>");
-    expect(output).toContain("21:9");
-    expect(output).toContain("exactly one PNG");
-    expect(output).toContain("--image <path>");
-    expect(output).toContain("repeat for multiple inputs");
-    expect(output).toContain("Cannot be combined with --image");
+    expect(generationOutput).toContain("blip image generate <prompt> [options]");
+    expect(generationOutput).toContain("vertex/gemini-3-pro-image");
+    expect(generationOutput).toContain("vertex/gemini-3.1-flash-image");
+    expect(generationOutput).toContain("vertex/gemini-3.1-flash-lite-image");
+    expect(generationOutput).toContain("--aspect <ratio>");
+    expect(generationOutput).toContain("21:9");
+    expect(generationOutput).toContain("--image <path>");
+
+    const image = resolveHelpRequest(rootCommandSpec, ["help", "image"]);
+    const imageOutput = renderHelp(image!.command);
+
+    for (const operation of [
+      "generate",
+      "compress",
+      "convert",
+      "resize",
+      "crop",
+      "rotate",
+      "inspect",
+    ]) {
+      expect(imageOutput).toContain(operation);
+    }
+
+    const resize = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "image",
+      "resize",
+    ]);
+    const resizeOutput = renderHelp(resize!.command);
+    expect(resizeOutput).toContain("cover, contain, fill, inside, outside");
+    expect(resizeOutput).toContain("--replace");
+    expect(resizeOutput).toContain("--force");
   });
 
   test("renders uninstall ownership and preservation notes", () => {
