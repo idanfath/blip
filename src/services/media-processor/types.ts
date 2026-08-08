@@ -29,6 +29,10 @@ export const rembgModels = [
 ] as const;
 export type RembgModel = (typeof rembgModels)[number];
 
+export const backgroundRemovalProviders = ["rembg", "removebg"] as const;
+export type BackgroundRemovalProvider =
+  (typeof backgroundRemovalProviders)[number];
+
 type ImageTransformDestination = {
   outputPath?: string;
   overwrite?: boolean;
@@ -72,8 +76,14 @@ export type InspectImageRequest = {
 
 export type RemoveImageBackgroundRequest = ImageTransformDestination & {
   inputPath: string;
+  provider?: BackgroundRemovalProvider;
   model?: RembgModel;
 };
+
+export type ProviderRemoveImageBackgroundRequest = Omit<
+  RemoveImageBackgroundRequest,
+  "provider"
+>;
 
 export type ImageTransformOperation =
   | "compress"
@@ -110,7 +120,7 @@ export type InspectImageResult = {
 };
 
 export type RemoveImageBackgroundResult = {
-  provider: "rembg";
+  provider: BackgroundRemovalProvider;
   operation: "removeBackground";
   inputPath: string;
   outputPath: string;
@@ -155,6 +165,6 @@ export interface ImageInspector {
 
 export interface ImageBackgroundRemover {
   removeBackground(
-    request: RemoveImageBackgroundRequest,
+    request: ProviderRemoveImageBackgroundRequest,
   ): Promise<RemoveImageBackgroundResult>;
 }

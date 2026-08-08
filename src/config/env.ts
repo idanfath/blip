@@ -4,6 +4,10 @@ import {
   type VertexImageModel,
 } from "@src/services/image/index.ts";
 import {
+  backgroundRemovalProviders,
+  type BackgroundRemovalProvider,
+} from "@src/services/media-processor/index.ts";
+import {
   newsProviders,
   type NewsProvider,
 } from "@src/services/news/index.ts";
@@ -41,6 +45,7 @@ export type ParsedEnvironment = {
   aria2cTimeoutMs?: number;
   bifrostApiKey?: string;
   bifrostBaseUrl?: string;
+  backgroundRemovalProvider?: BackgroundRemovalProvider;
   currentsApiKey?: string;
   currentsTimeoutMs?: number;
   databaseBusyTimeoutMs?: number;
@@ -73,6 +78,8 @@ export type ParsedEnvironment = {
   newsProvider?: NewsProvider;
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
+  removeBgApiKey?: string;
+  removeBgTimeoutMs?: number;
   gnewsApiKey?: string;
   gnewsTimeoutMs?: number;
   searchProvider?: SearchProvider;
@@ -118,6 +125,9 @@ export function readEnvironment(
     bifrostApiKey: readOptionalString(environment.BLIP_BIFROST_API_KEY),
     bifrostBaseUrl: readOptionalBifrostBaseUrl(
       environment.BLIP_BIFROST_BASE_URL,
+    ),
+    backgroundRemovalProvider: readOptionalBackgroundRemovalProvider(
+      environment.BLIP_BACKGROUND_REMOVAL_PROVIDER,
     ),
     currentsApiKey: readOptionalString(environment.BLIP_CURRENTS_API_KEY),
     currentsTimeoutMs: readOptionalPositiveInteger(
@@ -207,6 +217,11 @@ export function readEnvironment(
     newsDataTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_NEWSDATA_TIMEOUT_MS,
       "BLIP_NEWSDATA_TIMEOUT_MS",
+    ),
+    removeBgApiKey: readOptionalString(environment.BLIP_REMOVEBG_API_KEY),
+    removeBgTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_REMOVEBG_TIMEOUT_MS,
+      "BLIP_REMOVEBG_TIMEOUT_MS",
     ),
     gnewsApiKey: readOptionalString(environment.BLIP_GNEWS_API_KEY),
     gnewsTimeoutMs: readOptionalPositiveInteger(
@@ -349,6 +364,24 @@ function readOptionalSearchProvider(
   }
 
   return normalized as SearchProvider;
+}
+
+function readOptionalBackgroundRemovalProvider(
+  value: string | undefined,
+): BackgroundRemovalProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(backgroundRemovalProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_BACKGROUND_REMOVAL_PROVIDER must be one of: ${backgroundRemovalProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as BackgroundRemovalProvider;
 }
 
 function readOptionalSpeechToTextProvider(

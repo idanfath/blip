@@ -171,7 +171,7 @@ No `ImageService` exists while one provider and one public operation exist. Mask
 
 ### Media processing providers
 
-Deterministic local media transformations live under the separate `mediaProcessor` capability. `MediaProcessorService` now coordinates operation-specific providers: Sharp handles deterministic image transforms and inspection, while rembg handles background removal:
+Deterministic local media transformations live under the separate `mediaProcessor` capability. `MediaProcessorService` coordinates operation-specific providers: Sharp handles deterministic image transforms and inspection, while local rembg and the remove.bg API implement background removal:
 
 ```ts
 await blip.mediaProcessor.compress({ inputPath: "photo.jpg", quality: 75 });
@@ -187,20 +187,22 @@ await blip.mediaProcessor.crop({
 await blip.mediaProcessor.rotate({ inputPath: "photo.jpg", degrees: 90 });
 await blip.mediaProcessor.removeBackground({
   inputPath: "portrait.jpg",
-  model: "birefnet-portrait",
+  provider: "removebg",
 });
 await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
 ```
 
-Sharp supports the JPEG, PNG, WebP, AVIF, and TIFF transformation surface. `RembgProvider` implements only the `ImageBackgroundRemover` contract. `MediaProcessorService` preserves narrow operation interfaces and routes each operation to the provider that implements it instead of forcing Sharp and rembg into one oversized provider contract. The service exposes the concrete capability handles as `mediaProcessor.sharp` and `mediaProcessor.rembg`, matching the project's existing service/provider pattern and leaving room for provider selection when a future operation gains overlapping implementations.
+Sharp supports the JPEG, PNG, WebP, AVIF, and TIFF transformation surface. `RembgProvider` and `RemoveBgProvider` implement the narrow `ImageBackgroundRemover` contract. `MediaProcessorService` exposes `mediaProcessor.sharp`, `mediaProcessor.rembg`, and `mediaProcessor.removebg`, routes Sharp-only operations directly, and selects background removal through an explicit request provider, `BLIP_BACKGROUND_REMOVAL_PROVIDER`, or the sole usable provider. Ambiguous or unavailable selection fails before provider execution. Provider failure never triggers fallback.
 
-Transform commands create derived sibling files by default. `--out <path>` selects an explicit destination, `--force` is valid only with `--out` and permits overwriting that destination, and `--replace` replaces the source artifact after a successful transform and cannot be combined with `--out`. Same-format replacement writes a temporary sibling and renames it over the source only after processing succeeds. Format-changing replacement writes the target extension first and then removes the old source, refusing to overwrite an existing target. rembg always targets PNG; `image rmbg photo.jpg --replace` therefore writes `photo.png` successfully before deleting `photo.jpg`.
+Transform commands create derived sibling files by default. `--out <path>` selects an explicit destination, `--force` is valid only with `--out` and permits overwriting that destination, and `--replace` replaces the source artifact after a successful transform and cannot be combined with `--out`. Same-format replacement writes a temporary sibling and renames it over the source only after processing succeeds. Format-changing replacement writes the target extension first and then removes the old source, refusing to overwrite an existing target. Both background removal providers always target PNG; `image rmbg photo.jpg --replace` therefore writes `photo.png` successfully before deleting `photo.jpg`.
 
 The CLI is organized by media type rather than mirroring internal service folders: `blip image compress`, `convert`, `resize`, `crop`, `rotate`, `rmbg`, and `inspect` all call `blip.mediaProcessor`, while `blip image generate` continues to call `blip.image`. This keeps user-facing image actions together without coupling AI generation to deterministic image transformation internally. The library keeps the semantic method name `removeBackground()` even though the compact CLI command is `image rmbg`.
 
 Sharp is loaded lazily so unrelated commands do not initialize native image processing. `scripts/build.ts` replaces Sharp's indirect platform binding loader only for the compiled executable, embeds the current platform's native addon and libvips asset, and materializes them under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/<version>/<platform>/` before the first Sharp operation. This preserves the single-file `dist/blip` and user installation while giving the operating-system dynamic loader real filesystem paths for Sharp's native dependencies. Source and test execution continue to use Sharp's normal package loader.
 
 rembg remains an external executable rather than being embedded into Blip. `RembgProvider` invokes the single-file `rembg i` operation with structured arguments, optionally passes a validated model name, and verifies that the temporary output is a PNG before committing it to the requested destination. The upstream default model is left unspecified so rembg owns that default. Upstream also owns ONNX model downloads and storage; Blip does not manage `U2NET_HOME` or delete rembg model data. `blip doctor` reports rembg as an optional local dependency.
+
+`RemoveBgProvider` sends one multipart request to the remove.bg API with `image_file`, `size=auto`, `format=png`, and the configured API key header. It accepts only local files through the shared operation contract, exposes no remove.bg-specific styling controls, performs no retries, and returns no upstream response bodies in errors. PNG output inherits remove.bg's 10-megapixel limit. Shared background-removal output helpers own input and destination validation, PNG verification, temporary files, and atomic replacement for both providers.
 
 ### Search providers
 

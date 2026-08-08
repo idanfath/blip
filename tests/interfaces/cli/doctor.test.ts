@@ -12,6 +12,7 @@ describe("diagnoseCredentials", () => {
 
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "image", status: "warning" },
+      { name: "background-removal", status: "warning" },
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
       { name: "speech-to-text", status: "warning" },
@@ -80,6 +81,25 @@ describe("diagnoseCredentials", () => {
       ],
     });
     expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
+  });
+
+  test("validates remove.bg background removal configuration", () => {
+    const missing = diagnoseCredentials(
+      createAppConfig({ BLIP_BACKGROUND_REMOVAL_PROVIDER: "removebg" }),
+    ).find(({ name }) => name === "background-removal");
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_BACKGROUND_REMOVAL_PROVIDER: "removebg",
+        BLIP_REMOVEBG_API_KEY: "private-key",
+      }),
+    ).find(({ name }) => name === "background-removal");
+
+    expect(missing).toMatchObject({
+      status: "failed",
+      message: "default remove.bg provider is missing its API key",
+    });
+    expect(configured).toMatchObject({ status: "ok" });
+    expect(JSON.stringify(configured)).not.toContain("private-key");
   });
 
   test("validates Deepgram text-to-speech configuration", () => {

@@ -1,10 +1,21 @@
+export {
+  defaultRemoveBgConfig,
+  type MediaProcessorConfig,
+  type RemoveBgConfig,
+} from "./config.ts";
+export { RemoveBgProvider } from "./providers/removebg.ts";
 export { RembgProvider } from "./providers/rembg.ts";
 export { SharpProvider } from "./providers/sharp.ts";
-export { MediaProcessorService } from "./service.ts";
 export {
+  MediaProcessorService,
+  selectBackgroundRemovalProvider,
+} from "./service.ts";
+export {
+  backgroundRemovalProviders,
   imageResizeFits,
   rembgModels,
   sharpImageFormats,
+  type BackgroundRemovalProvider,
   type CompressImageRequest,
   type ConvertImageRequest,
   type CropImageRequest,
@@ -22,6 +33,7 @@ export {
   type InspectImageResult,
   type RembgDiagnostic,
   type RembgModel,
+  type ProviderRemoveImageBackgroundRequest,
   type RemoveImageBackgroundRequest,
   type RemoveImageBackgroundResult,
   type ResizeImageRequest,

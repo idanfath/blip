@@ -9,6 +9,7 @@ import {
 } from "@src/services/media-downloader/index.ts";
 import {
   MediaProcessorService,
+  RemoveBgProvider,
   RembgProvider,
   SharpProvider,
 } from "@src/services/media-processor/index.ts";
@@ -58,7 +59,13 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   );
   const sharp = new SharpProvider();
   const rembg = new RembgProvider();
-  const mediaProcessor = new MediaProcessorService(sharp, rembg);
+  const removebg = new RemoveBgProvider(config.mediaProcessor.removebg);
+  const mediaProcessor = new MediaProcessorService(
+    sharp,
+    rembg,
+    removebg,
+    config.mediaProcessor.defaultBackgroundRemovalProvider,
+  );
   const gnews = new GNewsProvider(config.news.gnews);
   const currents = new CurrentsProvider(config.news.currents);
   const newsdata = new NewsDataProvider(config.news.newsdata);

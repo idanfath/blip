@@ -135,6 +135,8 @@ describe("parseImageCommand", () => {
       parseImageCommand([
         "rmbg",
         "portrait.jpg",
+        "--provider",
+        "rembg",
         "--model",
         "birefnet-portrait",
         "--out",
@@ -144,9 +146,27 @@ describe("parseImageCommand", () => {
     ).toEqual({
       operation: "rmbg",
       inputPath: "portrait.jpg",
+      provider: "rembg",
       model: "birefnet-portrait",
       outputPath: "portrait-cutout.png",
       overwrite: true,
+      replace: false,
+    });
+
+    expect(
+      parseImageCommand([
+        "rmbg",
+        "portrait.jpg",
+        "--provider",
+        "removebg",
+      ]),
+    ).toEqual({
+      operation: "rmbg",
+      inputPath: "portrait.jpg",
+      provider: "removebg",
+      model: undefined,
+      outputPath: undefined,
+      overwrite: false,
       replace: false,
     });
 
@@ -178,6 +198,19 @@ describe("parseImageCommand", () => {
     expect(() =>
       parseImageCommand(["compress", "photo.jpg", "--quality", "101"]),
     ).toThrow("--quality must be an integer from 1 to 100");
+    expect(() =>
+      parseImageCommand([
+        "rmbg",
+        "photo.jpg",
+        "--provider",
+        "removebg",
+        "--model",
+        "u2net",
+      ]),
+    ).toThrow("--model requires --provider rembg");
+    expect(() =>
+      parseImageCommand(["rmbg", "photo.jpg", "--provider", "unknown"]),
+    ).toThrow("--provider must be one of: rembg, removebg");
     expect(() => parseImageCommand(["resize", "photo.jpg"])).toThrow(
       "image resize requires --width or --height",
     );

@@ -20,6 +20,10 @@ import {
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import {
+  defaultRemoveBgConfig,
+  type MediaProcessorConfig,
+} from "@src/services/media-processor/index.ts";
+import {
   defaultCurrentsConfig,
   defaultGNewsConfig,
   defaultNewsDataConfig,
@@ -67,6 +71,7 @@ export type AppConfig = {
     instaloader: InstaloaderConfig;
     ytDlp: YtDlpConfig;
   };
+  mediaProcessor: MediaProcessorConfig;
   news: NewsConfig;
   notifier: {
     discord: DiscordWebhookConfig;
@@ -134,6 +139,16 @@ export function createAppConfig(environment?: Environment): AppConfig {
         cookiesFile: parsed.ytDlpCookiesFile,
         downloadDir: parsed.downloadDir ?? defaultYtDlpConfig.downloadDir,
         timeoutMs: parsed.ytDlpTimeoutMs ?? defaultYtDlpConfig.timeoutMs,
+      },
+    },
+    mediaProcessor: {
+      defaultBackgroundRemovalProvider:
+        parsed.backgroundRemovalProvider,
+      removebg: {
+        ...defaultRemoveBgConfig,
+        apiKey: parsed.removeBgApiKey,
+        timeoutMs:
+          parsed.removeBgTimeoutMs ?? defaultRemoveBgConfig.timeoutMs,
       },
     },
     news: {

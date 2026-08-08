@@ -14,9 +14,11 @@ import {
   type VertexImageModel,
 } from "@src/services/image/index.ts";
 import {
+  backgroundRemovalProviders,
   imageResizeFits,
   rembgModels,
   sharpImageFormats,
+  type BackgroundRemovalProvider,
   type ImageResizeFit,
   type InspectImageResult,
   type RembgModel,
@@ -81,6 +83,7 @@ export type ParsedRotateImageCommand = ParsedImageDestination & {
 export type ParsedRmbgImageCommand = ParsedImageDestination & {
   operation: "rmbg";
   inputPath: string;
+  provider?: BackgroundRemovalProvider;
   model?: RembgModel;
 };
 
@@ -181,6 +184,7 @@ export async function runImage(args: readonly string[]): Promise<number> {
         await mediaProcessor.removeBackground({
           ...destination,
           inputPath: parsed.inputPath,
+          provider: parsed.provider,
           model: parsed.model,
         })
       ).outputPath;
@@ -578,6 +582,7 @@ function parseRotateImageCommand(args: readonly string[]): ParsedRotateImageComm
 function parseRmbgImageCommand(args: readonly string[]): ParsedRmbgImageCommand {
   const inputPath = readRequiredPositional(args, 0, "image input path");
   let model: RembgModel | undefined;
+  let provider: BackgroundRemovalProvider | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
   let replace = false;
@@ -587,6 +592,10 @@ function parseRmbgImageCommand(args: readonly string[]): ParsedRmbgImageCommand 
 
     if (option === "--model") {
       model = readRembgModel(readOptionValue(args, ++index, option));
+    } else if (option === "--provider") {
+      provider = readBackgroundRemovalProvider(
+        readOptionValue(args, ++index, option),
+      );
     } else if (option === "--out") {
       outputPath = readOptionValue(args, ++index, option);
     } else if (option === "--force") {
@@ -599,9 +608,15 @@ function parseRmbgImageCommand(args: readonly string[]): ParsedRmbgImageCommand 
   }
 
   validateImageDestination(outputPath, overwrite, replace);
+
+  if (provider === "removebg" && model !== undefined) {
+    throw new CliUsageError("--model requires --provider rembg");
+  }
+
   return {
     operation: "rmbg",
     inputPath,
+    provider,
     model,
     outputPath,
     overwrite,
@@ -701,6 +716,18 @@ function readRembgModel(value: string): RembgModel {
   }
 
   return value as RembgModel;
+}
+
+function readBackgroundRemovalProvider(
+  value: string,
+): BackgroundRemovalProvider {
+  if (!(backgroundRemovalProviders as readonly string[]).includes(value)) {
+    throw new CliUsageError(
+      `--provider must be one of: ${backgroundRemovalProviders.join(", ")}`,
+    );
+  }
+
+  return value as BackgroundRemovalProvider;
 }
 
 function readResizeFit(value: string): ImageResizeFit {

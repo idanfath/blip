@@ -2,11 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import {
   MediaProcessorService,
+  selectBackgroundRemovalProvider,
   type CompressImageRequest,
   type ConvertImageRequest,
   type CropImageRequest,
   type InspectImageRequest,
-  type RemoveImageBackgroundRequest,
+  type ProviderRemoveImageBackgroundRequest,
   type ResizeImageRequest,
   type RotateImageRequest,
 } from "@src/services/media-processor/index.ts";
@@ -46,6 +47,7 @@ describe("MediaProcessorService", () => {
       },
     };
     const rembg = {
+      isAvailable: () => true,
       async diagnose() {
         return {
           name: "rembg" as const,
@@ -53,7 +55,7 @@ describe("MediaProcessorService", () => {
           configuredBinary: "rembg",
         };
       },
-      async removeBackground(request: RemoveImageBackgroundRequest) {
+      async removeBackground(request: ProviderRemoveImageBackgroundRequest) {
         calls.push(`rmbg:${request.inputPath}`);
         return {
           provider: "rembg" as const,
@@ -66,7 +68,22 @@ describe("MediaProcessorService", () => {
         };
       },
     };
-    const service = new MediaProcessorService(sharp, rembg);
+    const removebg = {
+      config: {},
+      async removeBackground(request: ProviderRemoveImageBackgroundRequest) {
+        calls.push(`removebg:${request.inputPath}`);
+        return {
+          provider: "removebg" as const,
+          operation: "removeBackground" as const,
+          inputPath: request.inputPath,
+          outputPath: "subject-rmbg.png",
+          format: "png" as const,
+          sizeBytes: 10,
+          durationMs: 20,
+        };
+      },
+    };
+    const service = new MediaProcessorService(sharp, rembg, removebg);
 
     await service.compress({ inputPath: "a.jpg" });
     await service.convert({ inputPath: "b.jpg", format: "png" });
@@ -88,8 +105,109 @@ describe("MediaProcessorService", () => {
     expect(removed.provider).toBe("rembg");
     expect(service.sharp).toBe(sharp);
     expect(service.rembg).toBe(rembg);
+    expect(service.removebg).toBe(removebg);
+  });
+
+  test("selects background removal providers without fallback", async () => {
+    const calls: string[] = [];
+    const sharp = createSharpStub();
+    const rembg = {
+      isAvailable: () => true,
+      async diagnose() {
+        return { name: "rembg" as const, ok: true, configuredBinary: "rembg" };
+      },
+      async removeBackground(request: ProviderRemoveImageBackgroundRequest) {
+        calls.push(`rembg:${request.inputPath}`);
+        return backgroundRemovalResult("rembg", request.inputPath);
+      },
+    };
+    const removebg = {
+      config: { apiKey: "secret" },
+      async removeBackground(request: ProviderRemoveImageBackgroundRequest) {
+        calls.push(`removebg:${request.inputPath}`);
+        throw new Error("remove.bg failed");
+      },
+    };
+    const service = new MediaProcessorService(sharp, rembg, removebg, "removebg");
+
+    await expect(
+      service.removeBackground({ inputPath: "a.jpg", provider: "removebg" }),
+    ).rejects.toThrow("remove.bg failed");
+    expect(calls).toEqual(["removebg:a.jpg"]);
+
+    await service.removeBackground({ inputPath: "b.jpg", provider: "rembg" });
+    expect(calls).toEqual(["removebg:a.jpg", "rembg:b.jpg"]);
+    await expect(
+      service.removeBackground({
+        inputPath: "c.jpg",
+        provider: "removebg",
+        model: "u2net",
+      }),
+    ).rejects.toThrow("rembg model requires the rembg provider");
   });
 });
+
+describe("selectBackgroundRemovalProvider", () => {
+  test("uses explicit, default, or sole usable provider", () => {
+    expect(
+      selectBackgroundRemovalProvider("rembg", "removebg", true, true),
+    ).toBe("rembg");
+    expect(
+      selectBackgroundRemovalProvider(undefined, "removebg", true, true),
+    ).toBe("removebg");
+    expect(
+      selectBackgroundRemovalProvider(undefined, undefined, false, true),
+    ).toBe("removebg");
+  });
+
+  test("rejects unavailable and ambiguous selection", () => {
+    expect(() =>
+      selectBackgroundRemovalProvider("removebg", undefined, true, false),
+    ).toThrow("background removal provider is not usable: removebg");
+    expect(() =>
+      selectBackgroundRemovalProvider(undefined, undefined, false, false),
+    ).toThrow("no background removal providers are usable");
+    expect(() =>
+      selectBackgroundRemovalProvider(undefined, undefined, true, true),
+    ).toThrow("multiple background removal providers are usable");
+  });
+});
+
+function createSharpStub() {
+  return {
+    compress: async (request: CompressImageRequest) =>
+      transformResult("compress", request.inputPath),
+    convert: async (request: ConvertImageRequest) =>
+      transformResult("convert", request.inputPath),
+    resize: async (request: ResizeImageRequest) =>
+      transformResult("resize", request.inputPath),
+    crop: async (request: CropImageRequest) =>
+      transformResult("crop", request.inputPath),
+    rotate: async (request: RotateImageRequest) =>
+      transformResult("rotate", request.inputPath),
+    inspect: async (request: InspectImageRequest) => ({
+      provider: "sharp" as const,
+      inputPath: request.inputPath,
+      format: "png",
+      sizeBytes: 10,
+    }),
+  };
+}
+
+function backgroundRemovalResult(
+  provider: "rembg" | "removebg",
+  inputPath: string,
+) {
+  return {
+    provider,
+    operation: "removeBackground" as const,
+    inputPath,
+    outputPath: `${inputPath}.png`,
+    format: "png" as const,
+    sizeBytes: 10,
+    durationMs: 20,
+  };
+}
 
 function transformResult(
   operation: "compress" | "convert" | "resize" | "crop" | "rotate",

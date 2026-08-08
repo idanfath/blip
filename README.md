@@ -75,7 +75,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, `instaloader`, and optional `rembg` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for image generation, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for image generation, background removal, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
 
 ## Image generation
 
@@ -137,7 +137,7 @@ await Bun.write("composition.png", generated.image);
 
 ## Image processing
 
-Blip uses Sharp for deterministic image transforms and the external rembg CLI for local background removal. Sharp supports JPEG, PNG, WebP, AVIF, and TIFF through the image-oriented CLI namespace:
+Blip uses Sharp for deterministic image transforms. Background removal supports the local rembg CLI and the remove.bg API. Sharp supports JPEG, PNG, WebP, AVIF, and TIFF through the image-oriented CLI namespace:
 
 ```bash
 bun run blip image compress photo.jpg --quality 75
@@ -146,6 +146,8 @@ bun run blip image resize photo.jpg --width 1280
 bun run blip image crop photo.jpg --left 100 --top 50 --width 500 --height 500
 bun run blip image rotate photo.jpg --degrees 90
 bun run blip image rmbg portrait.jpg
+bun run blip image rmbg portrait.jpg --provider rembg
+bun run blip image rmbg portrait.jpg --provider removebg
 bun run blip image rmbg anime.png --model isnet-anime
 bun run blip image inspect photo.jpg
 bun run blip image inspect photo.jpg --json
@@ -171,14 +173,18 @@ await blip.mediaProcessor.crop({
 await blip.mediaProcessor.rotate({ inputPath: "photo.jpg", degrees: 90 });
 await blip.mediaProcessor.removeBackground({
   inputPath: "portrait.jpg",
-  model: "birefnet-portrait",
+  provider: "removebg",
 });
 await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
 ```
 
 `resize` accepts `cover`, `contain`, `fill`, `inside`, or `outside` when both target dimensions are present. `compress` and `convert` accept quality values from 1 through 100. PNG quality enables Sharp's palette quantization; compression without an explicit PNG quality uses lossless zlib compression.
 
-`image rmbg` requires the `rembg` executable on `PATH`. Install rembg separately with the CPU, NVIDIA GPU, or ROCm backend appropriate for the machine. Blip exposes rembg's local no-extra-parameter models through `--model` and otherwise leaves the model unspecified so rembg uses its own `u2net` default. rembg downloads local ONNX models on first use and owns their storage; Blip does not download, relocate, or delete those model files.
+Provider selection follows explicit `--provider`, configured `BLIP_BACKGROUND_REMOVAL_PROVIDER`, then the sole usable provider. If local rembg and configured remove.bg are both usable without a selection, Blip reports ambiguity. A provider failure never triggers fallback. Both providers produce PNG so transparency and output behavior remain consistent.
+
+Local background removal requires the `rembg` executable on `PATH`. Install rembg separately with the CPU, NVIDIA GPU, or ROCm backend appropriate for the machine. Blip exposes rembg's local no-extra-parameter models through `--model`; model selection requires the rembg provider. rembg downloads local ONNX models on first use and owns their storage.
+
+API background removal requires `BLIP_REMOVEBG_API_KEY`. Blip uploads the local image directly to the remove.bg API, requests PNG output, validates the returned bytes, and applies the same exclusive output and atomic replacement behavior as local rembg. remove.bg limits PNG output to 10 megapixels. API response bodies and credentials are never included in errors.
 
 ## Search
 
@@ -924,6 +930,9 @@ BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
 BLIP_IMAGE_OUTPUT_DIR            default image directory, default: current working directory
 BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model
 BLIP_VERTEX_IMAGE_TIMEOUT_MS     positive integer, default: 120000
+BLIP_BACKGROUND_REMOVAL_PROVIDER optional default: rembg or removebg
+BLIP_REMOVEBG_API_KEY            optional remove.bg credential
+BLIP_REMOVEBG_TIMEOUT_MS         positive integer, default: 60000
 BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000

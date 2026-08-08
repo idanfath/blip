@@ -11,6 +11,7 @@ import type { RembgDiagnostic } from "@src/services/media-processor/index.ts";
 export type CredentialDiagnostic = {
   name:
     | "image"
+    | "background-removal"
     | "search"
     | "news"
     | "speech-to-text"
@@ -56,6 +57,7 @@ export async function runDoctor(): Promise<number> {
 export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseImageCredentials(config),
+    diagnoseBackgroundRemovalCredentials(config),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
@@ -64,6 +66,39 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
   ];
+}
+
+function diagnoseBackgroundRemovalCredentials(
+  config: AppConfig,
+): CredentialDiagnostic {
+  const defaultProvider = config.mediaProcessor.defaultBackgroundRemovalProvider;
+  const removeBgConfigured = Boolean(
+    config.mediaProcessor.removebg.apiKey?.trim(),
+  );
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `remove.bg key: ${formatConfigured(removeBgConfigured)}`,
+  ];
+
+  if (defaultProvider === "removebg" && !removeBgConfigured) {
+    return {
+      name: "background-removal",
+      status: "failed",
+      details,
+      message: "default remove.bg provider is missing its API key",
+    };
+  }
+
+  if (!removeBgConfigured) {
+    return {
+      name: "background-removal",
+      status: "warning",
+      details,
+      message: "remove.bg API is not configured",
+    };
+  }
+
+  return { name: "background-removal", status: "ok", details };
 }
 
 function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {

@@ -5,6 +5,7 @@ import {
   vertexImageModels,
 } from "@src/services/image/index.ts";
 import {
+  backgroundRemovalProviders,
   imageResizeFits,
   rembgModels,
   sharpImageFormats,
@@ -227,27 +228,36 @@ const rotateHelp: CliCommandSpec = {
 
 const rmbgHelp: CliCommandSpec = {
   name: "rmbg",
-  summary: "Remove an image background with rembg",
+  summary: "Remove an image background locally or through remove.bg",
   usage: ["blip image rmbg <file> [options]"],
   arguments: [{ name: "file", description: "Source image path" }],
   options: [
     {
+      flags: ["--provider"],
+      valueName: "provider",
+      description: "Select local rembg or the remove.bg API",
+      choices: backgroundRemovalProviders,
+    },
+    {
       flags: ["--model"],
       valueName: "model",
-      description: "Select a rembg segmentation model",
+      description: "Select a local rembg segmentation model",
       choices: rembgModels,
-      defaultValue: "u2net",
     },
     ...destinationOptions,
   ],
   notes: [
     "Output is always PNG so transparency can be preserved.",
+    "Provider selection uses --provider, BLIP_BACKGROUND_REMOVAL_PROVIDER, or the sole usable provider.",
+    "Provider failures never trigger fallback to another provider.",
+    "removebg requires BLIP_REMOVEBG_API_KEY; --model applies only to rembg.",
     "Without --out, output uses <source>-rmbg.png.",
     "With --replace, non-PNG inputs become <source>.png after successful removal.",
     "rembg is an external executable and downloads local ONNX models on first use.",
   ],
   examples: [
     { command: "blip image rmbg portrait.jpg" },
+    { command: "blip image rmbg portrait.jpg --provider removebg" },
     { command: "blip image rmbg anime.png --model isnet-anime --replace" },
   ],
 };

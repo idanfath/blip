@@ -208,7 +208,7 @@ describe("RembgProvider", () => {
         inputPath,
         outputPath: join(directory, "subject.webp"),
       }),
-    ).rejects.toThrow("rembg output path must use the .png extension");
+    ).rejects.toThrow("background removal output path must use .png extension");
     await expect(
       createProvider([]).removeBackground({
         inputPath,

@@ -107,6 +107,23 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads background removal provider configuration", () => {
+    const config = createAppConfig({
+      BLIP_BACKGROUND_REMOVAL_PROVIDER: " removebg ",
+      BLIP_REMOVEBG_API_KEY: " removebg-secret ",
+      BLIP_REMOVEBG_TIMEOUT_MS: "45000",
+    });
+
+    expect(config.mediaProcessor).toEqual({
+      defaultBackgroundRemovalProvider: "removebg",
+      removebg: {
+        apiKey: "removebg-secret",
+        endpoint: "https://api.remove.bg/v1.0/removebg",
+        timeoutMs: 45000,
+      },
+    });
+  });
+
   test("loads search provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_SEARCH_PROVIDER: " exa ",
@@ -338,5 +355,16 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_SEARCH_PROVIDER: "other" }),
     ).toThrow("BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa");
+  });
+
+  test("rejects invalid background removal configuration", () => {
+    expect(() =>
+      createAppConfig({ BLIP_BACKGROUND_REMOVAL_PROVIDER: "other" }),
+    ).toThrow(
+      "BLIP_BACKGROUND_REMOVAL_PROVIDER must be one of: rembg, removebg",
+    );
+    expect(() =>
+      createAppConfig({ BLIP_REMOVEBG_TIMEOUT_MS: "0" }),
+    ).toThrow("BLIP_REMOVEBG_TIMEOUT_MS must be a positive integer");
   });
 });

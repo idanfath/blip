@@ -1,4 +1,5 @@
 import type {
+  BackgroundRemovalProvider,
   CompressImageRequest,
   ConvertImageRequest,
   CropImageRequest,
@@ -21,6 +22,11 @@ import type {
 
 type RembgCapabilities = ImageBackgroundRemover & {
   diagnose(): Promise<RembgDiagnostic>;
+  isAvailable(): boolean;
+};
+
+type RemoveBgCapabilities = ImageBackgroundRemover & {
+  config: { apiKey?: string };
 };
 
 type SharpImageCapabilities = ImageCompressor &
@@ -34,6 +40,8 @@ export class MediaProcessorService {
   constructor(
     readonly sharp: SharpImageCapabilities,
     readonly rembg: RembgCapabilities,
+    readonly removebg: RemoveBgCapabilities,
+    readonly defaultBackgroundRemovalProvider?: BackgroundRemovalProvider,
   ) {}
 
   compress(request: CompressImageRequest): Promise<ImageTransformResult> {
@@ -60,9 +68,57 @@ export class MediaProcessorService {
     return this.sharp.inspect(request);
   }
 
-  removeBackground(
+  async removeBackground(
     request: RemoveImageBackgroundRequest,
   ): Promise<RemoveImageBackgroundResult> {
-    return this.rembg.removeBackground(request);
+    const provider = selectBackgroundRemovalProvider(
+      request.provider,
+      this.defaultBackgroundRemovalProvider,
+      this.rembg.isAvailable(),
+      Boolean(this.removebg.config.apiKey),
+    );
+
+    if (provider !== "rembg" && request.model !== undefined) {
+      throw new TypeError("rembg model requires the rembg provider");
+    }
+
+    return this[provider].removeBackground(request);
   }
+}
+
+export function selectBackgroundRemovalProvider(
+  requested: BackgroundRemovalProvider | undefined,
+  defaultProvider: BackgroundRemovalProvider | undefined,
+  rembgUsable: boolean,
+  removeBgUsable: boolean,
+): BackgroundRemovalProvider {
+  const usable = {
+    rembg: rembgUsable,
+    removebg: removeBgUsable,
+  } satisfies Record<BackgroundRemovalProvider, boolean>;
+  const selected = requested ?? defaultProvider;
+
+  if (selected) {
+    if (!usable[selected]) {
+      throw new Error(`background removal provider is not usable: ${selected}`);
+    }
+
+    return selected;
+  }
+
+  const usableProviders = Object.entries(usable)
+    .filter(([, isUsable]) => isUsable)
+    .map(([provider]) => provider as BackgroundRemovalProvider);
+
+  if (usableProviders.length === 1) {
+    return usableProviders[0]!;
+  }
+
+  if (usableProviders.length === 0) {
+    throw new Error("no background removal providers are usable");
+  }
+
+  throw new Error(
+    "multiple background removal providers are usable; set BLIP_BACKGROUND_REMOVAL_PROVIDER or select one explicitly",
+  );
 }
