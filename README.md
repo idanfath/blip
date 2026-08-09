@@ -4,6 +4,10 @@ Blip is a personal toolbox for reusable utilities and automation. A capability i
 
 The project is intentionally small and capability-driven.
 
+This README is the user and operator guide. For code organization, dependency
+rules, and contributor design guidance, read
+[`docs/architecture.md`](docs/architecture.md).
+
 ## Requirements
 
 - [Bun](https://bun.sh/)
@@ -30,6 +34,10 @@ Build and install the standalone CLI under `~/.local/bin`:
 bun run install-cli
 ```
 
+Examples in this README use `bun run blip` from the source checkout. After
+installation, use `blip` with the same arguments, such as `blip doctor` or
+`blip search "latest Bun release"`.
+
 Ensure `~/.local/bin` is on `PATH`. Remove the user installation with either command:
 
 ```bash
@@ -49,7 +57,7 @@ The compiled executable is written to `dist/blip`. Sharp's platform-native addon
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 
-Generated images, downloads, and synthesized speech default to the current working directory. The repository `.env.example` overrides those defaults with `storage/*` paths for development. SQLite defaults to `${XDG_DATA_HOME:-~/.local/share}/blip/blip.sqlite`; `BLIP_DATABASE_PATH` overrides it.
+Generated images, downloads, and synthesized speech default to the current working directory. The repository `.env.example` overrides those defaults with `storage/*` paths for development.
 
 ## Help
 
@@ -63,7 +71,7 @@ bun run blip help download yt-dlp
 bun run blip help download instaloader
 ```
 
-Command help lists arguments, options, allowed values, defaults, notes, and examples. Provider-specific download topics expose the complete supported metadata-field lists. Help metadata is separate from execution parsing, so command-specific validation remains explicit while help formatting and traversal stay shared.
+Command help lists arguments, options, allowed values, defaults, notes, and examples. Provider-specific download topics expose the complete supported metadata-field lists.
 
 ## Doctor
 
@@ -75,7 +83,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, `instaloader`, and optional `rembg` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for image generation, background removal, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures. Dependency and configuration checks do not run during module import.
+Doctor also reports local configuration status for image generation, background removal, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
 ## Image generation
 
@@ -552,7 +560,15 @@ await blip.workflows.speakAndPlay.run({
   provider: "deepgram",
   model: "flux-haley-en",
 });
+
+await blip.audioPlayer.play({
+  audio: Bun.file("speech.mp3"),
+  fileName: "speech.mp3",
+});
 ```
+
+Audio playback has no standalone CLI command. Use `speak --play` for
+synthesized speech or `blip.audioPlayer.play()` for an existing audio Blob.
 
 Direct Deepgram supports MP3, WAV, Ogg Opus, FLAC, and AAC and limits each synthesis request to 2000 characters. Aura models use `/v1/speak`; Flux batch models use the Early Access `/v2/speak` route. Model discovery returns structured provider, route, model, voice, language, source, and warning fields for reuse by future HTTP and MCP interfaces. Deepgram and Edge voice IDs are syntax-validated without complete hard allowlists. Google language codes and Inworld model IDs use the verified 9Router v0.5.50 catalog. Streaming WebSockets, callbacks, pronunciation controls, text chunking, and automatic audio conversion remain outside this operation.
 
@@ -920,12 +936,12 @@ BLIP_INSTALOADER_USERNAME        optional Instagram username
 BLIP_INSTALOADER_SESSION_FILE    optional existing Instaloader session file
 BLIP_ENV_FILE                    optional explicit Blip environment file
 BLIP_DOWNLOAD_DIR                shared download directory, default: current working directory
-BLIP_DATABASE_PATH               future persistent SQLite database, default: XDG data directory
-BLIP_DATABASE_BUSY_TIMEOUT_MS    non-negative integer, default: 5000
+BLIP_DATABASE_PATH               reserved SQLite path, currently unwired; default: XDG data directory
+BLIP_DATABASE_BUSY_TIMEOUT_MS    reserved SQLite timeout, currently unwired; default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
-BLIP_BIFROST_BASE_URL            Bifrost API root,
+BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1
 BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
 BLIP_IMAGE_OUTPUT_DIR            default image directory, default: current working directory
 BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model
@@ -1074,27 +1090,6 @@ const instagramInfo = await blip.mediaDownloader.instaloader.getMetadata({
 });
 ```
 
-## Database foundation
-
-Blip includes an internal SQLite connection factory built on Bun's native `bun:sqlite` driver. It creates parent directories for file-backed databases, uses strict parameter binding and safe integers, enables foreign-key enforcement, applies a bounded busy timeout, and disables trusted schema behavior.
-
-The database is infrastructure rather than a public service. `createBlip()` does not open it yet because no current capability needs persistent domain data. Repositories, migrations, domain tables, WAL mode, and public raw-SQL access will be added only with a concrete persistent service.
-
-## Project structure
-
-```text
-src/
-├── services/      individual capabilities and provider implementations
-├── workflows/     use cases that combine multiple services
-├── shared/        technical infrastructure, including files, HTTP, processes, and SQLite
-├── interfaces/    CLI, HTTP, and MCP adapters
-├── config/        environment parsing and application configuration
-├── bootstrap.ts   constructs configured providers and services
-└── index.ts       public library exports
-```
-
-See [`docs/architecture.md`](docs/architecture.md) for dependency rules, folder responsibilities, configuration flow, and implementation conventions.
-
 ## Development
 
 ```bash
@@ -1102,10 +1097,6 @@ bun run typecheck
 bun test
 ```
 
-Read [`AGENTS.md`](AGENTS.md) before making structural changes or delegating work to a coding agent.
-
-## Current capability
-
-Blip currently provides media downloading through aria2c, yt-dlp, and Instaloader, Discord webhook and Telegram bot notifications, local QR generation, one-image PNG generation through Vertex Gemini on Bifrost, basic web search through Serper, Tavily, or Exa, text translation through Google Translate's undocumented web endpoint, news search and headline feeds through GNews, Currents, or NewsData, speech transcription through direct Groq or 9Router, text-to-speech through Deepgram Aura or Flux batch plus verified 9Router Edge, Google, and Inworld routes, optional ffplay playback through a workflow, and current, hourly, and daily weather through Open-Meteo or WeatherAPI. Shared HTTP timeout handling uses native `fetch`, and shared output-file handling preserves existing files unless overwrite is explicit.
-
-HTTP and MCP adapters should be added only after the service API works cleanly through the library and CLI.
+Read [`AGENTS.md`](AGENTS.md) before making changes. Read
+[`docs/architecture.md`](docs/architecture.md) before changing code structure
+or capability composition.
