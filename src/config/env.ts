@@ -62,6 +62,9 @@ export type ParsedEnvironment = {
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
   instaloaderUsername?: string;
+  libheifDecoderBinary?: string;
+  libheifEncoderBinary?: string;
+  libheifTimeoutMs?: number;
   googleTranslateTimeoutMs?: number;
   imageOutputDir?: string;
   groqApiKey?: string;
@@ -172,6 +175,16 @@ export function readEnvironment(
     ),
     instaloaderUsername: readOptionalString(
       environment.BLIP_INSTALOADER_USERNAME,
+    ),
+    libheifDecoderBinary: readOptionalString(
+      environment.BLIP_LIBHEIF_DECODER_BINARY,
+    ),
+    libheifEncoderBinary: readOptionalString(
+      environment.BLIP_LIBHEIF_ENCODER_BINARY,
+    ),
+    libheifTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_LIBHEIF_TIMEOUT_MS,
+      "BLIP_LIBHEIF_TIMEOUT_MS",
     ),
     googleTranslateTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS,

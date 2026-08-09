@@ -15,14 +15,14 @@ import {
 } from "@src/services/image/index.ts";
 import {
   backgroundRemovalProviders,
+  imageConvertFormats,
   imageResizeFits,
   rembgModels,
-  sharpImageFormats,
   type BackgroundRemovalProvider,
+  type ImageConvertFormat,
   type ImageResizeFit,
   type InspectImageResult,
   type RembgModel,
-  type SharpImageFormat,
 } from "@src/services/media-processor/index.ts";
 
 import { CliUsageError } from "../errors.ts";
@@ -53,7 +53,7 @@ export type ParsedCompressImageCommand = ParsedImageDestination & {
 export type ParsedConvertImageCommand = ParsedImageDestination & {
   operation: "convert";
   inputPath: string;
-  format: SharpImageFormat;
+  format: ImageConvertFormat;
   quality?: number;
 };
 
@@ -403,7 +403,7 @@ function parseConvertImageCommand(
   args: readonly string[],
 ): ParsedConvertImageCommand {
   const inputPath = readRequiredPositional(args, 0, "image input path");
-  let format: SharpImageFormat | undefined;
+  let format: ImageConvertFormat | undefined;
   let quality: number | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
@@ -698,16 +698,16 @@ function readAspectRatio(value: string): ImageAspectRatio {
   return value as ImageAspectRatio;
 }
 
-function readImageFormat(value: string): SharpImageFormat {
+function readImageFormat(value: string): ImageConvertFormat {
   const normalized = value.toLowerCase() === "jpg" ? "jpeg" : value.toLowerCase();
 
-  if (!(sharpImageFormats as readonly string[]).includes(normalized)) {
+  if (!(imageConvertFormats as readonly string[]).includes(normalized)) {
     throw new CliUsageError(
-      `--to must be one of: jpg, ${sharpImageFormats.join(", ")}`,
+      `--to must be one of: jpg, ${imageConvertFormats.join(", ")}`,
     );
   }
 
-  return normalized as SharpImageFormat;
+  return normalized as ImageConvertFormat;
 }
 
 function readRembgModel(value: string): RembgModel {

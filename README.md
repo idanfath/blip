@@ -17,6 +17,7 @@ rules, and contributor design guidance, read
 - `ffmpeg` and `ffprobe` are recommended for yt-dlp format merging and post-processing
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
+- [`libheif`](https://github.com/strukturag/libheif) 1.21.2 or newer is optional for HEIC conversion; install `heif-dec` and `heif-enc` with HEVC codec support
 
 Executables must be available on `PATH`, or configured with the environment variables below.
 
@@ -53,7 +54,7 @@ Build without installing:
 bun run build
 ```
 
-The compiled executable is written to `dist/blip`. Sharp's platform-native addon and libvips runtime are embedded in that executable and are materialized lazily under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/` only when image processing is first used. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, `ffplay`, and `rembg` remain separate runtime dependencies.
+The compiled executable is written to `dist/blip`. Sharp's platform-native addon and libvips runtime are embedded in that executable and are materialized lazily under `${XDG_CACHE_HOME:-~/.cache}/blip/sharp/` only when image processing is first used. Installation ownership is recorded under `${XDG_STATE_HOME:-~/.local/state}/blip/install.json`. External programs such as `aria2c`, `yt-dlp`, `instaloader`, `ffplay`, `rembg`, `heif-dec`, and `heif-enc` remain separate runtime dependencies.
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 
@@ -150,6 +151,8 @@ Blip uses Sharp for deterministic image transforms. Background removal supports 
 ```bash
 bun run blip image compress photo.jpg --quality 75
 bun run blip image convert photo.png --to webp
+bun run blip image convert photo.heic --to png
+bun run blip image convert photo.jpg --to heic
 bun run blip image resize photo.jpg --width 1280
 bun run blip image crop photo.jpg --left 100 --top 50 --width 500 --height 500
 bun run blip image rotate photo.jpg --degrees 90
@@ -187,6 +190,12 @@ await blip.mediaProcessor.inspect({ inputPath: "photo.jpg" });
 ```
 
 `resize` accepts `cover`, `contain`, `fill`, `inside`, or `outside` when both target dimensions are present. `compress` and `convert` accept quality values from 1 through 100. PNG quality enables Sharp's palette quantization; compression without an explicit PNG quality uses lossless zlib compression.
+
+HEIC conversion is deliberately narrow: HEIC input may become JPEG or PNG, and JPEG or PNG input may become HEIC. Selection is automatic from the `.heic` input extension or `--to heic`; there is no conversion provider flag and provider failure never falls back. `--quality` controls HEIC encoding and HEIC-to-JPEG output. HEIC-to-PNG rejects `--quality` because libheif defines that option only for JPEG decoding. Other HEIC operations and direct HEIC conversion to WebP, AVIF, or TIFF are unsupported.
+
+Install current libheif command-line tools through the operating system package manager, then use `blip doctor` to check the decoder, encoder, and installed HEVC codecs. Package names and codec availability vary by distribution. `heif-dec` is the default decoder; compatible installations exposing `heif-convert` may select it explicitly with `BLIP_LIBHEIF_DECODER_BINARY=heif-convert`. Blip never auto-detects or falls back to that legacy name.
+
+HEIC conversion is not a lossless metadata round trip. EXIF, XMP, thumbnails, depth data, auxiliary images, HDR information, and higher bit depth may be discarded. JPEG cannot preserve transparency; choose PNG when alpha matters. Files that make libheif emit several primary images are rejected. Auxiliary items that the decoder does not emit are ignored. Blip keeps libheif security limits enabled and preserves the source when conversion fails.
 
 Provider selection follows explicit `--provider`, configured `BLIP_BACKGROUND_REMOVAL_PROVIDER`, then the sole usable provider. If local rembg and configured remove.bg are both usable without a selection, Blip reports ambiguity. A provider failure never triggers fallback. Both providers produce PNG so transparency and output behavior remain consistent.
 
@@ -949,6 +958,9 @@ BLIP_VERTEX_IMAGE_TIMEOUT_MS     positive integer, default: 120000
 BLIP_BACKGROUND_REMOVAL_PROVIDER optional default: rembg or removebg
 BLIP_REMOVEBG_API_KEY            optional remove.bg credential
 BLIP_REMOVEBG_TIMEOUT_MS         positive integer, default: 60000
+BLIP_LIBHEIF_DECODER_BINARY      executable name or path, default: heif-dec
+BLIP_LIBHEIF_ENCODER_BINARY      executable name or path, default: heif-enc
+BLIP_LIBHEIF_TIMEOUT_MS          positive integer, default: 120000
 BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000

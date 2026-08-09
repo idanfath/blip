@@ -116,11 +116,30 @@ describe("createAppConfig", () => {
 
     expect(config.mediaProcessor).toEqual({
       defaultBackgroundRemovalProvider: "removebg",
+      libheif: {
+        decoderBinary: "heif-dec",
+        encoderBinary: "heif-enc",
+        timeoutMs: 120000,
+      },
       removebg: {
         apiKey: "removebg-secret",
         endpoint: "https://api.remove.bg/v1.0/removebg",
         timeoutMs: 45000,
       },
+    });
+  });
+
+  test("loads libheif configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_LIBHEIF_DECODER_BINARY: " custom-heif-dec ",
+      BLIP_LIBHEIF_ENCODER_BINARY: " custom-heif-enc ",
+      BLIP_LIBHEIF_TIMEOUT_MS: "45000",
+    });
+
+    expect(config.mediaProcessor.libheif).toEqual({
+      decoderBinary: "custom-heif-dec",
+      encoderBinary: "custom-heif-enc",
+      timeoutMs: 45000,
     });
   });
 
@@ -366,5 +385,8 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_REMOVEBG_TIMEOUT_MS: "0" }),
     ).toThrow("BLIP_REMOVEBG_TIMEOUT_MS must be a positive integer");
+    expect(() =>
+      createAppConfig({ BLIP_LIBHEIF_TIMEOUT_MS: "0" }),
+    ).toThrow("BLIP_LIBHEIF_TIMEOUT_MS must be a positive integer");
   });
 });

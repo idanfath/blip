@@ -6,9 +6,9 @@ import {
 } from "@src/services/image/index.ts";
 import {
   backgroundRemovalProviders,
+  imageConvertFormats,
   imageResizeFits,
   rembgModels,
-  sharpImageFormats,
 } from "@src/services/media-processor/index.ts";
 
 import type { CliCommandSpec, CliOptionSpec } from "../help/types.ts";
@@ -123,7 +123,7 @@ const compressHelp: CliCommandSpec = {
 
 const convertHelp: CliCommandSpec = {
   name: "convert",
-  summary: "Convert an image to another Sharp output format",
+  summary: "Convert an image with Sharp or libheif",
   usage: ["blip image convert <file> --to <format> [options]"],
   arguments: [{ name: "file", description: "Source image path" }],
   options: [
@@ -131,7 +131,7 @@ const convertHelp: CliCommandSpec = {
       flags: ["--to"],
       valueName: "format",
       description: "Select the output image format",
-      choices: ["jpg", ...sharpImageFormats],
+      choices: ["jpg", ...imageConvertFormats],
     },
     {
       flags: ["--quality"],
@@ -143,9 +143,13 @@ const convertHelp: CliCommandSpec = {
   notes: [
     "Without --out, conversion uses the source basename with the target extension.",
     "With --replace, successful format conversion removes the original source file.",
+    "HEIC support is limited to HEIC to JPEG/PNG and JPEG/PNG to HEIC.",
+    "HEIC conversion requires external libheif decoder and encoder tools.",
   ],
   examples: [
     { command: "blip image convert photo.png --to webp" },
+    { command: "blip image convert photo.heic --to png" },
+    { command: "blip image convert photo.jpg --to heic" },
     { command: "blip image convert photo.png --to avif --quality 60 --replace" },
   ],
 };

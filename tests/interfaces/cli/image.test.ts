@@ -74,6 +74,18 @@ describe("parseImageCommand", () => {
     });
 
     expect(
+      parseImageCommand(["convert", "photo.jpg", "--to", "heic"]),
+    ).toEqual({
+      operation: "convert",
+      inputPath: "photo.jpg",
+      format: "heic",
+      quality: undefined,
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+
+    expect(
       parseImageCommand([
         "resize",
         "photo.jpg",

@@ -83,10 +83,13 @@ describe("MediaProcessorService", () => {
         };
       },
     };
-    const service = new MediaProcessorService(sharp, rembg, removebg);
+    const libheif = createLibheifStub(calls);
+    const service = new MediaProcessorService(sharp, libheif, rembg, removebg);
 
     await service.compress({ inputPath: "a.jpg" });
     await service.convert({ inputPath: "b.jpg", format: "png" });
+    await service.convert({ inputPath: "phone.HEIC", format: "png" });
+    await service.convert({ inputPath: "photo.png", format: "heic" });
     await service.resize({ inputPath: "c.jpg", width: 10 });
     await service.crop({ inputPath: "d.jpg", left: 0, top: 0, width: 1, height: 1 });
     await service.rotate({ inputPath: "e.jpg", degrees: 90 });
@@ -96,6 +99,8 @@ describe("MediaProcessorService", () => {
     expect(calls).toEqual([
       "compress:a.jpg",
       "convert:b.jpg",
+      "libheif:phone.HEIC",
+      "libheif:photo.png",
       "resize:c.jpg",
       "crop:d.jpg",
       "rotate:e.jpg",
@@ -104,6 +109,7 @@ describe("MediaProcessorService", () => {
     ]);
     expect(removed.provider).toBe("rembg");
     expect(service.sharp).toBe(sharp);
+    expect(service.libheif).toBe(libheif);
     expect(service.rembg).toBe(rembg);
     expect(service.removebg).toBe(removebg);
   });
@@ -128,7 +134,13 @@ describe("MediaProcessorService", () => {
         throw new Error("remove.bg failed");
       },
     };
-    const service = new MediaProcessorService(sharp, rembg, removebg, "removebg");
+    const service = new MediaProcessorService(
+      sharp,
+      createLibheifStub(calls),
+      rembg,
+      removebg,
+      "removebg",
+    );
 
     await expect(
       service.removeBackground({ inputPath: "a.jpg", provider: "removebg" }),
@@ -144,6 +156,79 @@ describe("MediaProcessorService", () => {
         model: "u2net",
       }),
     ).rejects.toThrow("rembg model requires the rembg provider");
+  });
+
+  test("rejects unsupported HEIC pairs without provider fallback", async () => {
+    const calls: string[] = [];
+    const service = new MediaProcessorService(
+      createSharpStub(),
+      createLibheifStub(calls),
+      {
+        isAvailable: () => false,
+        diagnose: async () => ({
+          name: "rembg" as const,
+          ok: false,
+          configuredBinary: "rembg",
+        }),
+        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
+          backgroundRemovalResult("rembg", request.inputPath),
+      },
+      {
+        config: {},
+        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
+          backgroundRemovalResult("removebg", request.inputPath),
+      },
+    );
+
+    expect(() =>
+      service.convert({ inputPath: "photo.heic", format: "webp" }),
+    ).toThrow("HEIC conversion supports only");
+    expect(() =>
+      service.convert({ inputPath: "photo.webp", format: "heic" }),
+    ).toThrow("HEIC conversion supports only");
+    expect(calls).toEqual([]);
+  });
+
+  test("does not fall back to Sharp after a libheif failure", async () => {
+    const calls: string[] = [];
+    const sharp = {
+      ...createSharpStub(),
+      async convert(request: ConvertImageRequest) {
+        calls.push("sharp");
+        return transformResult("convert", request.inputPath);
+      },
+    };
+    const libheif = {
+      diagnose: async () => [],
+      async convert() {
+        calls.push("libheif");
+        throw new Error("libheif failed");
+      },
+    };
+    const service = new MediaProcessorService(
+      sharp,
+      libheif,
+      {
+        isAvailable: () => false,
+        diagnose: async () => ({
+          name: "rembg" as const,
+          ok: false,
+          configuredBinary: "rembg",
+        }),
+        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
+          backgroundRemovalResult("rembg", request.inputPath),
+      },
+      {
+        config: {},
+        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
+          backgroundRemovalResult("removebg", request.inputPath),
+      },
+    );
+
+    await expect(
+      service.convert({ inputPath: "photo.heic", format: "png" }),
+    ).rejects.toThrow("libheif failed");
+    expect(calls).toEqual(["libheif"]);
   });
 });
 
@@ -191,6 +276,20 @@ function createSharpStub() {
       format: "png",
       sizeBytes: 10,
     }),
+  };
+}
+
+function createLibheifStub(calls: string[]) {
+  return {
+    diagnose: async () => [],
+    async convert(request: ConvertImageRequest) {
+      calls.push(`libheif:${request.inputPath}`);
+      return {
+        ...transformResult("convert", request.inputPath),
+        provider: "libheif" as const,
+        format: request.format,
+      };
+    },
   };
 }
 

@@ -193,7 +193,7 @@ behavior belongs in the README.
 | Audio playback | Standalone `AudioPlayerService` |
 | Image generation | Direct `VertexImageProvider` |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, and Instaloader |
-| Media processing | `MediaProcessorService` with Sharp, rembg, and remove.bg |
+| Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, rembg, and remove.bg |
 | News | `NewsService` with GNews, Currents, and NewsData |
 | Notifications | `NotifierService` with Discord and Telegram |
 | QR generation | Standalone `QrService` |
@@ -206,6 +206,12 @@ behavior belongs in the README.
 
 Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
+
+Media conversion uses deterministic capability routing. Existing format pairs
+remain with Sharp. A `.heic` input or HEIC target routes to the narrow libheif
+provider only when the pair is HEIC to JPEG/PNG or JPEG/PNG to HEIC. Unsupported
+pairs fail before provider execution. Conversion exposes no provider selector and
+provider failure never invokes the other mechanism.
 
 ## Shared code
 

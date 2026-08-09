@@ -1,3 +1,5 @@
+import { extname } from "node:path";
+
 import type {
   BackgroundRemovalProvider,
   CompressImageRequest,
@@ -8,6 +10,7 @@ import type {
   ImageConverter,
   ImageCropper,
   ImageInspector,
+  HeicConverter,
   ImageResizer,
   ImageRotator,
   ImageTransformResult,
@@ -39,6 +42,7 @@ type SharpImageCapabilities = ImageCompressor &
 export class MediaProcessorService {
   constructor(
     readonly sharp: SharpImageCapabilities,
+    readonly libheif: HeicConverter,
     readonly rembg: RembgCapabilities,
     readonly removebg: RemoveBgCapabilities,
     readonly defaultBackgroundRemovalProvider?: BackgroundRemovalProvider,
@@ -49,6 +53,18 @@ export class MediaProcessorService {
   }
 
   convert(request: ConvertImageRequest): Promise<ImageTransformResult> {
+    const inputExtension = extname(request.inputPath).toLowerCase();
+
+    if (inputExtension === ".heic" || request.format === "heic") {
+      if (!isSupportedHeicConversion(inputExtension, request.format)) {
+        throw new TypeError(
+          "HEIC conversion supports only HEIC to JPEG/PNG and JPEG/PNG to HEIC",
+        );
+      }
+
+      return this.libheif.convert(request);
+    }
+
     return this.sharp.convert(request);
   }
 
@@ -84,6 +100,20 @@ export class MediaProcessorService {
 
     return this[provider].removeBackground(request);
   }
+}
+
+function isSupportedHeicConversion(
+  inputExtension: string,
+  outputFormat: ConvertImageRequest["format"],
+): boolean {
+  if (inputExtension === ".heic") {
+    return outputFormat === "jpeg" || outputFormat === "png";
+  }
+
+  return (
+    outputFormat === "heic" &&
+    [".jpg", ".jpeg", ".png"].includes(inputExtension)
+  );
 }
 
 export function selectBackgroundRemovalProvider(

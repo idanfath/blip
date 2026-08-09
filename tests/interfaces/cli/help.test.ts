@@ -174,6 +174,16 @@ describe("renderHelp", () => {
     expect(resizeOutput).toContain("--replace");
     expect(resizeOutput).toContain("--force");
 
+    const convert = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "image",
+      "convert",
+    ]);
+    const convertOutput = renderHelp(convert!.command);
+    expect(convertOutput).toContain("HEIC to JPEG/PNG and JPEG/PNG to HEIC");
+    expect(convertOutput).toContain("photo.heic --to png");
+    expect(convertOutput).not.toContain("--provider");
+
     const rmbg = resolveHelpRequest(rootCommandSpec, ["help", "image", "rmbg"]);
     const rmbgOutput = renderHelp(rmbg!.command);
     expect(rmbgOutput).toContain("blip image rmbg <file> [options]");

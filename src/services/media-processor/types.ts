@@ -1,6 +1,9 @@
 export const sharpImageFormats = ["jpeg", "png", "webp", "avif", "tiff"] as const;
 export type SharpImageFormat = (typeof sharpImageFormats)[number];
 
+export const imageConvertFormats = [...sharpImageFormats, "heic"] as const;
+export type ImageConvertFormat = (typeof imageConvertFormats)[number];
+
 export const imageResizeFits = [
   "cover",
   "contain",
@@ -46,7 +49,7 @@ export type CompressImageRequest = ImageTransformDestination & {
 
 export type ConvertImageRequest = ImageTransformDestination & {
   inputPath: string;
-  format: SharpImageFormat;
+  format: ImageConvertFormat;
   quality?: number;
 };
 
@@ -93,14 +96,15 @@ export type ImageTransformOperation =
   | "rotate";
 
 export type ImageTransformResult = {
-  provider: "sharp";
+  provider: "sharp" | "libheif";
   operation: ImageTransformOperation;
   inputPath: string;
   outputPath: string;
-  format: SharpImageFormat;
-  width: number;
-  height: number;
+  format: ImageConvertFormat;
+  width?: number;
+  height?: number;
   sizeBytes: number;
+  durationMs?: number;
 };
 
 export type InspectImageResult = {
@@ -139,12 +143,25 @@ export type RembgDiagnostic = {
   error?: string;
 };
 
+export type LibheifDiagnostic = {
+  name: "libheif-decoder" | "libheif-encoder";
+  ok: boolean;
+  configuredBinary: string;
+  resolvedPath?: string;
+  version?: string;
+  error?: string;
+};
+
 export interface ImageCompressor {
   compress(request: CompressImageRequest): Promise<ImageTransformResult>;
 }
 
 export interface ImageConverter {
   convert(request: ConvertImageRequest): Promise<ImageTransformResult>;
+}
+
+export interface HeicConverter extends ImageConverter {
+  diagnose(): Promise<LibheifDiagnostic[]>;
 }
 
 export interface ImageResizer {
