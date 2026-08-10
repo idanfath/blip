@@ -192,7 +192,7 @@ behavior belongs in the README.
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
 | Image generation | Direct `VertexImageProvider` |
-| Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, and Instaloader |
+| Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
 | Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, rembg, and remove.bg |
 | News | `NewsService` with GNews, Currents, and NewsData |
 | Notifications | `NotifierService` with Discord and Telegram |

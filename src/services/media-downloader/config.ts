@@ -13,6 +13,12 @@ export type YtDlpConfig = {
   cookiesFile?: string;
 };
 
+export type BtchConfig = {
+  baseUrl: string;
+  downloadDir: string;
+  timeoutMs: number;
+};
+
 export type InstaloaderConfig = {
   binary: string;
   downloadDir: string;
@@ -36,6 +42,12 @@ export const defaultYtDlpConfig: YtDlpConfig = {
   timeoutMs: defaultTimeoutMs,
   maxResolution: 1080,
   commentLimit: 100,
+};
+
+export const defaultBtchConfig: BtchConfig = {
+  baseUrl: "https://backend1.tioo.eu.org",
+  downloadDir: defaultDownloadDir,
+  timeoutMs: defaultTimeoutMs,
 };
 
 export const defaultInstaloaderConfig: InstaloaderConfig = {

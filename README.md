@@ -724,12 +724,15 @@ Webhook URLs and bot credentials are read by root configuration, never accepted 
 
 ## Download
 
-Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
+Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized Xiaohongshu posts, Threads posts, and Spotify track URLs to BTCH, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
 
 ```bash
 bun run blip download https://example.com/file.zip
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID"
 bun run blip download "https://www.instagram.com/p/SHORTCODE/"
+bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID"
+bun run blip download "https://www.xiaohongshu.com/explore/NOTE_ID"
+bun run blip download "https://open.spotify.com/track/TRACK_ID"
 ```
 
 yt-dlp accepts HTTP and HTTPS URLs. aria2c accepts HTTP, HTTPS, FTP, and SFTP URLs. Invalid URLs are rejected before starting either process.
@@ -740,6 +743,7 @@ Choose a provider explicitly:
 bun run blip download https://example.com/file.zip --provider aria2c
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" --provider yt-dlp
 bun run blip download "https://www.instagram.com/p/SHORTCODE/" --provider instaloader
+bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --provider btch
 ```
 
 Choose a shared destination directory:
@@ -784,6 +788,28 @@ bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
 ```
 
 Image posts produce an image file, video posts produce a video file, and carousel posts may produce several image and video files. Profile, hashtag, story, highlight, feed, and saved-post collection targets are not supported.
+
+### BTCH
+
+BTCH is a narrow remote provider for public Xiaohongshu posts, Threads posts, and Spotify track URLs. Blip sends the target URL to the third-party BTCH backend, validates its response, then downloads the returned media URL directly. No BTCH npm dependency is installed.
+
+```bash
+bun run blip download "https://www.xiaohongshu.com/explore/NOTE_ID" --provider btch
+bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --provider btch
+bun run blip download "https://open.spotify.com/track/TRACK_ID" --provider btch
+```
+
+Xiaohongshu metadata can include the note ID, author, title, description, engagement, image URLs, and downloadable media variants. Threads currently exposes media-level image or video metadata only. Spotify track results include title, artwork, duration, and downloadable audio formats; the returned audio is provided through BTCH's third-party delivery chain and is not represented as original Spotify CDN media.
+
+Use `--with-metadata` to keep normalized metadata beside downloaded media, or `--metadata-only` to return it without downloading media:
+
+```bash
+bun run blip download "https://open.spotify.com/track/TRACK_ID" \
+  --provider btch \
+  --metadata-only
+```
+
+BTCH metadata is platform-specific, so `--meta` field filtering is not exposed. Album, playlist, profile, and other collection operations are intentionally unsupported. BTCH failures never fall back to another provider.
 
 ## Metadata
 
@@ -948,6 +974,7 @@ BLIP_DOWNLOAD_DIR                shared download directory, default: current wor
 BLIP_DATABASE_PATH               reserved SQLite path, currently unwired; default: XDG data directory
 BLIP_DATABASE_BUSY_TIMEOUT_MS    reserved SQLite timeout, currently unwired; default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
+BLIP_BTCH_TIMEOUT_MS             positive integer, default: 30000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
 BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1

@@ -9,6 +9,7 @@ describe("createAppConfig", () => {
 
     expect(config.image.outputDir).toBe(".");
     expect(config.mediaDownloader.aria2c.downloadDir).toBe(".");
+    expect(config.mediaDownloader.btch.downloadDir).toBe(".");
     expect(config.mediaDownloader.instaloader.downloadDir).toBe(".");
     expect(config.mediaDownloader.ytDlp.downloadDir).toBe(".");
     expect(config.textToSpeech.outputDir).toBe(".");
@@ -33,6 +34,17 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_DATABASE_BUSY_TIMEOUT_MS: "-1" }),
     ).toThrow("BLIP_DATABASE_BUSY_TIMEOUT_MS must be a non-negative integer");
+  });
+
+  test("loads BTCH timeout configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_BTCH_TIMEOUT_MS: "45000",
+    });
+
+    expect(config.mediaDownloader.btch).toMatchObject({
+      baseUrl: "https://backend1.tioo.eu.org",
+      timeoutMs: 45000,
+    });
   });
 
   test("loads the yt-dlp cookies file from the environment", () => {

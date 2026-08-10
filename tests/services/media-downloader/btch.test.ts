@@ -1,0 +1,167 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { FetchFunction } from "@src/shared/http/fetch-with-timeout.ts";
+import {
+  BtchProvider,
+  defaultBtchConfig,
+  detectBtchPlatform,
+} from "@src/services/media-downloader/index.ts";
+
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories.splice(0).map((path) => rm(path, { recursive: true, force: true })),
+  );
+});
+
+describe("BtchProvider", () => {
+  test("detects only supported BTCH URL shapes", () => {
+    expect(detectBtchPlatform("https://www.threads.com/@person/post/ABC123")).toBe("threads");
+    expect(detectBtchPlatform("https://www.xiaohongshu.com/explore/ABC123")).toBe("xiaohongshu");
+    expect(detectBtchPlatform("https://xhslink.com/o/ABC123")).toBe("xiaohongshu");
+    expect(detectBtchPlatform("https://open.spotify.com/track/ABC123")).toBe("spotify");
+    expect(detectBtchPlatform("https://open.spotify.com/album/ABC123")).toBeUndefined();
+    expect(detectBtchPlatform("https://www.threads.com/@person")).toBeUndefined();
+  });
+
+  test("normalizes Xiaohongshu metadata", async () => {
+    const provider = createProvider(async () =>
+      Response.json({
+        status: true,
+        result: {
+          noteId: "note-1",
+          author: {
+            id: "user-1",
+            nickname: "Person",
+            avatar: "https://example.com/avatar.jpg",
+            profileUrl: "https://www.xiaohongshu.com/user/profile/user-1",
+          },
+          title: "Title",
+          desc: "Description",
+          engagement: { likes: 10, comments: 2, collects: 3, shares: 1 },
+          images: ["https://example.com/image.jpg"],
+          downloads: [],
+        },
+      }),
+    );
+
+    const result = await provider.getMetadata({
+      url: "https://www.xiaohongshu.com/explore/note-1",
+    });
+
+    expect(result.platform).toBe("xiaohongshu");
+    expect(result.metadata).toEqual({
+      platform: "xiaohongshu",
+      noteId: "note-1",
+      author: {
+        id: "user-1",
+        nickname: "Person",
+        avatar: "https://example.com/avatar.jpg",
+        profileUrl: "https://www.xiaohongshu.com/user/profile/user-1",
+      },
+      title: "Title",
+      description: "Description",
+      engagement: { likes: 10, comments: 2, collects: 3, shares: 1 },
+      images: ["https://example.com/image.jpg"],
+      downloads: [],
+    });
+  });
+
+  test("downloads Threads media and writes metadata", async () => {
+    const outputDir = await makeTemporaryDirectory();
+    const calls: string[] = [];
+    const provider = createProvider(async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith("https://backend.example/threads?")) {
+        return Response.json({
+          status: true,
+          type: "image",
+          image: "https://cdn.example/post.webp",
+          download: "https://cdn.example/post.webp",
+        });
+      }
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    });
+
+    const result = await provider.download({
+      url: "https://www.threads.com/@person/post/ABC123",
+      outputDir,
+      writeMetadata: true,
+    });
+
+    expect(result.platform).toBe("threads");
+    expect(result.outputPaths).toEqual([join(outputDir, "threads-ABC123.webp")]);
+    expect(result.metadataFileWritten).toBe(true);
+    expect(await Bun.file(join(outputDir, "threads-ABC123.webp")).bytes()).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(await Bun.file(join(outputDir, "threads-ABC123.json")).exists()).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  test("rejects local media URLs returned by BTCH", async () => {
+    const provider = createProvider(async () =>
+      Response.json({
+        status: true,
+        type: "image",
+        image: "http://127.0.0.1/private.jpg",
+      }),
+    );
+
+    await expect(
+      provider.getMetadata({
+        url: "https://www.threads.com/@person/post/ABC123",
+      }),
+    ).rejects.toThrow("invalid Threads metadata");
+  });
+
+  test("selects highest Spotify quality", async () => {
+    const outputDir = await makeTemporaryDirectory();
+    const provider = createProvider(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://backend.example/spotify?")) {
+        return Response.json({
+          status: true,
+          res_data: {
+            title: "Track",
+            duration: 123,
+            formats: [
+              { url: "https://cdn.example/128.mp3", quality: "128kbps", ext: "mp3" },
+              { url: "https://cdn.example/320.mp3", quality: "320kbps", ext: "mp3" },
+            ],
+          },
+        });
+      }
+      expect(url).toBe("https://cdn.example/320.mp3");
+      return new Response(new Uint8Array([4, 5, 6]), { status: 200 });
+    });
+
+    const result = await provider.download({
+      url: "https://open.spotify.com/track/TRACK1",
+      outputDir,
+    });
+
+    expect(result.outputPaths).toEqual([join(outputDir, "spotify-TRACK1.mp3")]);
+  });
+});
+
+function createProvider(fetchFn: FetchFunction): BtchProvider {
+  return new BtchProvider(
+    {
+      ...defaultBtchConfig,
+      baseUrl: "https://backend.example",
+    },
+    fetchFn,
+  );
+}
+
+async function makeTemporaryDirectory(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "blip-btch-test-"));
+  temporaryDirectories.push(path);
+  return path;
+}

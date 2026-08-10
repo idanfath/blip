@@ -3,6 +3,7 @@ import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import { VertexImageProvider } from "@src/services/image/index.ts";
 import {
   Aria2cProvider,
+  BtchProvider,
   InstaloaderProvider,
   MediaDownloaderService,
   YtDlpProvider,
@@ -54,6 +55,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
   const image = new VertexImageProvider(config.image.vertex);
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
+  const btch = new BtchProvider(config.mediaDownloader.btch);
   const ytDlp = new YtDlpProvider(config.mediaDownloader.ytDlp);
   const instaloader = new InstaloaderProvider(
     config.mediaDownloader.instaloader,
@@ -101,7 +103,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   return {
     audioPlayer,
     image,
-    mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader),
+    mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader, btch),
     mediaProcessor,
     news: new NewsService(
       gnews,

@@ -13,9 +13,11 @@ import {
 } from "@src/services/image/index.ts";
 import {
   defaultAria2cConfig,
+  defaultBtchConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
   type Aria2cConfig,
+  type BtchConfig,
   type InstaloaderConfig,
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
@@ -69,6 +71,7 @@ export type AppConfig = {
   image: ImageConfig;
   mediaDownloader: {
     aria2c: Aria2cConfig;
+    btch: BtchConfig;
     instaloader: InstaloaderConfig;
     ytDlp: YtDlpConfig;
   };
@@ -122,6 +125,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
         binary: parsed.aria2cBinary ?? defaultAria2cConfig.binary,
         downloadDir: parsed.downloadDir ?? defaultAria2cConfig.downloadDir,
         timeoutMs: parsed.aria2cTimeoutMs ?? defaultAria2cConfig.timeoutMs,
+      },
+      btch: {
+        ...defaultBtchConfig,
+        downloadDir: parsed.downloadDir ?? defaultBtchConfig.downloadDir,
+        timeoutMs: parsed.btchTimeoutMs ?? defaultBtchConfig.timeoutMs,
       },
       instaloader: {
         ...defaultInstaloaderConfig,

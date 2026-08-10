@@ -85,6 +85,35 @@ const ytDlpHelp: CliCommandSpec = {
   ],
 };
 
+const btchHelp: CliCommandSpec = {
+  name: "btch",
+  summary: "Xiaohongshu, Threads, and Spotify track download options",
+  usage: [
+    "blip download <url> --provider btch [options]",
+    "blip download <url> --provider btch --metadata-only [options]",
+  ],
+  options: [
+    {
+      flags: ["--dir"],
+      valueName: "path",
+      description: "Choose the destination directory",
+    },
+    {
+      flags: ["--with-metadata"],
+      description: "Download media and keep normalized metadata",
+    },
+    {
+      flags: ["--metadata-only"],
+      description: "Extract normalized metadata without downloading media",
+    },
+  ],
+  notes: [
+    "Supports Xiaohongshu posts, Threads posts, and Spotify track URLs only.",
+    "BTCH is a remote third-party backend; target URLs are sent to that service.",
+    "--meta is not supported because metadata differs by platform.",
+  ],
+};
+
 const instaloaderHelp: CliCommandSpec = {
   name: "instaloader",
   summary: "Instagram post, reel, and metadata options",
@@ -171,18 +200,18 @@ export const downloadHelp: CliCommandSpec = {
     {
       flags: ["--with-metadata"],
       description: "Download media and keep metadata",
-      notes: ["Requires yt-dlp or Instaloader"],
+      notes: ["Requires yt-dlp, Instaloader, or BTCH"],
     },
     {
       flags: ["--metadata-only"],
       description: "Extract metadata without downloading media",
-      notes: ["Requires yt-dlp or Instaloader"],
+      notes: ["Requires yt-dlp, Instaloader, or BTCH"],
     },
     {
       flags: ["--meta"],
       valueName: "fields",
       description: "Select provider-specific metadata fields",
-      notes: ["See blip help download yt-dlp or instaloader"],
+      notes: ["See blip help download yt-dlp or instaloader; BTCH does not support --meta"],
     },
     {
       flags: ["--comments"],
@@ -214,7 +243,7 @@ export const downloadHelp: CliCommandSpec = {
       notes: ["Requires --provider instaloader and --username"],
     },
   ],
-  topics: [aria2cHelp, ytDlpHelp, instaloaderHelp],
+  topics: [aria2cHelp, ytDlpHelp, instaloaderHelp, btchHelp],
   notes: [
     "Provider-specific options require an explicit provider.",
     "Use blip help download <provider> for focused provider details.",

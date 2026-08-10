@@ -103,6 +103,45 @@ describe("parseDownloadCommand", () => {
     });
   });
 
+  test("parses BTCH downloads with metadata", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.threads.com/@person/post/ABC123",
+        "--provider",
+        "btch",
+        "--with-metadata",
+        "--dir",
+        "storage/btch",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.threads.com/@person/post/ABC123",
+        outputDir: "storage/btch",
+        provider: "btch",
+        writeMetadata: true,
+      },
+    });
+  });
+
+  test("parses BTCH metadata-only extraction", () => {
+    expect(
+      parseDownloadCommand([
+        "https://open.spotify.com/track/ABC123",
+        "--provider",
+        "btch",
+        "--metadata-only",
+      ]),
+    ).toEqual({
+      action: "metadata",
+      provider: "btch",
+      request: {
+        url: "https://open.spotify.com/track/ABC123",
+        outputDir: undefined,
+      },
+    });
+  });
+
   test("parses Instaloader downloads with an existing session", () => {
     expect(
       parseDownloadCommand([
@@ -212,6 +251,19 @@ describe("parseDownloadCommand", () => {
         "--metadata-only",
         "--meta",
         "title,formats",
+      ]),
+    ).toThrow(CliUsageError);
+  });
+
+  test("rejects BTCH metadata field selection", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.xiaohongshu.com/explore/ABC123",
+        "--provider",
+        "btch",
+        "--metadata-only",
+        "--meta",
+        "title",
       ]),
     ).toThrow(CliUsageError);
   });

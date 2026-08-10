@@ -1,10 +1,12 @@
 export {
   defaultAria2cConfig,
+  defaultBtchConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
 } from "./config.ts";
 export type {
   Aria2cConfig,
+  BtchConfig,
   InstaloaderConfig,
   YtDlpConfig,
 } from "./config.ts";
@@ -19,6 +21,7 @@ export {
   YtDlpProcessError,
 } from "./errors.ts";
 export { Aria2cProvider } from "./providers/aria2c.ts";
+export { BtchProvider, detectBtchPlatform } from "./providers/btch.ts";
 export { InstaloaderProvider } from "./providers/instaloader.ts";
 export { YtDlpProvider } from "./providers/yt-dlp.ts";
 export {
@@ -28,6 +31,7 @@ export {
   selectDownloadProvider,
 } from "./service.ts";
 export {
+  btchPlatforms,
   downloadProviders,
   defaultInstaloaderMetadataFields,
   defaultYtDlpMetadataFields,
@@ -39,6 +43,19 @@ export type {
   Aria2cDownloadRequest,
   Aria2cDownloadResult,
   BaseDownloadRequest,
+  BtchDownloadRequest,
+  BtchDownloadResult,
+  BtchMetadata,
+  BtchMetadataRequest,
+  BtchMetadataResult,
+  BtchPlatform,
+  BtchSpotifyFormat,
+  BtchSpotifyMetadata,
+  BtchThreadsMetadata,
+  BtchXiaohongshuAuthor,
+  BtchXiaohongshuDownload,
+  BtchXiaohongshuEngagement,
+  BtchXiaohongshuMetadata,
   DownloadProvider,
   DownloadRequest,
   DownloadResult,

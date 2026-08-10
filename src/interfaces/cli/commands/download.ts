@@ -3,6 +3,7 @@ import {
   downloadProviders,
   instaloaderMetadataFields,
   ytDlpMetadataFields,
+  type BtchMetadataRequest,
   type DownloadProvider,
   type DownloadRequest,
   type InstaloaderMetadataField,
@@ -27,6 +28,11 @@ export type ParsedDownloadCommand =
       action: "metadata";
       provider: "instaloader";
       request: InstaloaderMetadataRequest;
+    }
+  | {
+      action: "metadata";
+      provider: "btch";
+      request: BtchMetadataRequest;
     };
 
 export async function runDownload(args: readonly string[]): Promise<number> {
@@ -40,9 +46,15 @@ export async function runDownload(args: readonly string[]): Promise<number> {
       return 0;
     }
 
-    const result = await mediaDownloader.instaloader.getMetadata(
-      command.request,
-    );
+    if (command.provider === "instaloader") {
+      const result = await mediaDownloader.instaloader.getMetadata(
+        command.request,
+      );
+      printMetadataResult(result);
+      return 0;
+    }
+
+    const result = await mediaDownloader.btch.getMetadata(command.request);
     printMetadataResult(result);
     return 0;
   }
@@ -77,7 +89,7 @@ export async function runDownload(args: readonly string[]): Promise<number> {
 }
 
 function printMetadataResult(result: {
-  provider: "yt-dlp" | "instaloader";
+  provider: "yt-dlp" | "instaloader" | "btch";
   metadata: unknown;
   outputPath?: string;
   durationMs: number;
@@ -336,6 +348,28 @@ export function parseDownloadCommand(
     throw new CliUsageError(
       "yt-dlp options require --provider yt-dlp",
     );
+  }
+
+  if (provider === "btch") {
+    if (metadataFieldNames !== undefined) {
+      throw new CliUsageError("--meta is not supported by BTCH");
+    }
+    if (username || sessionFile) {
+      throw new CliUsageError(
+        "--username and --session-file require --provider instaloader",
+      );
+    }
+    if (metadataOnly) {
+      return {
+        action: "metadata",
+        provider,
+        request: { url, outputDir },
+      };
+    }
+    return {
+      action: "download",
+      request: { url, outputDir, provider, writeMetadata },
+    };
   }
 
   const metadataFields = metadataFieldNames

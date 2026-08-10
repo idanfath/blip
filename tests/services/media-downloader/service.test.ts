@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   defaultAria2cConfig,
+  defaultBtchConfig,
   defaultInstaloaderConfig,
   defaultYtDlpConfig,
   MediaDownloaderService,
@@ -33,6 +34,21 @@ describe("MediaDownloaderService", () => {
 
     expect(result.provider).toBe("instaloader");
     expect(calls).toEqual(["instaloader"]);
+  });
+
+  test("routes BTCH-supported URLs to BTCH", async () => {
+    for (const url of [
+      "https://www.threads.com/@person/post/ABC123",
+      "https://www.xiaohongshu.com/explore/ABC123",
+      "https://open.spotify.com/track/ABC123",
+    ]) {
+      const calls: string[] = [];
+      const service = createService(calls);
+      const result = await service.download({ url, provider: "auto" });
+
+      expect(result.provider).toBe("btch");
+      expect(calls).toEqual(["btch"]);
+    }
   });
 
   test("routes ordinary URLs to aria2c", async () => {
@@ -67,6 +83,12 @@ describe("MediaDownloaderService", () => {
         provider: "instaloader",
       }),
     ).toBe("instaloader");
+    expect(
+      selectDownloadProvider({
+        url: "https://example.com/file.zip",
+        provider: "btch",
+      }),
+    ).toBe("btch");
   });
 });
 
@@ -131,6 +153,29 @@ function createService(calls: string[]): MediaDownloaderService {
       getMetadata: async () => ({
         provider: "instaloader",
         metadata: {},
+        durationMs: 1,
+      }),
+    },
+    {
+      config: defaultBtchConfig,
+      download: async () => {
+        calls.push("btch");
+        return {
+          provider: "btch",
+          platform: "threads",
+          outputDir: "/downloads",
+          outputPaths: ["/downloads/post.jpg"],
+          durationMs: 1,
+        };
+      },
+      getMetadata: async () => ({
+        provider: "btch",
+        platform: "threads",
+        metadata: {
+          platform: "threads",
+          type: "image",
+          image: "https://example.com/post.jpg",
+        },
         durationMs: 1,
       }),
     },

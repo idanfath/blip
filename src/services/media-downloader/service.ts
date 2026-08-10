@@ -1,8 +1,10 @@
 import type { Aria2cProvider } from "./providers/aria2c.ts";
+import { detectBtchPlatform, type BtchProvider } from "./providers/btch.ts";
 import type { InstaloaderProvider } from "./providers/instaloader.ts";
 import type { YtDlpProvider } from "./providers/yt-dlp.ts";
 import type {
   Aria2cDownloadRequest,
+  BtchDownloadRequest,
   DownloadProvider,
   DownloadRequest,
   DownloadResult,
@@ -11,6 +13,7 @@ import type {
 } from "./types.ts";
 
 type Aria2cCapability = Pick<Aria2cProvider, "config" | "diagnose" | "download">;
+type BtchCapability = Pick<BtchProvider, "config" | "download" | "getMetadata">;
 type YtDlpCapability = Pick<
   YtDlpProvider,
   "config" | "diagnose" | "download" | "getMetadata"
@@ -25,6 +28,7 @@ export class MediaDownloaderService {
     readonly aria2c: Aria2cCapability,
     readonly ytDlp: YtDlpCapability,
     readonly instaloader: InstaloaderCapability,
+    readonly btch: BtchCapability,
   ) {}
 
   async download(request: DownloadRequest): Promise<DownloadResult> {
@@ -57,6 +61,15 @@ export class MediaDownloaderService {
       return this.instaloader.download(instaloaderRequest);
     }
 
+    if (provider === "btch") {
+      const btchRequest: BtchDownloadRequest = {
+        ...common,
+        writeMetadata:
+          request.provider === "btch" ? request.writeMetadata : undefined,
+      };
+      return this.btch.download(btchRequest);
+    }
+
     const ytDlpRequest: YtDlpDownloadRequest = {
       ...common,
       outputTemplate:
@@ -87,6 +100,10 @@ export function selectDownloadProvider(
 
   if (isInstagramPostUrl(request.url)) {
     return "instaloader";
+  }
+
+  if (detectBtchPlatform(request.url)) {
+    return "btch";
   }
 
   return isYouTubeVideoUrl(request.url) ? "yt-dlp" : "aria2c";

@@ -40,6 +40,7 @@ export type Environment = Record<string, string | undefined>;
 
 export type ParsedEnvironment = {
   aria2cBinary?: string;
+  btchTimeoutMs?: number;
   audioPlayerBinary?: string;
   audioPlayerTimeoutMs?: number;
   aria2cTimeoutMs?: number;
@@ -117,6 +118,10 @@ export function readEnvironment(
     aria2cTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_ARIA2C_TIMEOUT_MS,
       "BLIP_ARIA2C_TIMEOUT_MS",
+    ),
+    btchTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_BTCH_TIMEOUT_MS,
+      "BLIP_BTCH_TIMEOUT_MS",
     ),
     audioPlayerBinary: readOptionalString(
       environment.BLIP_AUDIO_PLAYER_BINARY,

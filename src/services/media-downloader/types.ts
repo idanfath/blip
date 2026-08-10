@@ -3,6 +3,7 @@ export const downloadProviders = [
   "aria2c",
   "yt-dlp",
   "instaloader",
+  "btch",
 ] as const;
 export type DownloadProvider = (typeof downloadProviders)[number];
 
@@ -139,6 +140,15 @@ export type InstaloaderDownloadRequest = BaseDownloadRequest &
 export type InstaloaderMetadataRequest =
   InstaloaderMetadataOptions & BaseDownloadRequest;
 
+export const btchPlatforms = ["xiaohongshu", "threads", "spotify"] as const;
+export type BtchPlatform = (typeof btchPlatforms)[number];
+
+export type BtchDownloadRequest = BaseDownloadRequest & {
+  writeMetadata?: boolean;
+};
+
+export type BtchMetadataRequest = BaseDownloadRequest;
+
 export type DownloadRequest =
   | (BaseDownloadRequest & {
       provider?: "auto";
@@ -151,6 +161,9 @@ export type DownloadRequest =
     })
   | (InstaloaderDownloadRequest & {
       provider: "instaloader";
+    })
+  | (BtchDownloadRequest & {
+      provider: "btch";
     });
 
 export type Aria2cDownloadResult = {
@@ -275,10 +288,91 @@ export type InstaloaderDownloadResult = {
   durationMs: number;
 };
 
+export type BtchXiaohongshuAuthor = {
+  id?: string;
+  nickname?: string;
+  avatar?: string;
+  profileUrl?: string;
+};
+
+export type BtchXiaohongshuEngagement = {
+  likes?: number;
+  comments?: number;
+  collects?: number;
+  shares?: number;
+};
+
+export type BtchXiaohongshuDownload = {
+  quality?: string;
+  url: string;
+};
+
+export type BtchXiaohongshuMetadata = {
+  platform: "xiaohongshu";
+  noteId?: string;
+  author?: BtchXiaohongshuAuthor;
+  title?: string;
+  description?: string;
+  keywords?: string;
+  duration?: string;
+  engagement?: BtchXiaohongshuEngagement;
+  images: string[];
+  downloads: BtchXiaohongshuDownload[];
+};
+
+export type BtchThreadsMetadata = {
+  platform: "threads";
+  type: "image" | "video";
+  image?: string;
+  video?: string;
+  downloadUrl?: string;
+};
+
+export type BtchSpotifyFormat = {
+  url: string;
+  fileSize?: string | number;
+  quality?: string;
+  audioCodec?: string;
+  extension?: string;
+  protocol?: string;
+};
+
+export type BtchSpotifyMetadata = {
+  platform: "spotify";
+  title?: string;
+  thumbnail?: string;
+  durationSeconds?: number;
+  formats: BtchSpotifyFormat[];
+};
+
+export type BtchMetadata =
+  | BtchXiaohongshuMetadata
+  | BtchThreadsMetadata
+  | BtchSpotifyMetadata;
+
+export type BtchMetadataResult = {
+  provider: "btch";
+  platform: BtchPlatform;
+  metadata: BtchMetadata;
+  outputPath?: string;
+  durationMs: number;
+};
+
+export type BtchDownloadResult = {
+  provider: "btch";
+  platform: BtchPlatform;
+  outputDir: string;
+  outputPaths: string[];
+  metadata?: BtchMetadata;
+  metadataFileWritten?: boolean;
+  durationMs: number;
+};
+
 export type DownloadResult =
   | Aria2cDownloadResult
   | YtDlpDownloadResult
-  | InstaloaderDownloadResult;
+  | InstaloaderDownloadResult
+  | BtchDownloadResult;
 
 export type Aria2cDiagnostic = {
   name: "aria2c";
