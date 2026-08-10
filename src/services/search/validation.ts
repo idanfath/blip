@@ -1,9 +1,21 @@
-import type { ProviderSearchRequest } from "./types.ts";
+import {
+  exaSearchCategories,
+  exaSearchTypes,
+  type ExaSearchCategory,
+  type ExaSearchType,
+  type ProviderSearchRequest,
+} from "./types.ts";
 
 export type ValidatedSearchRequest = {
   query: string;
   maxResults: number;
   signal?: AbortSignal;
+};
+
+export type ValidatedExaSearchOptions = {
+  searchType: ExaSearchType;
+  category?: ExaSearchCategory;
+  country?: string;
 };
 
 export function validateSearchRequest(
@@ -25,6 +37,37 @@ export function validateSearchRequest(
     query,
     maxResults,
     signal: request.signal,
+  };
+}
+
+export function validateExaSearchOptions(options: {
+  searchType?: ExaSearchType;
+  category?: ExaSearchCategory;
+  country?: string;
+}): ValidatedExaSearchOptions {
+  const searchType = options.searchType ?? "auto";
+
+  if (!(exaSearchTypes as readonly unknown[]).includes(searchType)) {
+    throw new TypeError("Exa search type is invalid");
+  }
+
+  if (
+    options.category !== undefined &&
+    !(exaSearchCategories as readonly unknown[]).includes(options.category)
+  ) {
+    throw new TypeError("Exa search category is invalid");
+  }
+
+  const country = options.country?.trim().toUpperCase();
+
+  if (country !== undefined && !/^[A-Z]{2}$/.test(country)) {
+    throw new TypeError("Exa search country must be a two-letter code");
+  }
+
+  return {
+    searchType,
+    ...(options.category ? { category: options.category } : {}),
+    ...(country ? { country } : {}),
   };
 }
 

@@ -358,7 +358,7 @@ await blip.mediaProcessor.rotateMedia({
 
 ## Search
 
-Configure Serper with `BLIP_SERPER_API_KEY`, Tavily with `BLIP_TAVILY_API_KEY`, or Exa with `BLIP_EXA_API_KEY`. When several are configured, set `BLIP_SEARCH_PROVIDER` or select a provider explicitly.
+Configure Serper with `BLIP_SERPER_API_KEY`, Tavily with `BLIP_TAVILY_API_KEY`, or Exa with `BLIP_EXA_API_KEY`. When several are configured, set `BLIP_SEARCH_PROVIDER` or select a provider explicitly. Successful normalized search results are cached in Blip's SQLite database for five minutes by default; configure the TTL with `BLIP_SEARCH_CACHE_TTL_MS`.
 
 Search with the configured or sole available provider:
 
@@ -366,12 +366,14 @@ Search with the configured or sole available provider:
 bun run blip search "latest Bun release"
 ```
 
-Select a provider and result limit:
+Select a provider and result limit, or force a fresh provider request:
 
 ```bash
 bun run blip search "latest Bun release" \
   --provider tavily \
   --limit 10
+
+bun run blip search "latest Bun release" --provider tavily --fresh
 ```
 
 Exa supports normal low-latency search modes, specialized categories, and a two-letter country location bias:
@@ -399,7 +401,7 @@ bun run blip search "latest Bun release" \
   --out storage/search/bun.json
 ```
 
-`--json` writes to stdout and cannot be combined with `--out`. Existing files are preserved unless `--force` is supplied with `--out`.
+`--json` writes to stdout and cannot be combined with `--out`. Existing files are preserved unless `--force` is supplied with `--out`. `--fresh` bypasses the cache read, performs a provider request, and stores the successful result back in the cache.
 
 The providers intentionally return different source material. Serper wraps Google organic results, so `snippet` is usually a short search-result excerpt and may include provider date text. Tavily returns query-focused extracted content plus a relevance `score`, so its snippets are often much longer. Exa returns query-relevant page highlights and an estimated publication date when available. Blip normalizes all three to the same title, URL, snippet, and position fields while preserving provider-specific optional fields.
 
@@ -410,6 +412,7 @@ const result = await blip.search.search({
   query: "latest Bun release",
   provider: "serper",
   maxResults: 10,
+  fresh: true,
 });
 
 const direct = await blip.search.tavily.search({
@@ -426,7 +429,7 @@ const semantic = await blip.search.exa.search({
 });
 ```
 
-The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Exa full page text and subpage crawling remain outside search; use the fetch capability below. Summaries, answer output, deep search modes, and domain and date filters remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
+The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Cache identity includes the selected provider, normalized query, result limit, and Exa-specific search controls when present; terminal formatting, JSON output, output paths, and overwrite controls do not affect the cache key. Successful empty result sets are cached, while provider errors are not. Exa full page text and subpage crawling remain outside search; use the fetch capability below. Summaries, answer output, deep search modes, and domain and date filters remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
 
 ## Web fetch, crawl, and map
 
@@ -1241,6 +1244,7 @@ BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
 BLIP_FETCH_CACHE_TTL_MS          positive integer, default: 3600000
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
+BLIP_SEARCH_CACHE_TTL_MS         positive integer, default: 300000
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential shared by search and fetch

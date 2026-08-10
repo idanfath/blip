@@ -4,16 +4,17 @@ import {
 } from "@src/shared/http/fetch-with-timeout.ts";
 
 import type { ExaConfig } from "../config.ts";
-import {
-  exaSearchCategories,
-  exaSearchTypes,
-  type ExaSearchCategory,
-  type ExaSearchRequest,
-  type ExaSearchType,
-  type SearchResult,
-  type SearchResultItem,
+import type {
+  ExaSearchCategory,
+  ExaSearchRequest,
+  SearchResult,
+  SearchResultItem,
 } from "../types.ts";
-import { readHttpUrl, validateSearchRequest } from "../validation.ts";
+import {
+  readHttpUrl,
+  validateExaSearchOptions,
+  validateSearchRequest,
+} from "../validation.ts";
 
 const EXA_SEARCH_URL = "https://api.exa.ai/search";
 
@@ -31,9 +32,7 @@ export class ExaProvider {
     }
 
     const validated = validateSearchRequest(request);
-    const searchType = validateSearchType(request.searchType);
-    const category = validateCategory(request.category);
-    const country = validateCountry(request.country);
+    const { searchType, category, country } = validateExaSearchOptions(request);
     let response: Response;
 
     try {
@@ -169,44 +168,6 @@ function readNonEmptyString(value: object, key: string): string | undefined {
 
   const normalized = candidate.trim();
   return normalized || undefined;
-}
-
-function validateSearchType(value: unknown): ExaSearchType {
-  if (value === undefined) {
-    return "auto";
-  }
-
-  if (!(exaSearchTypes as readonly unknown[]).includes(value)) {
-    throw new TypeError("Exa search type is invalid");
-  }
-
-  return value as ExaSearchType;
-}
-
-function validateCategory(value: unknown): ExaSearchCategory | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (!(exaSearchCategories as readonly unknown[]).includes(value)) {
-    throw new TypeError("Exa search category is invalid");
-  }
-
-  return value as ExaSearchCategory;
-}
-
-function validateCountry(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  const normalized = value.trim().toUpperCase();
-
-  if (!/^[A-Z]{2}$/.test(normalized)) {
-    throw new TypeError("Exa search country must be a two-letter code");
-  }
-
-  return normalized;
 }
 
 function toExaCategory(category: ExaSearchCategory): string {

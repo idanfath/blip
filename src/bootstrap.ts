@@ -61,7 +61,7 @@ import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const database = openSqliteDatabase(config.database);
-  const fetchCache = new SqliteCache(database);
+  const cache = new SqliteCache(database);
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
   const exaFetch = new ExaFetchProvider(config.fetch.exa);
   const tavilyFetch = new TavilyFetchProvider(config.fetch.tavily);
@@ -121,7 +121,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       tavilyFetch,
       config.fetch.defaultProvider,
       undefined,
-      { cache: fetchCache, cacheTtlMs: config.fetch.cacheTtlMs },
+      { cache, cacheTtlMs: config.fetch.cacheTtlMs },
     ),
     image,
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader, btch),
@@ -142,6 +142,8 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       tavily,
       exa,
       config.search.defaultProvider,
+      undefined,
+      { cache, cacheTtlMs: config.search.cacheTtlMs },
     ),
     speechToText: new SpeechToTextService(
       groqSpeechToText,

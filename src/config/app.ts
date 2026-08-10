@@ -47,6 +47,7 @@ import {
 } from "@src/services/notifier/index.ts";
 import {
   defaultExaConfig,
+  defaultSearchCacheTtlMs,
   defaultSerperConfig,
   defaultTavilyConfig,
   type SearchConfig,
@@ -225,6 +226,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
     },
     search: {
       defaultProvider: parsed.searchProvider,
+      cacheTtlMs: parsed.searchCacheTtlMs ?? defaultSearchCacheTtlMs,
       exa: {
         ...defaultExaConfig,
         apiKey: parsed.exaApiKey,

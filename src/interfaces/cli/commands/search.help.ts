@@ -55,6 +55,10 @@ export const searchHelp: CliCommandSpec = {
       ],
     },
     {
+      flags: ["--fresh"],
+      description: "Bypass the cache and refresh the stored result",
+    },
+    {
       flags: ["--json"],
       description: "Print the normalized result as JSON",
       notes: ["Cannot be combined with --out"],

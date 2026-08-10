@@ -93,6 +93,7 @@ export type ParsedEnvironment = {
   gnewsApiKey?: string;
   gnewsTimeoutMs?: number;
   searchProvider?: SearchProvider;
+  searchCacheTtlMs?: number;
   speechToTextProvider?: SpeechToTextProvider;
   serperApiKey?: string;
   serperTimeoutMs?: number;
@@ -259,6 +260,10 @@ export function readEnvironment(
     ),
     searchProvider: readOptionalSearchProvider(
       environment.BLIP_SEARCH_PROVIDER,
+    ),
+    searchCacheTtlMs: readOptionalPositiveInteger(
+      environment.BLIP_SEARCH_CACHE_TTL_MS,
+      "BLIP_SEARCH_CACHE_TTL_MS",
     ),
     speechToTextProvider: readOptionalSpeechToTextProvider(
       environment.BLIP_STT_PROVIDER,

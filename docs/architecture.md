@@ -208,6 +208,14 @@ behavior belongs in the README.
 Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
 
+Web search is provider-neutral across Serper, Tavily, and Exa. `SearchService`
+owns persistent read-through caching of successful normalized search results through
+the shared SQLite TTL cache. Cache identity includes provider, normalized query,
+result limit, and canonical Exa-specific controls when present. Output formatting,
+output paths, overwrite controls, and caller cancellation remain outside cache
+identity. Provider errors never populate the cache and `fresh` bypasses cache reads
+without changing provider selection or fallback behavior.
+
 Web fetch is provider-neutral across Exa and Tavily. `ExaFetchProvider` owns the
 direct Contents API transport for single-URL fetch and subpage crawl operations.
 `TavilyFetchProvider` owns direct Extract, Crawl, and Map API transport. Both reuse
@@ -284,11 +292,11 @@ SQLite setup is infrastructure, not a public capability. It uses Bun's native
 `bun:sqlite` driver, strict binding, safe integers, foreign-key enforcement,
 a bounded busy timeout, and disabled trusted schema behavior.
 
-`createBlip()` opens one SQLite connection and constructs one `SqliteCache` for
-`FetchService`, which is the first capability with a concrete persistence need.
-Fetch cache policy remains inside that service; providers never read or write the
-cache. No repository layer, domain tables, connection manager, or separate resource
-lifecycle framework is needed for this cache use case.
+`createBlip()` opens one SQLite connection and constructs one shared `SqliteCache`
+for `FetchService` and `SearchService`. Each service owns its namespace, TTL, key
+semantics, and refresh policy; providers never read or write the cache. No repository
+layer, domain tables, connection manager, or separate resource lifecycle framework
+is needed for these cache use cases.
 
 ## Configuration
 

@@ -17,6 +17,7 @@ export type ExaConfig = {
 
 export type SearchConfig = {
   defaultProvider?: SearchProvider;
+  cacheTtlMs: number;
   serper: SerperConfig;
   tavily: TavilyConfig;
   exa: ExaConfig;
@@ -33,3 +34,5 @@ export const defaultTavilyConfig: TavilyConfig = {
 export const defaultExaConfig: ExaConfig = {
   timeoutMs: 30_000,
 };
+
+export const defaultSearchCacheTtlMs = 5 * 60_000;

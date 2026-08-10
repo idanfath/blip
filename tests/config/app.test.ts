@@ -188,6 +188,7 @@ describe("createAppConfig", () => {
   test("loads search provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_SEARCH_PROVIDER: " exa ",
+      BLIP_SEARCH_CACHE_TTL_MS: "120000",
       BLIP_EXA_API_KEY: " exa-secret ",
       BLIP_EXA_TIMEOUT_MS: "7000",
       BLIP_SERPER_API_KEY: " serper-secret ",
@@ -198,6 +199,7 @@ describe("createAppConfig", () => {
 
     expect(config.search).toEqual({
       defaultProvider: "exa",
+      cacheTtlMs: 120000,
       exa: {
         apiKey: "exa-secret",
         timeoutMs: 7000,
@@ -431,9 +433,12 @@ describe("createAppConfig", () => {
     ).toThrow("Vertex image model must be one of");
   });
 
-  test("rejects an unknown default search provider", () => {
+  test("rejects invalid search configuration", () => {
     expect(() => createAppConfig({ BLIP_SEARCH_PROVIDER: "other" })).toThrow(
       "BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa",
+    );
+    expect(() => createAppConfig({ BLIP_SEARCH_CACHE_TTL_MS: "0" })).toThrow(
+      "BLIP_SEARCH_CACHE_TTL_MS must be a positive integer",
     );
   });
 

@@ -19,6 +19,7 @@ describe("parseSearchCommand", () => {
         "--out",
         "storage/search/bun.json",
         "--force",
+        "--fresh",
       ]),
     ).toEqual({
       query: "latest Bun release",
@@ -29,6 +30,7 @@ describe("parseSearchCommand", () => {
       country: undefined,
       outputPath: "storage/search/bun.json",
       overwrite: true,
+      fresh: true,
       json: false,
     });
   });
@@ -43,6 +45,7 @@ describe("parseSearchCommand", () => {
       country: undefined,
       outputPath: undefined,
       overwrite: false,
+      fresh: false,
       json: false,
     });
   });
@@ -70,6 +73,7 @@ describe("parseSearchCommand", () => {
       country: "id",
       outputPath: undefined,
       overwrite: false,
+      fresh: false,
       json: true,
     });
   });

@@ -46,6 +46,7 @@ export function parseSearchCommand(
   let country: string | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
+  let fresh = false;
   let json = false;
 
   for (let index = 1; index < args.length; index += 1) {
@@ -86,6 +87,11 @@ export function parseSearchCommand(
       continue;
     }
 
+    if (option === "--fresh") {
+      fresh = true;
+      continue;
+    }
+
     if (option === "--json") {
       json = true;
       continue;
@@ -122,6 +128,7 @@ export function parseSearchCommand(
     country,
     outputPath,
     overwrite,
+    fresh,
     json,
   };
 }

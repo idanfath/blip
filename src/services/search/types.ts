@@ -28,6 +28,7 @@ export type ExaSearchRequest = ProviderSearchRequest & {
 
 export type SearchRequest = ProviderSearchRequest & {
   provider?: SearchProvider;
+  fresh?: boolean;
   searchType?: ExaSearchType;
   category?: ExaSearchCategory;
   country?: string;

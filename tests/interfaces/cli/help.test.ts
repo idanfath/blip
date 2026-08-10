@@ -159,6 +159,7 @@ describe("renderHelp", () => {
     expect(output).toContain("research-paper");
     expect(output).toContain("financial-report");
     expect(output).toContain("--country <code>");
+    expect(output).toContain("--fresh");
     expect(output).toContain("location bias, not a strict filter");
   });
 

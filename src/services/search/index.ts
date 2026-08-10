@@ -1,5 +1,6 @@
 export {
   defaultExaConfig,
+  defaultSearchCacheTtlMs,
   defaultSerperConfig,
   defaultTavilyConfig,
 } from "./config.ts";

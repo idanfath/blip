@@ -30,6 +30,50 @@ function unavailableProvider() {
 }
 
 describe("SearchService", () => {
+  test("caches canonical search inputs and refreshes explicitly", async () => {
+    let calls = 0;
+    const entries = new Map<string, unknown>();
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown): void {
+        entries.set(`${namespace}:${key}`, value);
+      },
+    };
+    const service = new SearchService(
+      {
+        config: { apiKey: "serper-key", timeoutMs: 1_000 },
+        search: async (request) => {
+          calls += 1;
+          return {
+            ...serperResult,
+            query: request.query,
+          };
+        },
+      },
+      unavailableProvider(),
+      unavailableProvider(),
+      undefined,
+      undefined,
+      { cache, cacheTtlMs: 300_000 },
+    );
+
+    const first = await service.search({ query: " hello " });
+    const cached = await service.search({ query: "hello", maxResults: 5 });
+    await service.search({ query: "hello", maxResults: 6 });
+    const refreshed = await service.search({
+      query: "hello",
+      maxResults: 5,
+      fresh: true,
+    });
+
+    expect(first.query).toBe("hello");
+    expect(cached).toEqual(first);
+    expect(refreshed).toEqual(first);
+    expect(calls).toBe(3);
+  });
+
   test("uses the sole configured provider", async () => {
     let serperCalled = false;
     const service = new SearchService(
@@ -109,11 +153,11 @@ describe("SearchService", () => {
     ).resolves.toEqual(exaResult);
     expect(request).toEqual({
       query: "hello",
-      maxResults: undefined,
+      maxResults: 5,
       signal: undefined,
       searchType: "instant",
       category: "news",
-      country: "id",
+      country: "ID",
     });
   });
 
