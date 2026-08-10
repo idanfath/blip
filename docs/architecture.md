@@ -213,14 +213,20 @@ provider only when the pair is HEIC to JPEG/PNG or JPEG/PNG to HEIC. Unsupported
 pairs fail before provider execution. Conversion exposes no provider selector and
 provider failure never invokes the other mechanism.
 
-Audio/video inspection, conversion, compression, trimming, remuxing, and
-thumbnail extraction route directly to FFmpeg and ffprobe through explicit
-media operations. They do not participate in image provider routing. FFmpeg
-owns stream selection, codec presets, timestamp validation, subprocess error
-mapping, temporary output validation, and atomic commit. Remux is explicit
-stream copy and never falls back to conversion. Public operations do not accept
-raw FFmpeg arguments, and process failure never selects another encoder or
-hardware path.
+Audio/video inspection, conversion, compression, trimming, remuxing, thumbnail
+extraction, resizing, cropping, and rotation route directly to FFmpeg and
+ffprobe through explicit media operations. They do not participate in image
+provider routing. FFmpeg owns stream selection, codec presets, timestamp and
+geometry validation, bounded filter construction, subprocess error mapping,
+temporary output validation, and atomic commit. Remux is explicit stream copy
+and never falls back to conversion. Public operations do not accept raw FFmpeg
+arguments or filter graphs, and process failure never selects another encoder
+or hardware path.
+
+CLI taxonomy remains independent from service composition. Public `audio` and
+`video` command groups share `MediaProcessorService` and the FFmpeg provider;
+interfaces restrict operations and output formats for each user-facing domain.
+Do not duplicate providers or services merely because CLI namespaces overlap.
 
 ## Shared code
 

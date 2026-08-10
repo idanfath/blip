@@ -1,7 +1,7 @@
 import { createBlip } from "@src/bootstrap.ts";
 import {
+  mediaAudioFormats,
   mediaCompressionLevels,
-  mediaConvertFormats,
   mediaRemuxFormats,
   mediaThumbnailFormats,
   mediaVideoFormats,
@@ -15,6 +15,8 @@ import {
 } from "@src/services/media-processor/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+
+type MediaCommandDomain = "audio" | "video";
 
 type ParsedDestination = {
   outputPath?: string;
@@ -64,16 +66,55 @@ export type ParsedThumbnailMediaCommand = Omit<
   format: MediaThumbnailFormat;
 };
 
+export type ParsedResizeMediaCommand = ParsedDestination & {
+  operation: "resize";
+  inputPath: string;
+  width?: number;
+  height?: number;
+  format: MediaVideoFormat;
+};
+
+export type ParsedCropMediaCommand = ParsedDestination & {
+  operation: "crop";
+  inputPath: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  format: MediaVideoFormat;
+};
+
+export type ParsedRotateMediaCommand = ParsedDestination & {
+  operation: "rotate";
+  inputPath: string;
+  degrees: number;
+  format: MediaVideoFormat;
+};
+
 export type ParsedMediaCommand =
   | ParsedInspectMediaCommand
   | ParsedConvertMediaCommand
   | ParsedCompressMediaCommand
   | ParsedTrimMediaCommand
   | ParsedRemuxMediaCommand
-  | ParsedThumbnailMediaCommand;
+  | ParsedThumbnailMediaCommand
+  | ParsedResizeMediaCommand
+  | ParsedCropMediaCommand
+  | ParsedRotateMediaCommand;
 
-export async function runMedia(args: readonly string[]): Promise<number> {
-  const parsed = parseMediaCommand(args);
+export function runAudio(args: readonly string[]): Promise<number> {
+  return runMedia("audio", args);
+}
+
+export function runVideo(args: readonly string[]): Promise<number> {
+  return runMedia("video", args);
+}
+
+async function runMedia(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): Promise<number> {
+  const parsed = parseMediaCommand(domain, args);
   const mediaProcessor = createBlip().mediaProcessor;
 
   if (parsed.operation === "inspect") {
@@ -135,36 +176,99 @@ export async function runMedia(args: readonly string[]): Promise<number> {
         format: parsed.format,
       });
       break;
+    case "resize":
+      result = await mediaProcessor.resizeMedia({
+        ...destination,
+        inputPath: parsed.inputPath,
+        width: parsed.width,
+        height: parsed.height,
+        format: parsed.format,
+      });
+      break;
+    case "crop":
+      result = await mediaProcessor.cropMedia({
+        ...destination,
+        inputPath: parsed.inputPath,
+        left: parsed.left,
+        top: parsed.top,
+        width: parsed.width,
+        height: parsed.height,
+        format: parsed.format,
+      });
+      break;
+    case "rotate":
+      result = await mediaProcessor.rotateMedia({
+        ...destination,
+        inputPath: parsed.inputPath,
+        degrees: parsed.degrees,
+        format: parsed.format,
+      });
+      break;
   }
 
   process.stdout.write(`${result.outputPath}\n`);
   return 0;
 }
 
-export function parseMediaCommand(args: readonly string[]): ParsedMediaCommand {
+export function parseAudioCommand(args: readonly string[]): ParsedMediaCommand {
+  return parseMediaCommand("audio", args);
+}
+
+export function parseVideoCommand(args: readonly string[]): ParsedMediaCommand {
+  return parseMediaCommand("video", args);
+}
+
+function parseMediaCommand(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): ParsedMediaCommand {
   const operation = args[0];
   const operationArgs = args.slice(1);
 
   switch (operation) {
     case "inspect":
-      return parseInspect(operationArgs);
+      return parseInspect(domain, operationArgs);
     case "convert":
-      return parseConvert(operationArgs);
+      return parseConvert(domain, operationArgs);
     case "compress":
-      return parseCompress(operationArgs);
+      if (domain === "video") {
+        return parseCompress(operationArgs);
+      }
+      break;
     case "trim":
-      return parseTrim(operationArgs);
+      if (domain === "video") {
+        return parseTrim(operationArgs);
+      }
+      break;
     case "remux":
-      return parseRemux(operationArgs);
+      return parseRemux(domain, operationArgs);
     case "thumbnail":
-      return parseThumbnail(operationArgs);
+      if (domain === "video") {
+        return parseThumbnail(operationArgs);
+      }
+      break;
+    case "resize":
+      if (domain === "video") {
+        return parseResize(operationArgs);
+      }
+      break;
+    case "crop":
+      if (domain === "video") {
+        return parseCrop(operationArgs);
+      }
+      break;
+    case "rotate":
+      if (domain === "video") {
+        return parseRotate(operationArgs);
+      }
+      break;
     case undefined:
       throw new CliUsageError(
-        "media operation is required: inspect, convert, compress, trim, remux, thumbnail",
+        `${domain} operation is required: ${operationsForDomain(domain).join(", ")}`,
       );
-    default:
-      throw new CliUsageError(`unknown media operation: ${operation}`);
   }
+
+  throw new CliUsageError(`unknown ${domain} operation: ${operation}`);
 }
 
 export function formatMediaInspectionJson(result: InspectMediaResult): string {
@@ -190,8 +294,11 @@ export function formatMediaInspection(result: InspectMediaResult): string {
   return `${lines.join("\n")}\n`;
 }
 
-function parseInspect(args: readonly string[]): ParsedInspectMediaCommand {
-  const inputPath = readRequiredInput(args);
+function parseInspect(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): ParsedInspectMediaCommand {
+  const inputPath = readRequiredInput(args, domain);
   let json = false;
 
   for (let index = 1; index < args.length; index += 1) {
@@ -206,26 +313,32 @@ function parseInspect(args: readonly string[]): ParsedInspectMediaCommand {
   return { operation: "inspect", inputPath, json };
 }
 
-function parseConvert(args: readonly string[]): ParsedConvertMediaCommand {
-  const inputPath = readRequiredInput(args);
+function parseConvert(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): ParsedConvertMediaCommand {
+  const inputPath = readRequiredInput(args, domain);
   let format: MediaConvertFormat | undefined;
   const destination = parseDestination(args, (option, value) => {
     if (option === "--to") {
-      format = readFormat(value);
+      format = readFormat(
+        value,
+        domain === "video" ? mediaVideoFormats : mediaAudioFormats,
+      );
       return true;
     }
     return false;
   });
 
   if (!format) {
-    throw new CliUsageError("media convert requires --to");
+    throw new CliUsageError(`${domain} convert requires --to`);
   }
 
   return { operation: "convert", inputPath, format, ...destination };
 }
 
 function parseCompress(args: readonly string[]): ParsedCompressMediaCommand {
-  const inputPath = readRequiredInput(args);
+  const inputPath = readRequiredInput(args, "video");
   let level: MediaCompressionLevel = "balanced";
   const destination = parseDestination(args, (option, value) => {
     if (option === "--level") {
@@ -239,7 +352,7 @@ function parseCompress(args: readonly string[]): ParsedCompressMediaCommand {
 }
 
 function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
-  const inputPath = readRequiredInput(args);
+  const inputPath = readRequiredInput(args, "video");
   let startSeconds: number | undefined;
   let endSeconds: number | undefined;
   let format: MediaVideoFormat = "mp4";
@@ -260,7 +373,7 @@ function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
   });
 
   if (startSeconds === undefined || endSeconds === undefined) {
-    throw new CliUsageError("media trim requires --start and --end");
+    throw new CliUsageError("video trim requires --start and --end");
   }
 
   if (endSeconds <= startSeconds) {
@@ -277,8 +390,11 @@ function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
   };
 }
 
-function parseRemux(args: readonly string[]): ParsedRemuxMediaCommand {
-  const inputPath = readRequiredInput(args);
+function parseRemux(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): ParsedRemuxMediaCommand {
+  const inputPath = readRequiredInput(args, domain);
   let format: MediaRemuxFormat | undefined;
   const destination = parseDestination(args, (option, value) => {
     if (option === "--to") {
@@ -289,14 +405,14 @@ function parseRemux(args: readonly string[]): ParsedRemuxMediaCommand {
   });
 
   if (!format) {
-    throw new CliUsageError("media remux requires --to");
+    throw new CliUsageError(`${domain} remux requires --to`);
   }
 
   return { operation: "remux", inputPath, format, ...destination };
 }
 
 function parseThumbnail(args: readonly string[]): ParsedThumbnailMediaCommand {
-  const inputPath = readRequiredInput(args);
+  const inputPath = readRequiredInput(args, "video");
   let timestampSeconds: number | undefined;
   let format: MediaThumbnailFormat = "jpeg";
   const destination = parseDestination(
@@ -316,7 +432,7 @@ function parseThumbnail(args: readonly string[]): ParsedThumbnailMediaCommand {
   );
 
   if (timestampSeconds === undefined) {
-    throw new CliUsageError("media thumbnail requires --at");
+    throw new CliUsageError("video thumbnail requires --at");
   }
 
   return {
@@ -327,6 +443,118 @@ function parseThumbnail(args: readonly string[]): ParsedThumbnailMediaCommand {
     outputPath: destination.outputPath,
     overwrite: destination.overwrite,
   };
+}
+
+function parseResize(args: readonly string[]): ParsedResizeMediaCommand {
+  const inputPath = readRequiredInput(args, "video");
+  let width: number | undefined;
+  let height: number | undefined;
+  let format: MediaVideoFormat = "mp4";
+  const destination = parseDestination(args, (option, value) => {
+    if (option === "--width") {
+      width = readEvenPositiveInteger(value, option);
+      return true;
+    }
+    if (option === "--height") {
+      height = readEvenPositiveInteger(value, option);
+      return true;
+    }
+    if (option === "--to") {
+      format = readVideoFormat(value);
+      return true;
+    }
+    return false;
+  });
+
+  if (width === undefined && height === undefined) {
+    throw new CliUsageError("video resize requires --width or --height");
+  }
+
+  return {
+    operation: "resize",
+    inputPath,
+    width,
+    height,
+    format,
+    ...destination,
+  };
+}
+
+function parseCrop(args: readonly string[]): ParsedCropMediaCommand {
+  const inputPath = readRequiredInput(args, "video");
+  let left: number | undefined;
+  let top: number | undefined;
+  let width: number | undefined;
+  let height: number | undefined;
+  let format: MediaVideoFormat = "mp4";
+  const destination = parseDestination(args, (option, value) => {
+    if (option === "--left") {
+      left = readNonNegativeInteger(value, option);
+      return true;
+    }
+    if (option === "--top") {
+      top = readNonNegativeInteger(value, option);
+      return true;
+    }
+    if (option === "--width") {
+      width = readEvenPositiveInteger(value, option);
+      return true;
+    }
+    if (option === "--height") {
+      height = readEvenPositiveInteger(value, option);
+      return true;
+    }
+    if (option === "--to") {
+      format = readVideoFormat(value);
+      return true;
+    }
+    return false;
+  });
+
+  if (
+    left === undefined ||
+    top === undefined ||
+    width === undefined ||
+    height === undefined
+  ) {
+    throw new CliUsageError(
+      "video crop requires --left, --top, --width, and --height",
+    );
+  }
+
+  return {
+    operation: "crop",
+    inputPath,
+    left,
+    top,
+    width,
+    height,
+    format,
+    ...destination,
+  };
+}
+
+function parseRotate(args: readonly string[]): ParsedRotateMediaCommand {
+  const inputPath = readRequiredInput(args, "video");
+  let degrees: number | undefined;
+  let format: MediaVideoFormat = "mp4";
+  const destination = parseDestination(args, (option, value) => {
+    if (option === "--degrees") {
+      degrees = readNonNegativeFiniteNumber(value, option);
+      return true;
+    }
+    if (option === "--to") {
+      format = readVideoFormat(value);
+      return true;
+    }
+    return false;
+  });
+
+  if (degrees === undefined) {
+    throw new CliUsageError("video rotate requires --degrees");
+  }
+
+  return { operation: "rotate", inputPath, degrees, format, ...destination };
 }
 
 function parseDestination(
@@ -369,11 +597,14 @@ function parseDestination(
   return { outputPath, overwrite, replace };
 }
 
-function readRequiredInput(args: readonly string[]): string {
+function readRequiredInput(
+  args: readonly string[],
+  domain: MediaCommandDomain,
+): string {
   const inputPath = args[0]?.trim();
 
   if (!inputPath || inputPath.startsWith("-")) {
-    throw new CliUsageError("media input path is required");
+    throw new CliUsageError(`${domain} input path is required`);
   }
 
   return inputPath;
@@ -393,15 +624,69 @@ function readOptionValue(
   return value;
 }
 
-function readFormat(value: string): MediaConvertFormat {
+function readFormat(
+  value: string,
+  allowedFormats: readonly MediaConvertFormat[],
+): MediaConvertFormat {
   const format = value.toLowerCase();
-  if ((mediaConvertFormats as readonly string[]).includes(format)) {
+  if ((allowedFormats as readonly string[]).includes(format)) {
     return format as MediaConvertFormat;
   }
 
   throw new CliUsageError(
-    `--to must be one of: ${mediaConvertFormats.join(", ")}`,
+    `--to must be one of: ${allowedFormats.join(", ")}`,
   );
+}
+
+function operationsForDomain(domain: MediaCommandDomain): readonly string[] {
+  return domain === "video"
+    ? [
+        "inspect",
+        "convert",
+        "compress",
+        "trim",
+        "remux",
+        "thumbnail",
+        "resize",
+        "crop",
+        "rotate",
+      ]
+    : ["inspect", "convert", "remux"];
+}
+
+function readEvenPositiveInteger(value: string, option: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new CliUsageError(`${option} must be a positive even integer`);
+  }
+
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed % 2 !== 0) {
+    throw new CliUsageError(`${option} must be a positive even integer`);
+  }
+
+  return parsed;
+}
+
+function readNonNegativeInteger(value: string, option: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new CliUsageError(`${option} must be a non-negative integer`);
+  }
+
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new CliUsageError(`${option} must be a non-negative integer`);
+  }
+
+  return parsed;
+}
+
+function readNonNegativeFiniteNumber(value: string, option: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new CliUsageError(`${option} must be a non-negative finite number`);
+  }
+
+  return parsed;
 }
 
 function readCompressionLevel(value: string): MediaCompressionLevel {

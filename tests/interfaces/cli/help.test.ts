@@ -109,14 +109,15 @@ describe("renderHelp", () => {
     const output = renderHelp(rootCommandSpec);
 
     expect(output).toContain("Commands:");
+    expect(output).toContain("audio");
     expect(output).toContain("download");
     expect(output).toContain("image");
-    expect(output).toContain("media");
     expect(output).toContain("news");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
     expect(output).toContain("translate");
     expect(output).toContain("uninstall");
+    expect(output).toContain("video");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
   });
@@ -133,36 +134,64 @@ describe("renderHelp", () => {
     expect(output).toContain("location bias, not a strict filter");
   });
 
-  test("renders media formats and compression levels", () => {
-    const convert = resolveHelpRequest(rootCommandSpec, [
+  test("renders separate audio and video command surfaces", () => {
+    const videoConvert = resolveHelpRequest(rootCommandSpec, [
       "help",
-      "media",
+      "video",
+      "convert",
+    ]);
+    const audioConvert = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "audio",
       "convert",
     ]);
     const compress = resolveHelpRequest(rootCommandSpec, [
       "help",
-      "media",
+      "video",
       "compress",
     ]);
-    const trim = resolveHelpRequest(rootCommandSpec, ["help", "media", "trim"]);
+    const trim = resolveHelpRequest(rootCommandSpec, ["help", "video", "trim"]);
     const remux = resolveHelpRequest(rootCommandSpec, [
       "help",
-      "media",
+      "video",
       "remux",
     ]);
     const thumbnail = resolveHelpRequest(rootCommandSpec, [
       "help",
-      "media",
+      "video",
       "thumbnail",
     ]);
-    const convertOutput = renderHelp(convert!.command);
+    const resize = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "video",
+      "resize",
+    ]);
+    const crop = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "video",
+      "crop",
+    ]);
+    const rotate = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "video",
+      "rotate",
+    ]);
+    const videoConvertOutput = renderHelp(videoConvert!.command);
+    const audioConvertOutput = renderHelp(audioConvert!.command);
     const compressOutput = renderHelp(compress!.command);
     const trimOutput = renderHelp(trim!.command);
     const remuxOutput = renderHelp(remux!.command);
     const thumbnailOutput = renderHelp(thumbnail!.command);
+    const resizeOutput = renderHelp(resize!.command);
+    const cropOutput = renderHelp(crop!.command);
+    const rotateOutput = renderHelp(rotate!.command);
 
-    expect(convertOutput).toContain("mp4, webm, mp3, m4a, opus, flac, wav");
-    expect(convertOutput).toContain("H.264/AAC");
+    expect(videoConvertOutput).toContain("mp4, webm");
+    expect(videoConvertOutput).toContain("H.264/AAC");
+    expect(videoConvertOutput).not.toContain("mp3");
+    expect(audioConvertOutput).toContain("mp3, m4a, opus, flac, wav");
+    expect(audioConvertOutput).toContain("audio or video input");
+    expect(audioConvertOutput).not.toContain("mp4, webm");
     expect(compressOutput).toContain("light, balanced, strong");
     expect(compressOutput).toContain("Default: balanced");
     expect(compressOutput).toContain("result is not smaller");
@@ -174,6 +203,16 @@ describe("renderHelp", () => {
     expect(thumbnailOutput).toContain("jpeg, png");
     expect(thumbnailOutput).toContain("Default: jpeg");
     expect(thumbnailOutput).not.toContain("--replace");
+    expect(resizeOutput).toContain("--width <px>");
+    expect(resizeOutput).toContain("bounding box");
+    expect(resizeOutput).toContain("mp4, webm");
+    expect(cropOutput).toContain("--left <px>");
+    expect(cropOutput).toContain("positive even");
+    expect(rotateOutput).toContain("--degrees <number>");
+    expect(rotateOutput).toContain("uncovered pixels are black");
+    expect(() => resolveHelpRequest(rootCommandSpec, ["help", "media"])).toThrow(
+      CliUsageError,
+    );
   });
 
   test("renders image generation and processing help", () => {

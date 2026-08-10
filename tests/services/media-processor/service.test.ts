@@ -8,12 +8,15 @@ import {
   type ConvertImageRequest,
   type ConvertMediaRequest,
   type CropImageRequest,
+  type CropMediaRequest,
   type InspectImageRequest,
   type InspectMediaRequest,
   type ProviderRemoveImageBackgroundRequest,
   type RemuxMediaRequest,
   type ResizeImageRequest,
+  type ResizeMediaRequest,
   type RotateImageRequest,
+  type RotateMediaRequest,
   type ThumbnailMediaRequest,
   type TrimMediaRequest,
 } from "@src/services/media-processor/index.ts";
@@ -120,6 +123,15 @@ describe("MediaProcessorService", () => {
       inputPath: "clip.mp4",
       timestampSeconds: 1,
     });
+    await service.resizeMedia({ inputPath: "clip.mp4", width: 320 });
+    await service.cropMedia({
+      inputPath: "clip.mp4",
+      left: 0,
+      top: 0,
+      width: 320,
+      height: 180,
+    });
+    await service.rotateMedia({ inputPath: "clip.mp4", degrees: 90 });
     const removed = await service.removeBackground({ inputPath: "g.jpg" });
 
     expect(calls).toEqual([
@@ -137,6 +149,9 @@ describe("MediaProcessorService", () => {
       "media-trim:clip.mp4",
       "media-remux:clip.mkv",
       "media-thumbnail:clip.mp4",
+      "media-resize:clip.mp4",
+      "media-crop:clip.mp4",
+      "media-rotate:clip.mp4",
       "rmbg:g.jpg",
     ]);
     expect(removed.provider).toBe("rembg");
@@ -403,6 +418,35 @@ function createFfmpegStub(calls: string[] = []) {
         durationMs: 2,
       };
     },
+    async resize(request: ResizeMediaRequest) {
+      calls.push(`media-resize:${request.inputPath}`);
+      return mediaEditResult("resize", request.inputPath, request.format);
+    },
+    async crop(request: CropMediaRequest) {
+      calls.push(`media-crop:${request.inputPath}`);
+      return mediaEditResult("crop", request.inputPath, request.format);
+    },
+    async rotate(request: RotateMediaRequest) {
+      calls.push(`media-rotate:${request.inputPath}`);
+      return mediaEditResult("rotate", request.inputPath, request.format);
+    },
+  };
+}
+
+function mediaEditResult(
+  operation: "resize" | "crop" | "rotate",
+  inputPath: string,
+  format: "mp4" | "webm" = "mp4",
+) {
+  return {
+    provider: "ffmpeg" as const,
+    operation,
+    inputPath,
+    outputPath: `clip-${operation}.${format}`,
+    format,
+    sizeBytes: 8,
+    inputSizeBytes: 10,
+    durationMs: 2,
   };
 }
 

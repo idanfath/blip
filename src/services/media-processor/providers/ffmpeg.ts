@@ -18,6 +18,7 @@ import {
   mediaVideoFormats,
   type CompressMediaRequest,
   type ConvertMediaRequest,
+  type CropMediaRequest,
   type FfmpegDiagnostic,
   type InspectMediaRequest,
   type InspectMediaResult,
@@ -29,6 +30,8 @@ import {
   type MediaTransformResult,
   type MediaVideoFormat,
   type RemuxMediaRequest,
+  type ResizeMediaRequest,
+  type RotateMediaRequest,
   type ThumbnailMediaRequest,
   type TrimMediaRequest,
 } from "../types.ts";
@@ -66,7 +69,10 @@ type FfmpegTransformOperation =
   | "compress"
   | "trim"
   | "remux"
-  | "thumbnail";
+  | "thumbnail"
+  | "resize"
+  | "crop"
+  | "rotate";
 
 const doctorTimeoutMs = 5000;
 const maxProcessOutputBytes = 256 * 1024;
@@ -87,6 +93,15 @@ const requiredEncoders = [
   "mjpeg",
   "png",
   "pcm_s16le",
+] as const;
+const requiredVideoFilters = [
+  "crop",
+  "hflip",
+  "rotate",
+  "scale",
+  "setsar",
+  "transpose",
+  "vflip",
 ] as const;
 
 const compressionPresets = {
@@ -276,6 +291,61 @@ export class FfmpegProvider {
     }
   }
 
+  async resize(request: ResizeMediaRequest): Promise<MediaTransformResult> {
+    const startedAt = performance.now();
+    const input = await validateInput(request.inputPath);
+    const dimensions = validateResizeDimensions(request.width, request.height);
+    const format = validateVideoFormat(request.format ?? "mp4");
+    const inspection = await this.probe(input.path, input.sizeBytes);
+    requireVideoStream(inspection, "media resize");
+
+    return this.applyVideoFilter(
+      request,
+      input,
+      format,
+      "resize",
+      buildResizeFilter(dimensions.width, dimensions.height),
+      startedAt,
+    );
+  }
+
+  async crop(request: CropMediaRequest): Promise<MediaTransformResult> {
+    const startedAt = performance.now();
+    const input = await validateInput(request.inputPath);
+    const crop = validateCrop(request);
+    const format = validateVideoFormat(request.format ?? "mp4");
+    const inspection = await this.probe(input.path, input.sizeBytes);
+    const stream = requireVideoStream(inspection, "media crop");
+    validateCropBounds(crop, stream);
+
+    return this.applyVideoFilter(
+      request,
+      input,
+      format,
+      "crop",
+      buildCropFilter(crop),
+      startedAt,
+    );
+  }
+
+  async rotate(request: RotateMediaRequest): Promise<MediaTransformResult> {
+    const startedAt = performance.now();
+    const input = await validateInput(request.inputPath);
+    const degrees = validateRotationDegrees(request.degrees);
+    const format = validateVideoFormat(request.format ?? "mp4");
+    const inspection = await this.probe(input.path, input.sizeBytes);
+    requireVideoStream(inspection, "media rotate");
+
+    return this.applyVideoFilter(
+      request,
+      input,
+      format,
+      "rotate",
+      buildRotateFilter(degrees),
+      startedAt,
+    );
+  }
+
   async remux(request: RemuxMediaRequest): Promise<MediaTransformResult> {
     const startedAt = performance.now();
     const input = await validateInput(request.inputPath);
@@ -376,6 +446,54 @@ export class FfmpegProvider {
         sizeBytes: output.sizeBytes,
         inputSizeBytes: input.sizeBytes,
         timestampSeconds,
+        durationMs: Math.round(performance.now() - startedAt),
+      };
+    } finally {
+      await rm(prepared.temporaryPath, { force: true });
+    }
+  }
+
+  private async applyVideoFilter(
+    request: ResizeMediaRequest | CropMediaRequest | RotateMediaRequest,
+    input: ValidatedInput,
+    format: MediaVideoFormat,
+    operation: "resize" | "crop" | "rotate",
+    filter: string,
+    startedAt: number,
+  ): Promise<MediaTransformResult> {
+    const prepared = await prepareOutput(input.path, {
+      ...request,
+      format,
+      operation,
+    });
+
+    try {
+      const binary = this.resolveBinary(this.config.binary, "FFmpeg");
+      const args = buildVideoFilterArgs(
+        input.path,
+        prepared.temporaryPath,
+        format,
+        filter,
+      );
+      await this.execute(binary, args, `FFmpeg ${operation}`);
+      const output = await validateOutputFile(prepared.temporaryPath);
+      const outputInspection = await this.probe(
+        prepared.temporaryPath,
+        output.sizeBytes,
+      );
+      if (!hasVideo(outputInspection)) {
+        throw new Error(`FFmpeg ${operation} produced no video stream`);
+      }
+      await commitOutput(prepared, input.path, request.overwrite === true);
+
+      return {
+        provider: "ffmpeg",
+        operation,
+        inputPath: input.path,
+        outputPath: prepared.outputPath,
+        format,
+        sizeBytes: output.sizeBytes,
+        inputSizeBytes: input.sizeBytes,
         durationMs: Math.round(performance.now() - startedAt),
       };
     } finally {
@@ -518,6 +636,31 @@ export class FfmpegProvider {
             version,
           );
         }
+
+        const filterResult = await this.dependencies.runProcess(
+          resolvedPath,
+          ["-hide_banner", "-filters"],
+          options,
+        );
+        const missingFilters = requiredVideoFilters.filter(
+          (filter) => !hasFilter(filterResult.stdout, filter),
+        );
+
+        if (
+          filterResult.timedOut ||
+          filterResult.exitCode !== 0 ||
+          missingFilters.length > 0
+        ) {
+          return diagnosticFailure(
+            name,
+            configuredBinary,
+            resolvedPath,
+            missingFilters.length > 0
+              ? `required video filters unavailable: ${missingFilters.join(", ")}`
+              : "video filter capability check failed",
+            version,
+          );
+        }
       }
 
       return {
@@ -639,6 +782,58 @@ function buildThumbnailArgs(
     ...codecArgs,
     outputPath,
   ];
+}
+
+function buildVideoFilterArgs(
+  inputPath: string,
+  outputPath: string,
+  format: MediaVideoFormat,
+  filter: string,
+): string[] {
+  return [
+    ...ffmpegPrefix(inputPath),
+    "-vf",
+    filter,
+    ...(format === "mp4" ? mp4Args("23", "192k") : webmArgs()),
+    outputPath,
+  ];
+}
+
+function buildResizeFilter(width?: number, height?: number): string {
+  if (width !== undefined && height !== undefined) {
+    return `scale=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`;
+  }
+
+  return width !== undefined
+    ? `scale=w=${width}:h=-2,setsar=1`
+    : `scale=w=-2:h=${height},setsar=1`;
+}
+
+function buildCropFilter(crop: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}): string {
+  return `crop=w=${crop.width}:h=${crop.height}:x=${crop.left}:y=${crop.top}:exact=1,setsar=1`;
+}
+
+function buildRotateFilter(degrees: number): string {
+  if (degrees === 0) {
+    return "rotate=angle=0:out_w=iw:out_h=ih,setsar=1";
+  }
+  if (degrees === 90) {
+    return "transpose=clock,setsar=1";
+  }
+  if (degrees === 180) {
+    return "hflip,vflip,setsar=1";
+  }
+  if (degrees === 270) {
+    return "transpose=cclock,setsar=1";
+  }
+
+  const angle = `${formatSeconds(degrees)}*PI/180`;
+  return `rotate=angle=${angle}:out_w=ceil(rotw(${angle})/2)*2:out_h=ceil(roth(${angle})/2)*2:fillcolor=black,setsar=1`;
 }
 
 function ffmpegPrefix(
@@ -856,6 +1051,18 @@ function resolveOutputPath(
     return join(parts.dir, `${parts.name}-thumbnail${extension}`);
   }
 
+  if (request.operation === "resize") {
+    return join(parts.dir, `${parts.name}-resized${extension}`);
+  }
+
+  if (request.operation === "crop") {
+    return join(parts.dir, `${parts.name}-cropped${extension}`);
+  }
+
+  if (request.operation === "rotate") {
+    return join(parts.dir, `${parts.name}-rotated${extension}`);
+  }
+
   return extname(inputPath).toLowerCase() === extension
     ? join(
         parts.dir,
@@ -1041,6 +1248,109 @@ function hasVideo(inspection: InspectMediaResult): boolean {
   );
 }
 
+function requireVideoStream(
+  inspection: InspectMediaResult,
+  operation: string,
+): MediaStreamInfo {
+  const stream = inspection.streams.find(
+    (candidate) =>
+      candidate.type === "video" && candidate.attachedPicture !== true,
+  );
+
+  if (!stream) {
+    throw new TypeError(`${operation} requires a video stream`);
+  }
+
+  return stream;
+}
+
+function validateResizeDimensions(
+  width: number | undefined,
+  height: number | undefined,
+): { width?: number; height?: number } {
+  const validatedWidth = validateOptionalEvenPositiveInteger(
+    width,
+    "media resize width",
+  );
+  const validatedHeight = validateOptionalEvenPositiveInteger(
+    height,
+    "media resize height",
+  );
+
+  if (validatedWidth === undefined && validatedHeight === undefined) {
+    throw new TypeError("media resize requires width or height");
+  }
+
+  return { width: validatedWidth, height: validatedHeight };
+}
+
+function validateCrop(request: CropMediaRequest): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
+  return {
+    left: validateNonNegativeInteger(request.left, "media crop left"),
+    top: validateNonNegativeInteger(request.top, "media crop top"),
+    width: validateEvenPositiveInteger(request.width, "media crop width"),
+    height: validateEvenPositiveInteger(request.height, "media crop height"),
+  };
+}
+
+function validateCropBounds(
+  crop: { left: number; top: number; width: number; height: number },
+  stream: MediaStreamInfo,
+): void {
+  if (stream.width === undefined || stream.height === undefined) {
+    throw new Error("ffprobe returned no video dimensions for media crop");
+  }
+
+  if (
+    crop.width > stream.width ||
+    crop.left > stream.width - crop.width ||
+    crop.height > stream.height ||
+    crop.top > stream.height - crop.height
+  ) {
+    throw new TypeError("media crop rectangle must fit within video dimensions");
+  }
+}
+
+function validateOptionalEvenPositiveInteger(
+  value: number | undefined,
+  label: string,
+): number | undefined {
+  return value === undefined
+    ? undefined
+    : validateEvenPositiveInteger(value, label);
+}
+
+function validateEvenPositiveInteger(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value <= 0 || value % 2 !== 0) {
+    throw new TypeError(`${label} must be a positive even integer`);
+  }
+
+  return value;
+}
+
+function validateNonNegativeInteger(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`${label} must be a non-negative integer`);
+  }
+
+  return value;
+}
+
+function validateRotationDegrees(value: number): number {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new TypeError(
+      "media rotation degrees must be a non-negative finite number",
+    );
+  }
+
+  return ((value % 360) + 360) % 360;
+}
+
 function validateConvertFormat(value: string): MediaConvertFormat {
   if ((mediaConvertFormats as readonly string[]).includes(value)) {
     return value as MediaConvertFormat;
@@ -1219,6 +1529,12 @@ function readPositiveInteger(value: unknown): number | undefined {
 
 function hasEncoder(output: string, encoder: string): boolean {
   return new RegExp(`^\\s*[A-Z.]{6}\\s+${escapeRegExp(encoder)}\\s`, "m").test(
+    output,
+  );
+}
+
+function hasFilter(output: string, filter: string): boolean {
+  return new RegExp(`^\\s*[TSC.]{2}\\s+${escapeRegExp(filter)}\\s`, "m").test(
     output,
   );
 }

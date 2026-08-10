@@ -3,7 +3,7 @@
 import { runDoctor } from "./commands/doctor.ts";
 import { runDownload } from "./commands/download.ts";
 import { runImage } from "./commands/image.ts";
-import { runMedia } from "./commands/media.ts";
+import { runAudio, runVideo } from "./commands/media.ts";
 import { runNews } from "./commands/news.ts";
 import { runNotify } from "./commands/notify.ts";
 import { runQr } from "./commands/qr.ts";
@@ -32,6 +32,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     const command = args[0];
 
+    if (command === "audio") {
+      return await runAudio(args.slice(1));
+    }
+
     if (command === "doctor") {
       return await runDoctor();
     }
@@ -42,10 +46,6 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "image") {
       return await runImage(args.slice(1));
-    }
-
-    if (command === "media") {
-      return await runMedia(args.slice(1));
     }
 
     if (command === "news") {
@@ -78,6 +78,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "uninstall") {
       return await runUninstall(args.slice(1));
+    }
+
+    if (command === "video") {
+      return await runVideo(args.slice(1));
     }
 
     if (command === "weather") {

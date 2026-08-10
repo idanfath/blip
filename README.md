@@ -14,7 +14,7 @@ rules, and contributor design guidance, read
 - [`aria2c`](https://aria2.github.io/) for direct file downloads
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
-- `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, and yt-dlp post-processing
+- `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, editing, and yt-dlp post-processing
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
 - [`libheif`](https://github.com/strukturag/libheif) 1.21.2 or newer is optional for HEIC conversion; install `heif-dec` and `heif-enc` with HEVC codec support
@@ -205,35 +205,42 @@ API background removal requires `BLIP_REMOVEBG_API_KEY`. Blip uploads the local 
 
 ## Audio and video processing
 
-Blip uses FFmpeg and ffprobe through the `media` command. Inspect one local audio or video file:
+Blip uses FFmpeg and ffprobe through separate `audio` and `video` commands. Inspect one local file:
 
 ```bash
-bun run blip media inspect recording.mp4
-bun run blip media inspect recording.mp4 --json
+bun run blip video inspect recording.mp4
+bun run blip audio inspect song.flac --json
 ```
 
 Inspection returns bounded, normalized container, duration, size, bitrate, and stream information. It does not expose the complete raw ffprobe payload.
 
-Convert video to MP4 or WebM, or extract the first audio stream to an audio format:
+Convert video to MP4 or WebM:
 
 ```bash
-bun run blip media convert recording.mkv --to mp4
-bun run blip media convert recording.mp4 --to webm
-bun run blip media convert recording.mp4 --to mp3
-bun run blip media convert recording.mp4 --to m4a
-bun run blip media convert recording.mp4 --to opus
-bun run blip media convert recording.mp4 --to flac
-bun run blip media convert recording.mp4 --to wav
+bun run blip video convert recording.mkv --to mp4
+bun run blip video convert recording.mp4 --to webm
 ```
 
-MP4 uses H.264 video and optional AAC audio. WebM uses VP9 video and optional Opus audio. Video targets select the first non-cover-art video and optional first audio stream. Audio targets select the first audio stream. Subtitles, data streams, and attachments are not copied.
+MP4 uses H.264 video and optional AAC audio. WebM uses VP9 video and optional Opus audio. Video conversion selects the first non-cover-art video and optional first audio stream.
+
+Convert audio, including extracting the first audio stream from video:
+
+```bash
+bun run blip audio convert recording.mp4 --to mp3
+bun run blip audio convert song.wav --to m4a
+bun run blip audio convert song.wav --to opus
+bun run blip audio convert song.wav --to flac
+bun run blip audio convert song.wav --to wav
+```
+
+Audio targets are MP3, M4A, Opus, FLAC, and WAV. Audio conversion selects the first audio stream. Video, subtitles, data streams, and attachments are not copied. The command namespaces classify user intent and output; both use the same media-processing service and FFmpeg provider internally.
 
 Compress any input containing video to MP4:
 
 ```bash
-bun run blip media compress recording.mov
-bun run blip media compress recording.mp4 --level light
-bun run blip media compress recording.mp4 --level strong
+bun run blip video compress recording.mov
+bun run blip video compress recording.mp4 --level light
+bun run blip video compress recording.mp4 --level strong
 ```
 
 Compression levels are `light`, `balanced`, and `strong`; `balanced` is the default. They use fixed H.264 CRF and AAC bitrate presets. Stronger compression trades quality for size. This is quality-based compression, not a target-file-size promise. Blip validates the completed MP4 and commits it only when it is smaller than the input.
@@ -241,18 +248,47 @@ Compression levels are `light`, `balanced`, and `strong`; `balanced` is the defa
 Accurately trim video by re-encoding the selected range. Times accept seconds or `[HH:]MM:SS[.sss]`; MP4 is the default target:
 
 ```bash
-bun run blip media trim recording.mp4 --start 00:01:20 --end 00:02:10
-bun run blip media trim recording.mkv --start 15.5 --end 45 --to webm
+bun run blip video trim recording.mp4 --start 00:01:20 --end 00:02:10
+bun run blip video trim recording.mkv --start 15.5 --end 45 --to webm
 ```
 
 Trim requires both timestamps and rejects reversed or out-of-range values. Input seeking uses FFmpeg's accurate transcoding path. MP4 uses the existing H.264/AAC preset and WebM uses VP9/Opus. Stream-copy trimming is intentionally unavailable because cuts would depend on keyframe placement.
 
+Resize video while preserving its aspect ratio. Provide one even dimension or
+an even width-and-height bounding box; MP4 is the default target:
+
+```bash
+bun run blip video resize recording.mp4 --width 1280
+bun run blip video resize recording.mkv --width 1280 --height 720 --to webm
+```
+
+Crop an exact pixel rectangle. Crop width and height must be positive even
+integers, and the complete rectangle must fit within the source video:
+
+```bash
+bun run blip video crop recording.mp4 \
+  --left 100 --top 50 --width 1280 --height 720
+```
+
+Rotate clockwise by any non-negative number of degrees. Quarter turns use
+exact transposition or flips. Other angles expand the even-sized canvas to
+avoid clipping and fill uncovered pixels with black:
+
+```bash
+bun run blip video rotate recording.mp4 --degrees 90
+bun run blip video rotate recording.mp4 --degrees 45 --to webm
+```
+
+Resize, crop, and rotate re-encode the first non-cover-art video stream and
+optional first audio stream with the same deterministic MP4 or WebM presets as
+video conversion. Subtitles, data streams, and attachments are not copied.
+
 Remux compatible streams into another container without re-encoding:
 
 ```bash
-bun run blip media remux recording.mkv --to mp4
-bun run blip media remux recording.mp4 --to mkv
-bun run blip media remux recording.webm --to webm
+bun run blip video remux recording.mkv --to mp4
+bun run blip video remux recording.mp4 --to mkv
+bun run blip audio remux song.webm --to mkv
 ```
 
 Remux targets are `mp4`, `mkv`, and `webm`. Every input stream is copied and validated. The operation is fast and lossless, but fails if the target container cannot represent any input codec or stream. It never falls back to conversion.
@@ -260,11 +296,11 @@ Remux targets are `mp4`, `mkv`, and `webm`. Every input stream is copied and val
 Extract one JPEG or PNG video frame at a timestamp. JPEG is the default:
 
 ```bash
-bun run blip media thumbnail recording.mp4 --at 30
-bun run blip media thumbnail recording.mp4 --at 00:01:15.5 --to png
+bun run blip video thumbnail recording.mp4 --at 30
+bun run blip video thumbnail recording.mp4 --at 00:01:15.5 --to png
 ```
 
-Transforms use the same destination rules as image processing: `--out` selects an explicit path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source only after successful processing. Without those flags, conversion and remux use the target extension, compression creates `<source>-compressed.mp4`, trim creates `<source>-trimmed.<format>`, and thumbnail creates `<source>-thumbnail.jpg` or `.png`. Thumbnail does not support `--replace`. Existing outputs are preserved. Temporary files are removed after success or failure.
+Transforms use the same destination rules as image processing: `--out` selects an explicit path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source only after successful processing. Without those flags, conversion and remux use the target extension, compression creates `<source>-compressed.mp4`, trim creates `<source>-trimmed.<format>`, resize creates `<source>-resized.<format>`, crop creates `<source>-cropped.<format>`, rotate creates `<source>-rotated.<format>`, and thumbnail creates `<source>-thumbnail.jpg` or `.png`. Thumbnail does not support `--replace`. Existing outputs are preserved. Temporary files are removed after success or failure.
 
 FFmpeg and ffprobe are external runtime dependencies. Blip exposes no raw FFmpeg arguments, custom codecs, filter graphs, hardware encoding, or silent software/hardware fallback in this first surface.
 
@@ -299,6 +335,24 @@ await blip.mediaProcessor.remuxMedia({
 await blip.mediaProcessor.thumbnailMedia({
   inputPath: "recording.mp4",
   timestampSeconds: 30,
+});
+
+await blip.mediaProcessor.resizeMedia({
+  inputPath: "recording.mp4",
+  width: 1280,
+});
+
+await blip.mediaProcessor.cropMedia({
+  inputPath: "recording.mp4",
+  left: 100,
+  top: 50,
+  width: 1280,
+  height: 720,
+});
+
+await blip.mediaProcessor.rotateMedia({
+  inputPath: "recording.mp4",
+  degrees: 90,
 });
 ```
 

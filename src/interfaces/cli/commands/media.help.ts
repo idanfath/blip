@@ -1,12 +1,14 @@
 import {
+  mediaAudioFormats,
   mediaCompressionLevels,
-  mediaConvertFormats,
   mediaRemuxFormats,
   mediaThumbnailFormats,
   mediaVideoFormats,
 } from "@src/services/media-processor/index.ts";
 
 import type { CliCommandSpec, CliOptionSpec } from "../help/types.ts";
+
+type MediaCommandDomain = "audio" | "video";
 
 const outputOptions: readonly CliOptionSpec[] = [
   {
@@ -30,53 +32,103 @@ const destinationOptions: readonly CliOptionSpec[] = [
   },
 ];
 
-const inspectHelp: CliCommandSpec = {
-  name: "inspect",
-  summary: "Inspect normalized audio/video metadata with ffprobe",
-  usage: ["blip media inspect <file> [--json]"],
-  arguments: [{ name: "file", description: "Source media path" }],
-  options: [
-    {
-      flags: ["--json"],
-      description: "Print normalized media metadata as JSON",
-    },
-  ],
-  examples: [
-    { command: "blip media inspect recording.mp4" },
-    { command: "blip media inspect recording.webm --json" },
-  ],
-};
+function createInspectHelp(domain: MediaCommandDomain): CliCommandSpec {
+  const example = domain === "video" ? "recording.mp4" : "song.flac";
+  return {
+    name: "inspect",
+    summary: `Inspect normalized ${domain} metadata with ffprobe`,
+    usage: [`blip ${domain} inspect <file> [--json]`],
+    arguments: [{ name: "file", description: `Source ${domain} path` }],
+    options: [
+      {
+        flags: ["--json"],
+        description: "Print normalized stream metadata as JSON",
+      },
+    ],
+    examples: [
+      { command: `blip ${domain} inspect ${example}` },
+      { command: `blip ${domain} inspect ${example} --json` },
+    ],
+  };
+}
 
-const convertHelp: CliCommandSpec = {
-  name: "convert",
-  summary: "Convert audio or video with deterministic FFmpeg presets",
-  usage: ["blip media convert <file> --to <format> [options]"],
-  arguments: [{ name: "file", description: "Source media path" }],
-  options: [
-    {
-      flags: ["--to"],
-      valueName: "format",
-      description: "Select the output media format",
-      choices: mediaConvertFormats,
-    },
-    ...destinationOptions,
-  ],
-  notes: [
-    "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
-    "Audio targets extract the first audio stream.",
-    "Video targets use the first non-cover-art video and optional first audio stream.",
-    "Subtitles, data, and attachments are not copied.",
-  ],
-  examples: [
-    { command: "blip media convert recording.mkv --to mp4" },
-    { command: "blip media convert recording.mp4 --to mp3" },
-  ],
-};
+function createConvertHelp(domain: MediaCommandDomain): CliCommandSpec {
+  const video = domain === "video";
+  return {
+    name: "convert",
+    summary: video
+      ? "Convert video with deterministic FFmpeg presets"
+      : "Convert or extract audio with deterministic FFmpeg presets",
+    usage: [`blip ${domain} convert <file> --to <format> [options]`],
+    arguments: [{ name: "file", description: "Source media path" }],
+    options: [
+      {
+        flags: ["--to"],
+        valueName: "format",
+        description: `Select output ${domain} format`,
+        choices: video ? mediaVideoFormats : mediaAudioFormats,
+      },
+      ...destinationOptions,
+    ],
+    notes: video
+      ? [
+          "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
+          "First non-cover-art video and optional first audio stream are selected.",
+          "Subtitles, data, and attachments are not copied.",
+        ]
+      : [
+          "First audio stream is selected from audio or video input.",
+          "Video, subtitles, data, and attachments are not copied.",
+        ],
+    examples: video
+      ? [
+          { command: "blip video convert recording.mkv --to mp4" },
+          { command: "blip video convert recording.mp4 --to webm" },
+        ]
+      : [
+          { command: "blip audio convert recording.mp4 --to mp3" },
+          { command: "blip audio convert song.wav --to opus" },
+        ],
+  };
+}
+
+function createRemuxHelp(domain: MediaCommandDomain): CliCommandSpec {
+  return {
+    name: "remux",
+    summary: `Change ${domain} container without re-encoding streams`,
+    usage: [`blip ${domain} remux <file> --to <format> [options]`],
+    arguments: [{ name: "file", description: "Source media path" }],
+    options: [
+      {
+        flags: ["--to"],
+        valueName: "format",
+        description: "Select target container",
+        choices: mediaRemuxFormats,
+      },
+      ...destinationOptions,
+    ],
+    notes: [
+      "Every input stream is copied without quality loss.",
+      "Operation fails when target container cannot hold an input codec or stream.",
+      "No automatic conversion fallback occurs.",
+    ],
+    examples:
+      domain === "video"
+        ? [
+            { command: "blip video remux recording.mkv --to mp4" },
+            { command: "blip video remux recording.mp4 --to mkv" },
+          ]
+        : [
+            { command: "blip audio remux song.webm --to mkv" },
+            { command: "blip audio remux song.mkv --to webm" },
+          ],
+  };
+}
 
 const compressHelp: CliCommandSpec = {
   name: "compress",
   summary: "Compress video to MP4 with a fixed quality preset",
-  usage: ["blip media compress <file> [options]"],
+  usage: ["blip video compress <file> [options]"],
   arguments: [{ name: "file", description: "Source video path" }],
   options: [
     {
@@ -94,15 +146,15 @@ const compressHelp: CliCommandSpec = {
     "Compression fails without committing output when the result is not smaller.",
   ],
   examples: [
-    { command: "blip media compress recording.mov" },
-    { command: "blip media compress recording.mp4 --level strong --replace" },
+    { command: "blip video compress recording.mov" },
+    { command: "blip video compress recording.mp4 --level strong --replace" },
   ],
 };
 
 const trimHelp: CliCommandSpec = {
   name: "trim",
-  summary: "Accurately cut a video by re-encoding the selected range",
-  usage: ["blip media trim <file> --start <time> --end <time> [options]"],
+  summary: "Accurately cut video by re-encoding the selected range",
+  usage: ["blip video trim <file> --start <time> --end <time> [options]"],
   arguments: [{ name: "file", description: "Source video path" }],
   options: [
     {
@@ -132,44 +184,19 @@ const trimHelp: CliCommandSpec = {
   examples: [
     {
       command:
-        "blip media trim recording.mp4 --start 00:01:20 --end 00:02:10",
+        "blip video trim recording.mp4 --start 00:01:20 --end 00:02:10",
     },
     {
       command:
-        "blip media trim recording.mkv --start 15.5 --end 45 --to webm",
+        "blip video trim recording.mkv --start 15.5 --end 45 --to webm",
     },
-  ],
-};
-
-const remuxHelp: CliCommandSpec = {
-  name: "remux",
-  summary: "Change container without re-encoding streams",
-  usage: ["blip media remux <file> --to <format> [options]"],
-  arguments: [{ name: "file", description: "Source media path" }],
-  options: [
-    {
-      flags: ["--to"],
-      valueName: "format",
-      description: "Select target container",
-      choices: mediaRemuxFormats,
-    },
-    ...destinationOptions,
-  ],
-  notes: [
-    "Every input stream is copied without quality loss.",
-    "Operation fails when target container cannot hold an input codec or stream.",
-    "No automatic conversion fallback occurs.",
-  ],
-  examples: [
-    { command: "blip media remux recording.mkv --to mp4" },
-    { command: "blip media remux recording.mp4 --to mkv" },
   ],
 };
 
 const thumbnailHelp: CliCommandSpec = {
   name: "thumbnail",
   summary: "Extract one video frame at a timestamp",
-  usage: ["blip media thumbnail <file> --at <time> [options]"],
+  usage: ["blip video thumbnail <file> --at <time> [options]"],
   arguments: [{ name: "file", description: "Source video path" }],
   options: [
     {
@@ -191,25 +218,154 @@ const thumbnailHelp: CliCommandSpec = {
     "Thumbnail output cannot replace the source video.",
   ],
   examples: [
-    { command: "blip media thumbnail recording.mp4 --at 30" },
+    { command: "blip video thumbnail recording.mp4 --at 30" },
     {
       command:
-        "blip media thumbnail recording.mp4 --at 00:01:15.5 --to png",
+        "blip video thumbnail recording.mp4 --at 00:01:15.5 --to png",
     },
   ],
 };
 
-export const mediaHelp: CliCommandSpec = {
-  name: "media",
-  summary: "Inspect and transform audio or video with FFmpeg",
-  usage: ["blip media <operation> [options]"],
+const resizeHelp: CliCommandSpec = {
+  name: "resize",
+  summary: "Resize video while preserving its aspect ratio",
+  usage: [
+    "blip video resize <file> [--width <px>] [--height <px>] [options]",
+  ],
+  arguments: [{ name: "file", description: "Source video path" }],
+  options: [
+    {
+      flags: ["--width"],
+      valueName: "px",
+      description: "Set maximum even output width",
+    },
+    {
+      flags: ["--height"],
+      valueName: "px",
+      description: "Set maximum even output height",
+    },
+    {
+      flags: ["--to"],
+      valueName: "format",
+      description: "Select output video format",
+      choices: mediaVideoFormats,
+      defaultValue: "mp4",
+    },
+    ...destinationOptions,
+  ],
+  notes: [
+    "At least one dimension is required; both dimensions form a bounding box.",
+    "Aspect ratio is preserved and output dimensions remain even.",
+    "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
+  ],
+  examples: [
+    { command: "blip video resize recording.mp4 --width 1280" },
+    {
+      command:
+        "blip video resize recording.mkv --width 1280 --height 720 --to webm",
+    },
+  ],
+};
+
+const cropHelp: CliCommandSpec = {
+  name: "crop",
+  summary: "Crop an exact rectangle from video",
+  usage: [
+    "blip video crop <file> --left <px> --top <px> --width <px> --height <px> [options]",
+  ],
+  arguments: [{ name: "file", description: "Source video path" }],
+  options: [
+    { flags: ["--left"], valueName: "px", description: "Set left offset" },
+    { flags: ["--top"], valueName: "px", description: "Set top offset" },
+    {
+      flags: ["--width"],
+      valueName: "px",
+      description: "Set even crop width",
+    },
+    {
+      flags: ["--height"],
+      valueName: "px",
+      description: "Set even crop height",
+    },
+    {
+      flags: ["--to"],
+      valueName: "format",
+      description: "Select output video format",
+      choices: mediaVideoFormats,
+      defaultValue: "mp4",
+    },
+    ...destinationOptions,
+  ],
+  notes: [
+    "Crop rectangle must fit within source dimensions.",
+    "Width and height must be positive even integers for portable video encoding.",
+    "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
+  ],
+  examples: [
+    {
+      command:
+        "blip video crop recording.mp4 --left 100 --top 50 --width 1280 --height 720",
+    },
+  ],
+};
+
+const rotateHelp: CliCommandSpec = {
+  name: "rotate",
+  summary: "Rotate video clockwise with an expanded canvas",
+  usage: ["blip video rotate <file> --degrees <number> [options]"],
+  arguments: [{ name: "file", description: "Source video path" }],
+  options: [
+    {
+      flags: ["--degrees"],
+      valueName: "number",
+      description: "Set non-negative clockwise rotation",
+    },
+    {
+      flags: ["--to"],
+      valueName: "format",
+      description: "Select output video format",
+      choices: mediaVideoFormats,
+      defaultValue: "mp4",
+    },
+    ...destinationOptions,
+  ],
+  notes: [
+    "Angles are normalized to one full turn.",
+    "Canvas expands to avoid clipping; uncovered pixels are black.",
+    "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
+  ],
+  examples: [
+    { command: "blip video rotate recording.mp4 --degrees 90" },
+    { command: "blip video rotate recording.mp4 --degrees 45 --to webm" },
+  ],
+};
+
+export const audioHelp: CliCommandSpec = {
+  name: "audio",
+  summary: "Inspect and transform audio with FFmpeg",
+  usage: ["blip audio <operation> [options]"],
   runnable: false,
   subcommands: [
-    inspectHelp,
-    convertHelp,
+    createInspectHelp("audio"),
+    createConvertHelp("audio"),
+    createRemuxHelp("audio"),
+  ],
+};
+
+export const videoHelp: CliCommandSpec = {
+  name: "video",
+  summary: "Inspect and transform video with FFmpeg",
+  usage: ["blip video <operation> [options]"],
+  runnable: false,
+  subcommands: [
+    createInspectHelp("video"),
+    createConvertHelp("video"),
     compressHelp,
     trimHelp,
-    remuxHelp,
+    createRemuxHelp("video"),
     thumbnailHelp,
+    resizeHelp,
+    cropHelp,
+    rotateHelp,
   ],
 };

@@ -13,14 +13,21 @@ export const imageResizeFits = [
 ] as const;
 export type ImageResizeFit = (typeof imageResizeFits)[number];
 
-export const mediaConvertFormats = [
-  "mp4",
-  "webm",
+export const mediaVideoFormats = ["mp4", "webm"] as const;
+export type MediaVideoFormat = (typeof mediaVideoFormats)[number];
+
+export const mediaAudioFormats = [
   "mp3",
   "m4a",
   "opus",
   "flac",
   "wav",
+] as const;
+export type MediaAudioFormat = (typeof mediaAudioFormats)[number];
+
+export const mediaConvertFormats = [
+  ...mediaVideoFormats,
+  ...mediaAudioFormats,
 ] as const;
 export type MediaConvertFormat = (typeof mediaConvertFormats)[number];
 
@@ -31,9 +38,6 @@ export const mediaCompressionLevels = [
 ] as const;
 export type MediaCompressionLevel =
   (typeof mediaCompressionLevels)[number];
-
-export const mediaVideoFormats = ["mp4", "webm"] as const;
-export type MediaVideoFormat = (typeof mediaVideoFormats)[number];
 
 export const mediaRemuxFormats = ["mp4", "mkv", "webm"] as const;
 export type MediaRemuxFormat = (typeof mediaRemuxFormats)[number];
@@ -109,6 +113,28 @@ export type ThumbnailMediaRequest = Omit<
   inputPath: string;
   timestampSeconds: number;
   format?: MediaThumbnailFormat;
+};
+
+export type ResizeMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  width?: number;
+  height?: number;
+  format?: MediaVideoFormat;
+};
+
+export type CropMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  format?: MediaVideoFormat;
+};
+
+export type RotateMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  degrees: number;
+  format?: MediaVideoFormat;
 };
 
 export type CompressImageRequest = ImageTransformDestination & {
@@ -241,7 +267,15 @@ export type InspectMediaResult = {
 
 export type MediaTransformResult = {
   provider: "ffmpeg";
-  operation: "convert" | "compress" | "trim" | "remux" | "thumbnail";
+  operation:
+    | "convert"
+    | "compress"
+    | "trim"
+    | "remux"
+    | "thumbnail"
+    | "resize"
+    | "crop"
+    | "rotate";
   inputPath: string;
   outputPath: string;
   format: MediaConvertFormat | MediaRemuxFormat | MediaThumbnailFormat;

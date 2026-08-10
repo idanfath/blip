@@ -65,6 +65,43 @@ test.skipIf(!ffmpeg || !ffprobe)(
     expect(trimmedInspection.durationSeconds).toBeGreaterThan(0.9);
     expect(trimmedInspection.durationSeconds).toBeLessThan(1.2);
 
+    const resized = await provider.resize({ inputPath, width: 160 });
+    const resizedVideo = videoStreamOf(
+      await provider.inspect({ inputPath: resized.outputPath }),
+    );
+    expect([resizedVideo.width, resizedVideo.height]).toEqual([160, 90]);
+
+    const cropped = await provider.crop({
+      inputPath,
+      left: 20,
+      top: 10,
+      width: 160,
+      height: 100,
+    });
+    const croppedVideo = videoStreamOf(
+      await provider.inspect({ inputPath: cropped.outputPath }),
+    );
+    expect([croppedVideo.width, croppedVideo.height]).toEqual([160, 100]);
+
+    const rotated = await provider.rotate({ inputPath, degrees: 90 });
+    const rotatedVideo = videoStreamOf(
+      await provider.inspect({ inputPath: rotated.outputPath }),
+    );
+    expect([rotatedVideo.width, rotatedVideo.height]).toEqual([180, 320]);
+
+    const rotatedArbitrary = await provider.rotate({
+      inputPath,
+      degrees: 45,
+      outputPath: join(temporaryDirectory, "rotated-45.mp4"),
+    });
+    const rotatedArbitraryVideo = videoStreamOf(
+      await provider.inspect({ inputPath: rotatedArbitrary.outputPath }),
+    );
+    expect([
+      rotatedArbitraryVideo.width,
+      rotatedArbitraryVideo.height,
+    ]).toEqual([354, 354]);
+
     for (const format of mediaRemuxFormats) {
       const remuxInput = format === "webm" ? webmPath! : inputPath;
       const before = await provider.inspect({ inputPath: remuxInput });
@@ -94,8 +131,22 @@ test.skipIf(!ffmpeg || !ffprobe)(
     });
     expect(compressed.sizeBytes).toBeLessThan((await stat(inputPath)).size);
   },
-  60_000,
+  90_000,
 );
+
+function videoStreamOf(
+  inspection: Awaited<ReturnType<FfmpegProvider["inspect"]>>,
+) {
+  const stream = inspection.streams.find(
+    (candidate) => candidate.type === "video" && !candidate.attachedPicture,
+  );
+
+  if (!stream) {
+    throw new Error("runtime output has no video stream");
+  }
+
+  return stream;
+}
 
 async function generateFixture(outputPath: string): Promise<void> {
   const process = Bun.spawn(

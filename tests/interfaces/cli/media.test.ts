@@ -3,22 +3,28 @@ import { describe, expect, test } from "bun:test";
 import {
   formatMediaInspection,
   formatMediaInspectionJson,
-  parseMediaCommand,
+  parseAudioCommand,
   parseMediaTimestamp,
+  parseVideoCommand,
 } from "@src/interfaces/cli/commands/media.ts";
 
-describe("parseMediaCommand", () => {
-  test("parses media inspection", () => {
-    expect(parseMediaCommand(["inspect", "clip.mp4", "--json"])).toEqual({
+describe("audio and video commands", () => {
+  test("parses inspection in both namespaces", () => {
+    expect(parseVideoCommand(["inspect", "clip.mp4", "--json"])).toEqual({
       operation: "inspect",
       inputPath: "clip.mp4",
       json: true,
     });
+    expect(parseAudioCommand(["inspect", "song.flac"])).toEqual({
+      operation: "inspect",
+      inputPath: "song.flac",
+      json: false,
+    });
   });
 
-  test("parses conversion and destination safety options", () => {
+  test("parses video conversion and destination safety options", () => {
     expect(
-      parseMediaCommand([
+      parseVideoCommand([
         "convert",
         "clip.mkv",
         "--to",
@@ -37,9 +43,24 @@ describe("parseMediaCommand", () => {
     });
   });
 
+  test("separates video and audio conversion formats", () => {
+    expect(
+      parseVideoCommand(["convert", "clip.mkv", "--to", "mp4"]),
+    ).toMatchObject({ operation: "convert", format: "mp4" });
+    expect(
+      parseAudioCommand(["convert", "clip.mp4", "--to", "mp3"]),
+    ).toMatchObject({ operation: "convert", format: "mp3" });
+    expect(() =>
+      parseVideoCommand(["convert", "clip.mp4", "--to", "mp3"]),
+    ).toThrow("mp4, webm");
+    expect(() =>
+      parseAudioCommand(["convert", "song.wav", "--to", "mp4"]),
+    ).toThrow("mp3, m4a, opus, flac, wav");
+  });
+
   test("parses video compression levels", () => {
     expect(
-      parseMediaCommand([
+      parseVideoCommand([
         "compress",
         "clip.mov",
         "--level",
@@ -53,14 +74,14 @@ describe("parseMediaCommand", () => {
       overwrite: false,
       replace: true,
     });
-    expect(parseMediaCommand(["compress", "clip.mp4"])).toMatchObject({
+    expect(parseVideoCommand(["compress", "clip.mp4"])).toMatchObject({
       level: "balanced",
     });
   });
 
-  test("parses trim, remux, and thumbnail operations", () => {
+  test("parses trim, shared remux, and thumbnail operations", () => {
     expect(
-      parseMediaCommand([
+      parseVideoCommand([
         "trim",
         "clip.mkv",
         "--start",
@@ -79,7 +100,7 @@ describe("parseMediaCommand", () => {
       overwrite: false,
       replace: false,
     });
-    expect(parseMediaCommand(["remux", "clip.mkv", "--to", "mp4"])).toEqual({
+    expect(parseVideoCommand(["remux", "clip.mkv", "--to", "mp4"])).toEqual({
       operation: "remux",
       inputPath: "clip.mkv",
       format: "mp4",
@@ -87,7 +108,10 @@ describe("parseMediaCommand", () => {
       replace: false,
     });
     expect(
-      parseMediaCommand([
+      parseAudioCommand(["remux", "song.webm", "--to", "mkv"]),
+    ).toMatchObject({ operation: "remux", format: "mkv" });
+    expect(
+      parseVideoCommand([
         "thumbnail",
         "clip.mp4",
         "--at",
@@ -104,6 +128,67 @@ describe("parseMediaCommand", () => {
     });
   });
 
+  test("parses video resize, crop, and rotate operations", () => {
+    expect(
+      parseVideoCommand([
+        "resize",
+        "clip.mp4",
+        "--width",
+        "1280",
+        "--to",
+        "webm",
+      ]),
+    ).toEqual({
+      operation: "resize",
+      inputPath: "clip.mp4",
+      width: 1280,
+      height: undefined,
+      format: "webm",
+      overwrite: false,
+      replace: false,
+    });
+    expect(
+      parseVideoCommand([
+        "crop",
+        "clip.mp4",
+        "--left",
+        "10",
+        "--top",
+        "20",
+        "--width",
+        "640",
+        "--height",
+        "360",
+      ]),
+    ).toEqual({
+      operation: "crop",
+      inputPath: "clip.mp4",
+      left: 10,
+      top: 20,
+      width: 640,
+      height: 360,
+      format: "mp4",
+      overwrite: false,
+      replace: false,
+    });
+    expect(
+      parseVideoCommand([
+        "rotate",
+        "clip.mp4",
+        "--degrees",
+        "45.5",
+        "--replace",
+      ]),
+    ).toEqual({
+      operation: "rotate",
+      inputPath: "clip.mp4",
+      degrees: 45.5,
+      format: "mp4",
+      overwrite: false,
+      replace: true,
+    });
+  });
+
   test("parses supported timestamp forms", () => {
     expect(parseMediaTimestamp("55")).toBe(55);
     expect(parseMediaTimestamp("01:30.5")).toBe(90.5);
@@ -113,19 +198,20 @@ describe("parseMediaCommand", () => {
     );
   });
 
-  test("rejects invalid operations, formats, levels, and destinations", () => {
-    expect(() => parseMediaCommand([])).toThrow("media operation is required");
-    expect(() => parseMediaCommand(["convert", "clip.mkv"])).toThrow(
-      "media convert requires --to",
+  test("rejects invalid domain operations and options", () => {
+    expect(() => parseVideoCommand([])).toThrow("video operation is required");
+    expect(() => parseAudioCommand([])).toThrow("audio operation is required");
+    expect(() => parseAudioCommand(["compress", "song.wav"])).toThrow(
+      "unknown audio operation",
+    );
+    expect(() => parseVideoCommand(["convert", "clip.mkv"])).toThrow(
+      "video convert requires --to",
     );
     expect(() =>
-      parseMediaCommand(["convert", "clip.mkv", "--to", "avi"]),
-    ).toThrow("--to must be one of");
-    expect(() =>
-      parseMediaCommand(["compress", "clip.mp4", "--level", "maximum"]),
+      parseVideoCommand(["compress", "clip.mp4", "--level", "maximum"]),
     ).toThrow("--level must be one of");
     expect(() =>
-      parseMediaCommand([
+      parseVideoCommand([
         "compress",
         "clip.mp4",
         "--out",
@@ -134,10 +220,10 @@ describe("parseMediaCommand", () => {
       ]),
     ).toThrow("--out cannot be combined with --replace");
     expect(() =>
-      parseMediaCommand(["compress", "clip.mp4", "--force"]),
+      parseVideoCommand(["compress", "clip.mp4", "--force"]),
     ).toThrow("--force requires --out");
     expect(() =>
-      parseMediaCommand([
+      parseVideoCommand([
         "trim",
         "clip.mp4",
         "--start",
@@ -146,12 +232,42 @@ describe("parseMediaCommand", () => {
         "1",
       ]),
     ).toThrow("--end must be after --start");
-    expect(() => parseMediaCommand(["remux", "clip.mkv"])).toThrow(
-      "media remux requires --to",
+    expect(() => parseVideoCommand(["remux", "clip.mkv"])).toThrow(
+      "video remux requires --to",
     );
     expect(() =>
-      parseMediaCommand(["thumbnail", "clip.mp4", "--at", "1", "--replace"]),
+      parseVideoCommand([
+        "thumbnail",
+        "clip.mp4",
+        "--at",
+        "1",
+        "--replace",
+      ]),
     ).toThrow("--replace is not supported for thumbnails");
+    expect(() => parseVideoCommand(["resize", "clip.mp4"])).toThrow(
+      "requires --width or --height",
+    );
+    expect(() =>
+      parseVideoCommand(["resize", "clip.mp4", "--width", "1279"]),
+    ).toThrow("positive even integer");
+    expect(() =>
+      parseVideoCommand([
+        "crop",
+        "clip.mp4",
+        "--left",
+        "0",
+        "--top",
+        "0",
+        "--width",
+        "320",
+      ]),
+    ).toThrow("requires --left, --top, --width, and --height");
+    expect(() =>
+      parseVideoCommand(["rotate", "clip.mp4", "--degrees", "nope"]),
+    ).toThrow("non-negative finite number");
+    expect(() => parseAudioCommand(["resize", "song.wav"])).toThrow(
+      "unknown audio operation",
+    );
   });
 });
 

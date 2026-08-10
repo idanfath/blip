@@ -210,6 +210,76 @@ describe("FfmpegProvider", () => {
     expect((await readFile(inputPath)).byteLength).toBe(100);
   });
 
+  test("resizes, crops, and rotates video with bounded filters", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const resized = await provider.resize({
+      inputPath,
+      width: 320,
+      height: 180,
+    });
+    const cropped = await provider.crop({
+      inputPath,
+      left: 20,
+      top: 10,
+      width: 320,
+      height: 180,
+      format: "webm",
+    });
+    const rotated = await provider.rotate({ inputPath, degrees: 45 });
+    const filters = calls
+      .filter((call) => call.command.endsWith("ffmpeg"))
+      .map((call) => call.args[call.args.indexOf("-vf") + 1]);
+
+    expect(resized).toMatchObject({
+      operation: "resize",
+      outputPath: join(directory, "clip-resized.mp4"),
+      format: "mp4",
+    });
+    expect(cropped).toMatchObject({
+      operation: "crop",
+      outputPath: join(directory, "clip-cropped.webm"),
+      format: "webm",
+    });
+    expect(rotated).toMatchObject({
+      operation: "rotate",
+      outputPath: join(directory, "clip-rotated.mp4"),
+      format: "mp4",
+    });
+    expect(filters[0]).toContain("force_original_aspect_ratio=decrease");
+    expect(filters[0]).toContain("force_divisible_by=2");
+    expect(filters[1]).toBe("crop=w=320:h=180:x=20:y=10:exact=1,setsar=1");
+    expect(filters[2]).toContain("rotate=angle=45*PI/180");
+    expect(filters[2]).toContain("fillcolor=black");
+  });
+
+  test("rejects unsafe video edit dimensions and crop bounds", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const provider = createProvider([]);
+
+    await expect(provider.resize({ inputPath, width: 321 })).rejects.toThrow(
+      "positive even integer",
+    );
+    await expect(
+      provider.crop({
+        inputPath,
+        left: 400,
+        top: 0,
+        width: 320,
+        height: 180,
+      }),
+    ).rejects.toThrow("must fit within video dimensions");
+    await expect(
+      provider.rotate({ inputPath, degrees: Number.NaN }),
+    ).rejects.toThrow("finite number");
+  });
+
   test("cleans temporary output when compression is not smaller", async () => {
     const directory = await makeTemporaryDirectory();
     const inputPath = join(directory, "clip.mp4");
@@ -241,6 +311,52 @@ describe("FfmpegProvider", () => {
     await expect(missing.inspect({ inputPath })).rejects.toThrow(
       "ffprobe executable was not found",
     );
+  });
+
+  test("diagnoses required encoders and video filters", async () => {
+    const provider = new FfmpegProvider(defaultFfmpegConfig, {
+      which: (binary) => `/mock/${binary}`,
+      runProcess: async (command, args) => {
+        if (args.includes("-encoders")) {
+          return processResult(
+            command,
+            args,
+            [
+              " V..... libx264 fixture",
+              " V..... libvpx-vp9 fixture",
+              " V..... mjpeg fixture",
+              " V..... png fixture",
+              " A..... aac fixture",
+              " A..... flac fixture",
+              " A..... libmp3lame fixture",
+              " A..... libopus fixture",
+              " A..... pcm_s16le fixture",
+            ].join("\n"),
+          );
+        }
+        if (args.includes("-filters")) {
+          return processResult(
+            command,
+            args,
+            [
+              " .. crop V->V",
+              " TS hflip V->V",
+              " TS rotate V->V",
+              " .. scale V->V",
+              " .. setsar V->V",
+              " .S transpose V->V",
+              " T. vflip V->V",
+            ].join("\n"),
+          );
+        }
+        return processResult(command, args, `${command} version 1`);
+      },
+    });
+
+    await expect(provider.diagnose()).resolves.toEqual([
+      expect.objectContaining({ name: "ffmpeg", ok: true }),
+      expect.objectContaining({ name: "ffprobe", ok: true }),
+    ]);
   });
 });
 

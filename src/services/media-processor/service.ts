@@ -8,6 +8,7 @@ import type {
   CompressImageRequest,
   ConvertImageRequest,
   ConvertMediaRequest,
+  CropMediaRequest,
   CropImageRequest,
   ImageBackgroundRemover,
   ImageCompressor,
@@ -28,7 +29,9 @@ import type {
   RemoveImageBackgroundResult,
   RembgDiagnostic,
   ResizeImageRequest,
+  ResizeMediaRequest,
   RotateImageRequest,
+  RotateMediaRequest,
   ThumbnailMediaRequest,
   TrimMediaRequest,
 } from "./types.ts";
@@ -54,9 +57,12 @@ type FfmpegCapabilities = Pick<
   | "compress"
   | "config"
   | "convert"
+  | "crop"
   | "diagnose"
   | "inspect"
   | "remux"
+  | "resize"
+  | "rotate"
   | "thumbnail"
   | "trim"
 >;
@@ -121,6 +127,18 @@ export class MediaProcessorService {
 
   remuxMedia(request: RemuxMediaRequest): Promise<MediaTransformResult> {
     return this.ffmpeg.remux(request);
+  }
+
+  resizeMedia(request: ResizeMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.resize(request);
+  }
+
+  cropMedia(request: CropMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.crop(request);
+  }
+
+  rotateMedia(request: RotateMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.rotate(request);
   }
 
   thumbnailMedia(
