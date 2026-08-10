@@ -108,7 +108,8 @@ const btchHelp: CliCommandSpec = {
     },
   ],
   notes: [
-    "Supports Xiaohongshu posts, Threads posts, and Spotify track URLs only.",
+    "Supports Xiaohongshu posts, Threads posts and /t/ share links, and Spotify track URLs only.",
+    "Threads carousel media is enriched from the public Threads embed page.",
     "BTCH is a remote third-party backend; target URLs are sent to that service.",
     "--meta is not supported because metadata differs by platform.",
   ],

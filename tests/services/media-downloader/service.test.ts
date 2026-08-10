@@ -175,6 +175,9 @@ function createService(calls: string[]): MediaDownloaderService {
           platform: "threads",
           type: "image",
           image: "https://example.com/post.jpg",
+          media: [
+            { type: "image", url: "https://example.com/post.jpg" },
+          ],
         },
         durationMs: 1,
       }),

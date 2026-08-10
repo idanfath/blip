@@ -320,12 +320,19 @@ export type BtchXiaohongshuMetadata = {
   downloads: BtchXiaohongshuDownload[];
 };
 
+export type BtchThreadsMediaItem = {
+  type: "image" | "video";
+  url: string;
+  thumbnail?: string;
+};
+
 export type BtchThreadsMetadata = {
   platform: "threads";
   type: "image" | "video";
   image?: string;
   video?: string;
   downloadUrl?: string;
+  media: BtchThreadsMediaItem[];
 };
 
 export type BtchSpotifyFormat = {

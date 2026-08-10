@@ -51,6 +51,7 @@ export type {
   BtchPlatform,
   BtchSpotifyFormat,
   BtchSpotifyMetadata,
+  BtchThreadsMediaItem,
   BtchThreadsMetadata,
   BtchXiaohongshuAuthor,
   BtchXiaohongshuDownload,

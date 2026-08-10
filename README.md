@@ -731,6 +731,7 @@ bun run blip download https://example.com/file.zip
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID"
 bun run blip download "https://www.instagram.com/p/SHORTCODE/"
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID"
+bun run blip download "https://www.threads.com/t/POST_ID"
 bun run blip download "https://www.xiaohongshu.com/explore/NOTE_ID"
 bun run blip download "https://open.spotify.com/track/TRACK_ID"
 ```
@@ -796,10 +797,11 @@ BTCH is a narrow remote provider for public Xiaohongshu posts, Threads posts, an
 ```bash
 bun run blip download "https://www.xiaohongshu.com/explore/NOTE_ID" --provider btch
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --provider btch
+bun run blip download "https://www.threads.com/t/POST_ID" --provider btch
 bun run blip download "https://open.spotify.com/track/TRACK_ID" --provider btch
 ```
 
-Xiaohongshu metadata can include the note ID, author, title, description, engagement, image URLs, and downloadable media variants. Threads currently exposes media-level image or video metadata only. Spotify track results include title, artwork, duration, and downloadable audio formats; the returned audio is provided through BTCH's third-party delivery chain and is not represented as original Spotify CDN media.
+Xiaohongshu metadata can include the note ID, author, title, description, engagement, image URLs, and downloadable media variants. Threads accepts full post URLs and `/t/POST_ID` share links. Blip enriches BTCH's single-media Threads response from the public Threads embed so carousel posts download every exposed image or video; Threads metadata remains media-level only. Spotify track results include title, artwork, duration, and downloadable audio formats; the returned audio is provided through BTCH's third-party delivery chain and is not represented as original Spotify CDN media.
 
 Use `--with-metadata` to keep normalized metadata beside downloaded media, or `--metadata-only` to return it without downloading media:
 

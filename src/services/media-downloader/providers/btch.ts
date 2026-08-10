@@ -18,6 +18,7 @@ import type {
   BtchPlatform,
   BtchSpotifyFormat,
   BtchSpotifyMetadata,
+  BtchThreadsMediaItem,
   BtchThreadsMetadata,
   BtchXiaohongshuDownload,
   BtchXiaohongshuMetadata,
@@ -120,9 +121,11 @@ export class BtchProvider {
       );
     }
 
+    const sourceUrl =
+      platform === "threads" ? await this.resolveThreadsUrl(url) : url.trim();
     const endpoint = endpointByPlatform[platform];
     const requestUrl = new URL(`${this.config.baseUrl}/${endpoint}`);
-    requestUrl.searchParams.set("url", url.trim());
+    requestUrl.searchParams.set("url", sourceUrl);
 
     let response: Response;
 
@@ -169,21 +172,147 @@ export class BtchProvider {
         return {
           platform,
           metadata,
-          id: metadata.noteId ?? urlId(url, platform),
+          id: metadata.noteId ?? urlId(sourceUrl, platform),
         };
       }
-      case "threads":
+      case "threads": {
+        const metadata = await this.enrichThreadsMetadata(
+          sourceUrl,
+          parseThreads(payload),
+        );
         return {
           platform,
-          metadata: parseThreads(payload),
-          id: urlId(url, platform),
+          metadata,
+          id: urlId(sourceUrl, platform),
         };
+      }
       case "spotify":
         return {
           platform,
           metadata: parseSpotify(payload),
-          id: urlId(url, platform),
+          id: urlId(sourceUrl, platform),
         };
+    }
+  }
+
+  private async resolveThreadsUrl(value: string): Promise<string> {
+    let current = new URL(value.trim());
+
+    for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
+      if (isThreadsPostUrl(current)) {
+        return current.toString();
+      }
+
+      if (!isThreadsResolvableUrl(current)) {
+        throw new TypeError("Threads URL does not resolve to a public post");
+      }
+
+      let response: Response;
+
+      try {
+        response = await fetchWithTimeout(
+          current,
+          {
+            redirect: "manual",
+            headers: {
+              Accept: "text/html,application/xhtml+xml",
+              "User-Agent": "Mozilla/5.0 blip",
+            },
+          },
+          this.config.timeoutMs,
+          this.fetchFn,
+        );
+      } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") {
+          throw new Error("Threads share URL resolution timed out");
+        }
+        throw new Error("Threads share URL resolution failed");
+      }
+
+      const location = response.headers.get("location");
+      if (response.status >= 300 && response.status < 400 && location) {
+        await response.body?.cancel().catch(() => {});
+        const next = new URL(location, current);
+        if (!isThreadsHost(next.hostname)) {
+          throw new Error("Threads share URL redirected outside Threads");
+        }
+        current = next;
+        continue;
+      }
+
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error(
+          `Threads share URL resolution failed with status ${response.status}`,
+        );
+      }
+
+      const html = await response.text();
+      const canonical = readThreadsCanonicalUrl(html);
+      if (canonical && isThreadsPostUrl(canonical)) {
+        return canonical.toString();
+      }
+      break;
+    }
+
+    throw new TypeError("Threads URL does not resolve to a public post");
+  }
+
+  private async enrichThreadsMetadata(
+    sourceUrl: string,
+    metadata: BtchThreadsMetadata,
+  ): Promise<BtchThreadsMetadata> {
+    const shortcode = threadsPostId(new URL(sourceUrl));
+    if (!shortcode) {
+      return metadata;
+    }
+
+    const embedUrl = new URL(
+      `/t/${encodeURIComponent(shortcode)}/embed/`,
+      "https://www.threads.com",
+    );
+
+    try {
+      const response = await fetchWithTimeout(
+        embedUrl,
+        {
+          headers: {
+            Accept: "text/html,application/xhtml+xml",
+            "User-Agent": "Mozilla/5.0 blip",
+          },
+        },
+        this.config.timeoutMs,
+        this.fetchFn,
+      );
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        return metadata;
+      }
+
+      const html = await response.text();
+      if (html.length > 2_000_000) {
+        return metadata;
+      }
+
+      const embedMedia = readThreadsEmbedMedia(html);
+      if (embedMedia.length === 0) {
+        return metadata;
+      }
+
+      const media = deduplicateThreadsMedia([...embedMedia, ...metadata.media]);
+      const firstImage = media.find((item) => item.type === "image");
+      const firstVideo = media.find((item) => item.type === "video");
+
+      return {
+        ...metadata,
+        type: media[0]?.type ?? metadata.type,
+        image: firstImage?.url ?? metadata.image,
+        video: firstVideo?.url ?? metadata.video,
+        downloadUrl: media[0]?.url ?? metadata.downloadUrl,
+        media,
+      };
+    } catch {
+      return metadata;
     }
   }
 
@@ -236,13 +365,15 @@ export function detectBtchPlatform(value: string): BtchPlatform | undefined {
   const host = normalizeHost(url.hostname);
   const segments = url.pathname.split("/").filter(Boolean);
 
-  if (isHost(host, "threads.com") || isHost(host, "threads.net")) {
+  if (isThreadsHost(host)) {
     const postIndex = segments.findIndex(
       (segment) => segment.toLowerCase() === "post",
     );
-    return postIndex >= 0 && Boolean(segments[postIndex + 1])
-      ? "threads"
-      : undefined;
+    const isPost = postIndex >= 0 && Boolean(segments[postIndex + 1]);
+    const isShortLink =
+      segments[0]?.toLowerCase() === "t" && Boolean(segments[1]);
+    const isShareLink = segments[0]?.toLowerCase() === "share";
+    return isPost || isShortLink || isShareLink ? "threads" : undefined;
   }
 
   if (isHost(host, "xhslink.com")) {
@@ -324,27 +455,141 @@ function parseThreads(payload: unknown): BtchThreadsMetadata {
     throw new Error("BTCH returned invalid Threads metadata");
   }
 
-  const metadata: BtchThreadsMetadata = {
-    platform: "threads",
-    type,
-  };
   const image = readNetworkUrl(raw.image);
   const video = readNetworkUrl(raw.video);
   const downloadUrl = readNetworkUrl(raw.download);
+  const primaryUrl = type === "video" ? video : (downloadUrl ?? image);
+
+  if (!primaryUrl) {
+    throw new Error("BTCH returned invalid Threads metadata");
+  }
+
+  const metadata: BtchThreadsMetadata = {
+    platform: "threads",
+    type,
+    media: [{ type, url: primaryUrl }],
+  };
 
   if (image) metadata.image = image;
   if (video) metadata.video = video;
   if (downloadUrl) metadata.downloadUrl = downloadUrl;
 
-  if (type === "image" && !downloadUrl && !image) {
-    throw new Error("BTCH returned invalid Threads metadata");
-  }
-
-  if (type === "video" && !video) {
-    throw new Error("BTCH returned invalid Threads metadata");
-  }
-
   return metadata;
+}
+
+function readThreadsEmbedMedia(html: string): BtchThreadsMediaItem[] {
+  const matches: Array<{ index: number; item: BtchThreadsMediaItem }> = [];
+  const imagePattern =
+    /<div class="MediaScrollImageContainer"[^>]*>\s*<img\b[^>]*\bsrc="([^"]+)"[^>]*>/g;
+  const videoPattern = /<(?:video|source)\b[^>]*\bsrc="([^"]+)"[^>]*>/g;
+
+  for (const match of html.matchAll(imagePattern)) {
+    const url = readNetworkUrl(decodeHtmlAttribute(match[1] ?? ""));
+    if (url && match.index !== undefined) {
+      matches.push({ index: match.index, item: { type: "image", url } });
+    }
+  }
+
+  for (const match of html.matchAll(videoPattern)) {
+    const url = readNetworkUrl(decodeHtmlAttribute(match[1] ?? ""));
+    if (url && match.index !== undefined) {
+      matches.push({ index: match.index, item: { type: "video", url } });
+    }
+  }
+
+  return deduplicateThreadsMedia(
+    matches.sort((left, right) => left.index - right.index).map(({ item }) => item),
+  );
+}
+
+function deduplicateThreadsMedia(
+  media: readonly BtchThreadsMediaItem[],
+): BtchThreadsMediaItem[] {
+  const seen = new Set<string>();
+  const result: BtchThreadsMediaItem[] = [];
+
+  for (const item of media) {
+    const identity = threadsMediaIdentity(item.url);
+    if (seen.has(identity)) {
+      continue;
+    }
+    seen.add(identity);
+    result.push(item);
+  }
+
+  return result;
+}
+
+function threadsMediaIdentity(value: string): string {
+  try {
+    const url = new URL(value);
+    return basename(url.pathname) || url.pathname;
+  } catch {
+    return value;
+  }
+}
+
+function decodeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 16)),
+    )
+    .replace(/&#([0-9]+);/g, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 10)),
+    );
+}
+
+function readThreadsCanonicalUrl(html: string): URL | undefined {
+  const match = html.match(
+    /<link\b[^>]*\brel="canonical"[^>]*\bhref="([^"]+)"[^>]*>/i,
+  );
+  const value = match?.[1];
+  if (!value) {
+    return undefined;
+  }
+
+  try {
+    return new URL(decodeHtmlAttribute(value).replace(/&#064;/g, "@"));
+  } catch {
+    return undefined;
+  }
+}
+
+function isThreadsPostUrl(url: URL): boolean {
+  if (!isThreadsHost(url.hostname)) {
+    return false;
+  }
+  const segments = url.pathname.split("/").filter(Boolean);
+  const postIndex = segments.findIndex(
+    (segment) => segment.toLowerCase() === "post",
+  );
+  return postIndex >= 1 && Boolean(segments[postIndex + 1]);
+}
+
+function isThreadsResolvableUrl(url: URL): boolean {
+  if (!isThreadsHost(url.hostname)) {
+    return false;
+  }
+  const segments = url.pathname.split("/").filter(Boolean);
+  const first = segments[0]?.toLowerCase();
+  return (
+    (first === "t" && Boolean(segments[1])) ||
+    first === "share"
+  );
+}
+
+function threadsPostId(url: URL): string | undefined {
+  const segments = url.pathname.split("/").filter(Boolean);
+  const postIndex = segments.findIndex(
+    (segment) => segment.toLowerCase() === "post",
+  );
+  if (postIndex >= 0) {
+    return segments[postIndex + 1];
+  }
+  return segments[0]?.toLowerCase() === "t" ? segments[1] : undefined;
 }
 
 function parseSpotify(payload: unknown): BtchSpotifyMetadata {
@@ -374,20 +619,19 @@ function parseSpotify(payload: unknown): BtchSpotifyMetadata {
 function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
   switch (resolved.metadata.platform) {
     case "threads": {
-      const mediaUrl =
-        resolved.metadata.type === "video"
-          ? resolved.metadata.video
-          : (resolved.metadata.downloadUrl ?? resolved.metadata.image);
-      if (!mediaUrl) {
+      const media = resolved.metadata.media;
+      if (media.length === 0) {
         throw new Error("BTCH Threads response did not include downloadable media");
       }
-      const fallback = resolved.metadata.type === "video" ? ".mp4" : ".jpg";
-      return [
-        {
-          url: mediaUrl,
-          fileName: `threads-${resolved.id}${extensionFromUrl(mediaUrl, fallback)}`,
-        },
-      ];
+
+      return media.map((item, index) => {
+        const fallback = item.type === "video" ? ".mp4" : ".jpg";
+        const suffix = media.length > 1 ? `-${index + 1}` : "";
+        return {
+          url: item.url,
+          fileName: `threads-${resolved.id}${suffix}${extensionFromUrl(item.url, fallback)}`,
+        };
+      });
     }
     case "xiaohongshu": {
       if (resolved.metadata.downloads.length > 0) {
@@ -524,10 +768,7 @@ function urlId(value: string, platform: BtchPlatform): string {
   const segments = url.pathname.split("/").filter(Boolean);
 
   if (platform === "threads") {
-    const postIndex = segments.findIndex(
-      (segment) => segment.toLowerCase() === "post",
-    );
-    return sanitizeStem(segments[postIndex + 1], "threads");
+    return sanitizeStem(threadsPostId(url), "threads");
   }
 
   if (platform === "spotify") {
@@ -647,6 +888,11 @@ function isLocalHost(value: string): boolean {
     (first === 172 && second >= 16 && second <= 31) ||
     (first === 192 && second === 168)
   );
+}
+
+function isThreadsHost(host: string): boolean {
+  const normalized = normalizeHost(host);
+  return isHost(normalized, "threads.com") || isHost(normalized, "threads.net");
 }
 
 function isHost(host: string, domain: string): boolean {
