@@ -2,6 +2,7 @@
 
 import { runDoctor } from "./commands/doctor.ts";
 import { runDownload } from "./commands/download.ts";
+import { runCrawl, runFetch } from "./commands/fetch.ts";
 import { runImage } from "./commands/image.ts";
 import { runAudio, runVideo } from "./commands/media.ts";
 import { runNews } from "./commands/news.ts";
@@ -33,12 +34,20 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
       return await runAudio(args.slice(1));
     }
 
+    if (command === "crawl") {
+      return await runCrawl(args.slice(1));
+    }
+
     if (command === "doctor") {
       return await runDoctor();
     }
 
     if (command === "download") {
       return await runDownload(args.slice(1));
+    }
+
+    if (command === "fetch") {
+      return await runFetch(args.slice(1));
     }
 
     if (command === "image") {

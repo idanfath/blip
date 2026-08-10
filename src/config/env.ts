@@ -1,4 +1,8 @@
 import {
+  fetchProviders,
+  type FetchProvider,
+} from "@src/services/fetch/index.ts";
+import {
   normalizeBifrostBaseUrl,
   validateVertexImageModel,
   type VertexImageModel,
@@ -56,6 +60,7 @@ export type ParsedEnvironment = {
   downloadDir?: string;
   exaApiKey?: string;
   exaTimeoutMs?: number;
+  fetchProvider?: FetchProvider;
   ffmpegBinary?: string;
   ffmpegTimeoutMs?: number;
   ffprobeBinary?: string;
@@ -164,6 +169,7 @@ export function readEnvironment(
       environment.BLIP_EXA_TIMEOUT_MS,
       "BLIP_EXA_TIMEOUT_MS",
     ),
+    fetchProvider: readOptionalFetchProvider(environment.BLIP_FETCH_PROVIDER),
     ffmpegBinary: readOptionalString(environment.BLIP_FFMPEG_BINARY),
     ffmpegTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_FFMPEG_TIMEOUT_MS,
@@ -358,6 +364,24 @@ function readOptionalNewsProvider(
   }
 
   return normalized as NewsProvider;
+}
+
+function readOptionalFetchProvider(
+  value: string | undefined,
+): FetchProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(fetchProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_FETCH_PROVIDER must be one of: ${fetchProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as FetchProvider;
 }
 
 function readOptionalSearchProvider(

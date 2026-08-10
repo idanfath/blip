@@ -1,0 +1,274 @@
+import {
+  isFileExistsError,
+  writeOutputFile,
+  type WriteOutputFileOptions,
+} from "@src/shared/files/write-output-file.ts";
+import { extname, resolve } from "node:path";
+
+import { defaultCrawlLimit } from "./config.ts";
+import type { ExaFetchProvider } from "./providers/exa.ts";
+import {
+  fetchOutputFormats,
+  type CrawlOperationResult,
+  type CrawlRequest,
+  type CrawlResult,
+  type FetchOperationResult,
+  type FetchOutputFormat,
+  type FetchPage,
+  type FetchProvider,
+  type FetchRequest,
+  type FetchResult,
+} from "./types.ts";
+import { validateMaxCharacters } from "./validation.ts";
+
+type FetchCapability = {
+  config: { apiKey?: string };
+  fetch: (request: FetchRequest) => Promise<FetchResult>;
+  crawl: (request: CrawlRequest & { limit: number }) => Promise<CrawlResult>;
+};
+
+type OutputWriter = (
+  path: string,
+  contents: string | Uint8Array,
+  options?: WriteOutputFileOptions,
+) => Promise<void>;
+
+export class FetchService {
+  constructor(
+    readonly exa: Pick<ExaFetchProvider, "config" | "fetch" | "crawl">,
+    readonly defaultProvider?: FetchProvider,
+    private readonly outputWriter: OutputWriter = writeOutputFile,
+  ) {}
+
+  async fetch(request: FetchRequest): Promise<FetchOperationResult> {
+    const outputFormat = validateOutputFormat(request.outputFormat);
+    const outputPath = validateOutputPath(
+      request.outputPath,
+      outputFormat,
+      "fetch",
+    );
+    const maxCharacters = validateMaxCharacters(request.maxCharacters);
+    const provider = selectFetchProvider(
+      request.provider,
+      this.defaultProvider,
+      Boolean(this.exa.config.apiKey),
+    );
+    const capability = this[provider] as FetchCapability;
+    const result = truncateFetchResult(
+      await capability.fetch({ url: request.url, signal: request.signal }),
+      maxCharacters,
+    );
+
+    if (outputPath === undefined) {
+      return result;
+    }
+
+    await this.writeResult(
+      "fetch",
+      outputPath,
+      serializeFetchResult(result, outputFormat),
+      request.overwrite,
+    );
+
+    return { ...result, outputPath };
+  }
+
+  async crawl(request: CrawlRequest): Promise<CrawlOperationResult> {
+    const outputFormat = validateOutputFormat(request.outputFormat);
+    const outputPath = validateOutputPath(
+      request.outputPath,
+      outputFormat,
+      "crawl",
+    );
+    const maxCharacters = validateMaxCharacters(request.maxCharacters);
+    const provider = selectFetchProvider(
+      request.provider,
+      this.defaultProvider,
+      Boolean(this.exa.config.apiKey),
+    );
+    const capability = this[provider] as FetchCapability;
+    const result = truncateCrawlResult(
+      await capability.crawl({
+        url: request.url,
+        limit: request.limit ?? defaultCrawlLimit,
+        targets: request.targets,
+        signal: request.signal,
+      }),
+      maxCharacters,
+    );
+
+    if (outputPath === undefined) {
+      return result;
+    }
+
+    await this.writeResult(
+      "crawl",
+      outputPath,
+      serializeCrawlResult(result, outputFormat),
+      request.overwrite,
+    );
+
+    return { ...result, outputPath };
+  }
+
+  private async writeResult(
+    operation: "fetch" | "crawl",
+    outputPath: string,
+    contents: string,
+    overwrite: boolean | undefined,
+  ): Promise<void> {
+    try {
+      await this.outputWriter(outputPath, contents, {
+        overwrite: overwrite === true,
+      });
+    } catch (error) {
+      if (isFileExistsError(error)) {
+        throw new Error(
+          `${operation} output file already exists: ${outputPath}`,
+        );
+      }
+
+      throw error;
+    }
+  }
+}
+
+export function selectFetchProvider(
+  requested: FetchProvider | undefined,
+  defaultProvider: FetchProvider | undefined,
+  exaConfigured: boolean,
+): FetchProvider {
+  const selected = requested ?? defaultProvider;
+
+  if (selected) {
+    if (selected === "exa" && !exaConfigured) {
+      throw new Error("fetch provider is not configured: exa");
+    }
+
+    return selected;
+  }
+
+  if (exaConfigured) {
+    return "exa";
+  }
+
+  throw new Error("no fetch providers are configured");
+}
+
+export function serializeFetchResult(
+  result: FetchResult,
+  format: FetchOutputFormat,
+): string {
+  return format === "json"
+    ? `${JSON.stringify(result, null, 2)}\n`
+    : ensureTrailingNewline(result.content);
+}
+
+export function serializeCrawlResult(
+  result: CrawlResult,
+  format: FetchOutputFormat,
+): string {
+  if (format === "json") {
+    return `${JSON.stringify(result, null, 2)}\n`;
+  }
+
+  return `${[result.root, ...result.pages]
+    .map(formatCrawlPage)
+    .join("\n---\n\n")}`;
+}
+
+function formatCrawlPage(page: FetchPage): string {
+  const heading = page.title ?? page.url;
+  const content = page.content.trim();
+  return `# ${heading}\n\nSource: ${page.url}\n\n${content}\n`;
+}
+
+function truncateFetchResult(
+  result: FetchResult,
+  maxCharacters: number | undefined,
+): FetchResult {
+  if (maxCharacters === undefined) {
+    return result;
+  }
+
+  return {
+    ...result,
+    content: result.content.slice(0, maxCharacters),
+  };
+}
+
+function truncateCrawlResult(
+  result: CrawlResult,
+  maxCharacters: number | undefined,
+): CrawlResult {
+  if (maxCharacters === undefined) {
+    return result;
+  }
+
+  return {
+    ...result,
+    root: truncatePage(result.root, maxCharacters),
+    pages: result.pages.map((page) => truncatePage(page, maxCharacters)),
+  };
+}
+
+function truncatePage(page: FetchPage, maxCharacters: number): FetchPage {
+  return {
+    ...page,
+    content: page.content.slice(0, maxCharacters),
+  };
+}
+
+function validateOutputFormat(
+  value: FetchOutputFormat | undefined,
+): FetchOutputFormat {
+  if (value === undefined) {
+    return "markdown";
+  }
+
+  if (!(fetchOutputFormats as readonly unknown[]).includes(value)) {
+    throw new TypeError("fetch output format is invalid");
+  }
+
+  return value;
+}
+
+function validateOutputPath(
+  value: string | undefined,
+  format: FetchOutputFormat,
+  operation: "fetch" | "crawl",
+): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  const outputPath = value.trim();
+
+  if (!outputPath) {
+    throw new TypeError(`${operation} output path must not be empty`);
+  }
+
+  const extension = extname(outputPath).toLowerCase();
+
+  if (format === "json" && extension !== ".json") {
+    throw new TypeError(
+      `${operation} JSON output path must use the .json extension`,
+    );
+  }
+
+  if (
+    format === "markdown" &&
+    extension !== ".md" &&
+    extension !== ".markdown"
+  ) {
+    throw new TypeError(
+      `${operation} Markdown output path must use the .md or .markdown extension`,
+    );
+  }
+
+  return resolve(outputPath);
+}
+
+function ensureTrailingNewline(value: string): string {
+  return value.endsWith("\n") ? value : `${value}\n`;
+}

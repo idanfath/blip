@@ -1,0 +1,57 @@
+export const fetchProviders = ["exa"] as const;
+export type FetchProvider = (typeof fetchProviders)[number];
+
+export const fetchOutputFormats = ["markdown", "json"] as const;
+export type FetchOutputFormat = (typeof fetchOutputFormats)[number];
+
+export type FetchPage = {
+  url: string;
+  title?: string;
+  content: string;
+};
+
+export type ProviderFetchRequest = {
+  url: string;
+  signal?: AbortSignal;
+};
+
+export type ProviderCrawlRequest = ProviderFetchRequest & {
+  limit: number;
+  targets?: string[];
+};
+
+export type FetchRequest = ProviderFetchRequest & {
+  provider?: FetchProvider;
+  maxCharacters?: number;
+  outputPath?: string;
+  outputFormat?: FetchOutputFormat;
+  overwrite?: boolean;
+};
+
+export type CrawlRequest = ProviderFetchRequest & {
+  provider?: FetchProvider;
+  limit?: number;
+  targets?: string[];
+  maxCharacters?: number;
+  outputPath?: string;
+  outputFormat?: FetchOutputFormat;
+  overwrite?: boolean;
+};
+
+export type FetchResult = FetchPage & {
+  provider: FetchProvider;
+};
+
+export type FetchOperationResult = FetchResult & {
+  outputPath?: string;
+};
+
+export type CrawlResult = {
+  provider: FetchProvider;
+  root: FetchPage;
+  pages: FetchPage[];
+};
+
+export type CrawlOperationResult = CrawlResult & {
+  outputPath?: string;
+};

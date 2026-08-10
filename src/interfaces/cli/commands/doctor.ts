@@ -16,6 +16,7 @@ export type CredentialDiagnostic = {
   name:
     | "image"
     | "background-removal"
+    | "fetch"
     | "search"
     | "news"
     | "speech-to-text"
@@ -71,6 +72,7 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseImageCredentials(config),
     diagnoseBackgroundRemovalCredentials(config),
+    diagnoseFetchCredentials(config),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
@@ -134,6 +136,35 @@ function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "image", status: "ok", details };
+}
+
+function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
+  const defaultProvider = config.fetch.defaultProvider;
+  const exaConfigured = Boolean(config.fetch.exa.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `Exa key: ${formatConfigured(exaConfigured)}`,
+  ];
+
+  if (defaultProvider === "exa" && !exaConfigured) {
+    return {
+      name: "fetch",
+      status: "failed",
+      details,
+      message: "default fetch provider is missing its key: exa",
+    };
+  }
+
+  if (!exaConfigured) {
+    return {
+      name: "fetch",
+      status: "warning",
+      details,
+      message: "no fetch providers are configured",
+    };
+  }
+
+  return { name: "fetch", status: "ok", details };
 }
 
 function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {

@@ -213,6 +213,22 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads fetch provider configuration from the shared Exa environment", () => {
+    const config = createAppConfig({
+      BLIP_FETCH_PROVIDER: " exa ",
+      BLIP_EXA_API_KEY: " exa-secret ",
+      BLIP_EXA_TIMEOUT_MS: "7000",
+    });
+
+    expect(config.fetch).toEqual({
+      defaultProvider: "exa",
+      exa: {
+        apiKey: "exa-secret",
+        timeoutMs: 7000,
+      },
+    });
+  });
+
   test("loads translation configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS: "10000",
@@ -410,6 +426,12 @@ describe("createAppConfig", () => {
   test("rejects an unknown default search provider", () => {
     expect(() => createAppConfig({ BLIP_SEARCH_PROVIDER: "other" })).toThrow(
       "BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa",
+    );
+  });
+
+  test("rejects an unknown default fetch provider", () => {
+    expect(() => createAppConfig({ BLIP_FETCH_PROVIDER: "other" })).toThrow(
+      "BLIP_FETCH_PROVIDER must be one of: exa",
     );
   });
 

@@ -198,6 +198,7 @@ behavior belongs in the README.
 | Notifications | `NotifierService` with Discord and Telegram |
 | QR generation | Standalone `QrService` |
 | Search | `SearchService` with Serper, Tavily, and Exa |
+| Web fetch and crawl | `FetchService` with the direct Exa Contents provider |
 | Speech to text | `SpeechToTextService` with Groq and 9Router |
 | Text to speech | `TextToSpeechService` with Deepgram and 9Router |
 | Translation | Direct `GoogleWebTranslationProvider` |
@@ -206,6 +207,14 @@ behavior belongs in the README.
 
 Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
+
+Web fetch is a provider-neutral service even though Exa is the only implemented
+provider today. `ExaFetchProvider` owns the direct Contents API transport for
+single-URL fetch and subpage crawl operations and reuses the root Exa credential
+configuration without importing the search provider. Fetch and crawl never route
+through 9Router, and Exa failure never selects another provider. Crawl keeps the
+root page separate from discovered subpages; structured extraction remains a
+future operation rather than a fetch mode.
 
 Media conversion uses deterministic capability routing. Existing format pairs
 remain with Sharp. A `.heic` input or HEIC target routes to the narrow libheif

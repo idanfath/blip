@@ -8,6 +8,10 @@ import {
   type AudioPlayerConfig,
 } from "@src/services/audio-player/index.ts";
 import {
+  defaultExaFetchConfig,
+  type FetchConfig,
+} from "@src/services/fetch/index.ts";
+import {
   defaultImageConfig,
   type ImageConfig,
 } from "@src/services/image/index.ts";
@@ -69,6 +73,7 @@ import { readRuntimeEnvironment } from "./runtime-env.ts";
 export type AppConfig = {
   audioPlayer: AudioPlayerConfig;
   database: SqliteDatabaseConfig;
+  fetch: FetchConfig;
   image: ImageConfig;
   mediaDownloader: {
     aria2c: Aria2cConfig;
@@ -105,6 +110,14 @@ export function createAppConfig(environment?: Environment): AppConfig {
       busyTimeoutMs:
         parsed.databaseBusyTimeoutMs ??
         defaultSqliteDatabaseConfig.busyTimeoutMs,
+    },
+    fetch: {
+      defaultProvider: parsed.fetchProvider,
+      exa: {
+        ...defaultExaFetchConfig,
+        apiKey: parsed.exaApiKey,
+        timeoutMs: parsed.exaTimeoutMs ?? defaultExaFetchConfig.timeoutMs,
+      },
     },
     image: {
       outputDir: parsed.imageOutputDir ?? defaultImageConfig.outputDir,

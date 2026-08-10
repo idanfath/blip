@@ -1,5 +1,6 @@
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
 import { AudioPlayerService } from "@src/services/audio-player/index.ts";
+import { ExaFetchProvider, FetchService } from "@src/services/fetch/index.ts";
 import { VertexImageProvider } from "@src/services/image/index.ts";
 import {
   Aria2cProvider,
@@ -54,6 +55,7 @@ import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
+  const exaFetch = new ExaFetchProvider(config.fetch.exa);
   const image = new VertexImageProvider(config.image.vertex);
   const aria2c = new Aria2cProvider(config.mediaDownloader.aria2c);
   const btch = new BtchProvider(config.mediaDownloader.btch);
@@ -105,6 +107,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
 
   return {
     audioPlayer,
+    fetch: new FetchService(exaFetch, config.fetch.defaultProvider),
     image,
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader, btch),
     mediaProcessor,

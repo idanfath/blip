@@ -13,6 +13,7 @@ describe("diagnoseCredentials", () => {
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "image", status: "warning" },
       { name: "background-removal", status: "warning" },
+      { name: "fetch", status: "warning" },
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
       { name: "speech-to-text", status: "warning" },
@@ -246,6 +247,31 @@ describe("diagnoseCredentials", () => {
       message:
         "9router has no default speech-to-text model; select it with an explicit model",
     });
+  });
+
+  test("validates Exa fetch configuration", () => {
+    const missing = diagnoseCredentials(
+      createAppConfig({ BLIP_FETCH_PROVIDER: "exa" }),
+    );
+    const configuredValue = "exa-fetch-diagnostic-fixture";
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_FETCH_PROVIDER: "exa",
+        BLIP_EXA_API_KEY: configuredValue,
+      }),
+    );
+
+    expect(findDiagnostic(missing, "fetch")).toMatchObject({
+      name: "fetch",
+      status: "failed",
+      message: "default fetch provider is missing its key: exa",
+    });
+    expect(findDiagnostic(configured, "fetch")).toMatchObject({
+      name: "fetch",
+      status: "ok",
+      details: ["default provider: exa", "Exa key: configured"],
+    });
+    expect(JSON.stringify(configured)).not.toContain(configuredValue);
   });
 
   test("fails when the default search provider is missing its key", () => {

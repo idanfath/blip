@@ -7,6 +7,7 @@ export type {
   ParsedEnvironment,
 } from "./config/index.ts";
 export * from "./services/audio-player/index.ts";
+export * from "./services/fetch/index.ts";
 export * from "./services/image/index.ts";
 export * from "./services/media-downloader/index.ts";
 export * from "./services/media-processor/index.ts";

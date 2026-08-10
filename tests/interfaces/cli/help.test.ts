@@ -110,7 +110,9 @@ describe("renderHelp", () => {
 
     expect(output).toContain("Commands:");
     expect(output).toContain("audio");
+    expect(output).toContain("crawl");
     expect(output).toContain("download");
+    expect(output).toContain("fetch");
     expect(output).toContain("image");
     expect(output).toContain("news");
     expect(output).toContain("speak");
@@ -120,6 +122,23 @@ describe("renderHelp", () => {
     expect(output).toContain("video");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
+  });
+
+  test("renders fetch and crawl controls", () => {
+    const fetch = resolveHelpRequest(rootCommandSpec, ["help", "fetch"]);
+    const crawl = resolveHelpRequest(rootCommandSpec, ["help", "crawl"]);
+    const fetchOutput = renderHelp(fetch!.command);
+    const crawlOutput = renderHelp(crawl!.command);
+
+    expect(fetchOutput).toContain("--provider <provider>");
+    expect(fetchOutput).toContain("exa");
+    expect(fetchOutput).toContain("--max-characters <count>");
+    expect(fetchOutput).toContain("--json");
+    expect(fetchOutput).toContain("--out <path>");
+    expect(crawlOutput).toContain("--limit <count>");
+    expect(crawlOutput).toContain("Default: 10");
+    expect(crawlOutput).toContain("--target <terms>");
+    expect(crawlOutput).toContain("root page is returned");
   });
 
   test("renders Exa search controls", () => {

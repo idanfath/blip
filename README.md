@@ -84,7 +84,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for image generation, background removal, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
+Doctor also reports local configuration status for image generation, background removal, web fetch and crawl, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
 ## Image generation
 
@@ -426,7 +426,81 @@ const semantic = await blip.search.exa.search({
 });
 ```
 
-The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Exa full page text, summaries, answer output, deep search modes, domain and date filters, and the separate Contents API remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
+The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Exa full page text and subpage crawling remain outside search; use the fetch capability below. Summaries, answer output, deep search modes, and domain and date filters remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
+
+## Web fetch and crawl
+
+Blip fetches known URLs through direct providers. Exa is the first implemented provider and reuses `BLIP_EXA_API_KEY` and `BLIP_EXA_TIMEOUT_MS`; `BLIP_FETCH_PROVIDER` may be set to `exa`, but explicit selection is unnecessary while Exa is the only fetch provider. Blip does not route fetch or crawl through 9Router.
+
+Fetch one page as clean Markdown:
+
+```bash
+bun run blip fetch https://example.com/article
+```
+
+Print the normalized result as JSON or limit the returned page content after retrieval:
+
+```bash
+bun run blip fetch https://example.com/article --json
+bun run blip fetch https://example.com/article --max-characters 10000
+```
+
+Write Markdown or JSON to an exact path:
+
+```bash
+bun run blip fetch https://example.com/article \
+  --out storage/fetch/article.md
+
+bun run blip fetch https://example.com/article \
+  --json \
+  --out storage/fetch/article.json
+```
+
+Markdown output requires a `.md` or `.markdown` path. JSON output requires `--json` and a `.json` path. Existing files are preserved unless `--force` is supplied with `--out`. `--json` may be combined with `--out`; it selects the representation rather than only the destination.
+
+Crawl one root page plus up to 10 discovered linked subpages by default:
+
+```bash
+bun run blip crawl https://docs.example.com
+```
+
+Change the maximum discovered-page count or ask Exa to prioritize relevant subpages:
+
+```bash
+bun run blip crawl https://docs.example.com \
+  --limit 20 \
+  --target api,reference,guides
+```
+
+`--limit` accepts 1 through 100 and counts discovered subpages, not the root page. `--target` is optional and prioritizes matching areas; it is not a strict filter or a guarantee that matching pages will be returned. Exa may return fewer pages than requested, including zero discovered pages. `--max-characters` applies independently to the root and each discovered page after retrieval.
+
+Markdown crawl output combines the root and discovered pages into one document with source URLs. JSON preserves the root separately from the `pages` array:
+
+```bash
+bun run blip crawl https://docs.example.com \
+  --out storage/fetch/docs.md
+
+bun run blip crawl https://docs.example.com \
+  --json \
+  --out storage/fetch/docs.json
+```
+
+The same operations are available through TypeScript:
+
+```ts
+const page = await blip.fetch.fetch({
+  url: "https://example.com/article",
+  maxCharacters: 10000,
+});
+
+const docs = await blip.fetch.crawl({
+  url: "https://docs.example.com",
+  limit: 10,
+  targets: ["api", "reference"],
+});
+```
+
+Fetch currently accepts one URL per operation. Crawl accepts one root URL and returns normalized Markdown content for that root plus discovered subpages. Exa fetch and crawl request full text from a fresh live crawl by default, and `statuses` failures are checked even when the HTTP request succeeds. User-selectable freshness controls, Exa highlights, summaries, structured extraction, and bulk URL retrieval are intentionally outside this first surface. Provider failures never trigger fallback.
 
 ## Translate
 
@@ -1146,13 +1220,14 @@ BLIP_LIBHEIF_TIMEOUT_MS          positive integer, default: 120000
 BLIP_FFMPEG_BINARY               executable name or path, default: ffmpeg
 BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
 BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
-BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
+BLIP_FETCH_PROVIDER              optional fetch default: exa
+BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
 BLIP_TAVILY_API_KEY              optional Tavily credential
 BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
-BLIP_EXA_API_KEY                 optional Exa credential
-BLIP_EXA_TIMEOUT_MS              positive integer, default: 30000
+BLIP_EXA_API_KEY                 optional Exa credential shared by search and fetch
+BLIP_EXA_TIMEOUT_MS              shared Exa request timeout, default: 30000
 BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS positive integer, default: 30000
 BLIP_NEWS_PROVIDER               optional default: gnews, currents, or newsdata
 BLIP_NEWS_LANGUAGE               optional two-letter language default
