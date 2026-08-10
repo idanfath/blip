@@ -42,6 +42,7 @@ export type ProviderNewsHeadlinesRequest = ProviderNewsRequest & {
 
 export type NewsOutputRequest = {
   provider?: NewsProvider;
+  fresh?: boolean;
   outputPath?: string;
   overwrite?: boolean;
 };

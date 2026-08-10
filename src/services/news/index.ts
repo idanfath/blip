@@ -1,6 +1,7 @@
 export {
   defaultCurrentsConfig,
   defaultGNewsConfig,
+  defaultNewsCacheTtlMs,
   defaultNewsDataConfig,
 } from "./config.ts";
 export type {

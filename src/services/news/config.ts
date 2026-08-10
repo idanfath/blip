@@ -19,6 +19,7 @@ export type NewsConfig = {
   defaultLanguage?: string;
   defaultCountry?: string;
   defaultProvider?: NewsProvider;
+  cacheTtlMs: number;
   gnews: GNewsConfig;
   currents: CurrentsConfig;
   newsdata: NewsDataConfig;
@@ -35,3 +36,5 @@ export const defaultCurrentsConfig: CurrentsConfig = {
 export const defaultNewsDataConfig: NewsDataConfig = {
   timeoutMs: 30_000,
 };
+
+export const defaultNewsCacheTtlMs = 300_000;

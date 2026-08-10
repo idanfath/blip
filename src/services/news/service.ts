@@ -1,3 +1,4 @@
+import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -5,6 +6,7 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
+import { defaultNewsCacheTtlMs } from "./config.ts";
 import type {
   NewsArticle,
   NewsHeadlinesOperationResult,
@@ -19,6 +21,10 @@ import type {
   ProviderNewsSearchRequest,
 } from "./types.ts";
 import { newsProviders } from "./types.ts";
+import {
+  validateNewsHeadlinesRequest,
+  validateNewsSearchRequest,
+} from "./validation.ts";
 
 type NewsCapability = {
   readonly config: { readonly apiKey?: string };
@@ -34,7 +40,19 @@ type OutputWriter = (
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
 
+type ResultCache = Pick<SqliteCache, "get" | "set">;
+
+type NewsServiceOptions = {
+  cache?: ResultCache;
+  cacheTtlMs?: number;
+};
+
+const NEWS_SEARCH_CACHE_NAMESPACE = "news-search:v1";
+const NEWS_HEADLINES_CACHE_NAMESPACE = "news-headlines:v1";
+
 export class NewsService {
+  private readonly cache?: ResultCache;
+  private readonly cacheTtlMs: number;
   constructor(
     readonly gnews: NewsCapability,
     readonly currents: NewsCapability,
@@ -43,7 +61,15 @@ export class NewsService {
     private readonly outputWriter: OutputWriter = writeOutputFile,
     readonly defaultLanguage?: string,
     readonly defaultCountry?: string,
-  ) {}
+    options: NewsServiceOptions = {},
+  ) {
+    this.cache = options.cache;
+    this.cacheTtlMs = options.cacheTtlMs ?? defaultNewsCacheTtlMs;
+
+    if (!Number.isSafeInteger(this.cacheTtlMs) || this.cacheTtlMs < 1) {
+      throw new TypeError("news cache TTL must be a positive integer");
+    }
+  }
 
   async search(request: NewsSearchRequest): Promise<NewsSearchOperationResult> {
     const outputPath = validateOptionalOutputPath(request.outputPath);
@@ -52,7 +78,7 @@ export class NewsService {
       this.defaultProvider,
       this.configuredProviders(),
     );
-    const result = await this.capability(provider).search({
+    const providerRequest = {
       query: request.query,
       maxResults: request.maxResults,
       language: request.language ?? this.defaultLanguage,
@@ -62,13 +88,30 @@ export class NewsService {
       searchFields: request.searchFields,
       sortBy: request.sortBy,
       signal: request.signal,
-    });
-
-    return await this.finish(
-      deduplicateNewsResult(result),
-      outputPath,
-      request.overwrite === true,
+    };
+    const validated = validateNewsSearchRequest(providerRequest);
+    const key = JSON.stringify([
+      provider,
+      validated.query,
+      validated.maxResults,
+      validated.language ?? null,
+      validated.country ?? null,
+      validated.from ?? null,
+      validated.to ?? null,
+      validated.searchFields ?? null,
+      validated.sortBy ?? null,
+    ]);
+    const result = await this.readThroughCache(
+      NEWS_SEARCH_CACHE_NAMESPACE,
+      key,
+      request.fresh,
+      async () =>
+        deduplicateNewsResult(
+          await this.capability(provider).search(providerRequest),
+        ),
     );
+
+    return await this.finish(result, outputPath, request.overwrite === true);
   }
 
   async headlines(
@@ -80,20 +123,53 @@ export class NewsService {
       this.defaultProvider,
       this.configuredProviders(),
     );
-    const result = await this.capability(provider).headlines({
+    const providerRequest = {
       category: request.category,
       query: request.query,
       maxResults: request.maxResults,
       language: request.language ?? this.defaultLanguage,
       country: request.country ?? this.defaultCountry,
       signal: request.signal,
-    });
-
-    return await this.finish(
-      deduplicateNewsResult(result),
-      outputPath,
-      request.overwrite === true,
+    };
+    const validated = validateNewsHeadlinesRequest(providerRequest);
+    const key = JSON.stringify([
+      provider,
+      validated.category,
+      validated.query ?? null,
+      validated.maxResults,
+      validated.language ?? null,
+      validated.country ?? null,
+    ]);
+    const result = await this.readThroughCache(
+      NEWS_HEADLINES_CACHE_NAMESPACE,
+      key,
+      request.fresh,
+      async () =>
+        deduplicateNewsResult(
+          await this.capability(provider).headlines(providerRequest),
+        ),
     );
+
+    return await this.finish(result, outputPath, request.overwrite === true);
+  }
+
+  private async readThroughCache<T extends NewsResult>(
+    namespace: string,
+    key: string,
+    fresh: boolean | undefined,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    if (!fresh) {
+      const cached = this.cache?.get<T>(namespace, key);
+
+      if (cached !== undefined) {
+        return cached;
+      }
+    }
+
+    const result = await load();
+    this.cache?.set(namespace, key, result, this.cacheTtlMs);
+    return result;
   }
 
   private capability(provider: NewsProvider): NewsCapability {

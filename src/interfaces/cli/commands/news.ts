@@ -203,6 +203,11 @@ function parseCommonOption(
     return index;
   }
 
+  if (option === "--fresh") {
+    request.fresh = true;
+    return index;
+  }
+
   if (option === "--out") {
     request.outputPath = readOptionValue(args, ++index, option);
     return index;

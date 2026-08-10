@@ -17,6 +17,7 @@ const audio = new Blob([new Uint8Array([1, 2])], { type: "audio/mpeg" });
 function createDeepgramCapability(options?: {
   apiKey?: string;
   result?: Partial<DeepgramTextToSpeechResult>;
+  onListModels?: (request: ProviderTextToSpeechModelListRequest) => void;
   onRequest?: (request: DeepgramProviderTextToSpeechRequest) => void;
 }) {
   return {
@@ -28,6 +29,7 @@ function createDeepgramCapability(options?: {
     async listModels(
       request: ProviderTextToSpeechModelListRequest = {},
     ): Promise<TextToSpeechModelCatalog> {
+      options?.onListModels?.(request);
       return {
         provider: "deepgram",
         routes: [
@@ -249,6 +251,91 @@ describe("TextToSpeechService", () => {
     expect(nineRouter.routes[0]?.models.map((model) => model.model)).toEqual([
       "google-tts/id",
     ]);
+  });
+
+  test("caches model catalogs before language filtering and refreshes explicitly", async () => {
+    let listCalls = 0;
+    const entries = new Map<string, unknown>();
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown): void {
+        entries.set(`${namespace}:${key}`, value);
+      },
+    };
+    const service = new TextToSpeechService(
+      createDeepgramCapability({ onListModels: () => (listCalls += 1) }),
+      createNineRouterCapability(),
+      defaultTextToSpeechConfig,
+      { cache },
+    );
+
+    const spanish = await service.listModels({
+      provider: "deepgram",
+      route: " AURA ",
+      language: "Spanish",
+    });
+    const english = await service.listModels({
+      provider: "deepgram",
+      route: "aura",
+      language: "English",
+    });
+    await service.listModels({
+      provider: "deepgram",
+      route: "aura",
+      fresh: true,
+    });
+    await service.listModels({ provider: "deepgram", route: "flux" });
+
+    expect(spanish.routes[0]?.models.map((model) => model.model)).toEqual([
+      "aura-2-celeste-es",
+    ]);
+    expect(english.routes[0]?.models.map((model) => model.model)).toEqual([
+      "aura-2-thalia-en",
+    ]);
+    expect(listCalls).toBe(3);
+  });
+
+  test("does not cache warning-bearing model catalogs", async () => {
+    let listCalls = 0;
+    const entries = new Map<string, unknown>();
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown): void {
+        entries.set(`${namespace}:${key}`, value);
+      },
+    };
+    const nineRouter = {
+      ...createNineRouterCapability({ apiKey: "router" }),
+      async listModels(): Promise<TextToSpeechModelCatalog> {
+        listCalls += 1;
+        return {
+          provider: "9router",
+          routes: [
+            {
+              route: "inworld",
+              models: [],
+              warnings: ["voice discovery unavailable"],
+            },
+          ],
+        };
+      },
+    };
+    const service = new TextToSpeechService(
+      createDeepgramCapability(),
+      nineRouter,
+      defaultTextToSpeechConfig,
+      { cache },
+    );
+
+    await service.listModels({ provider: "9router", route: "inworld" });
+    await service.listModels({ provider: "9router", route: "inworld" });
+
+    expect(listCalls).toBe(2);
+    expect(entries.size).toBe(0);
   });
 
   test("rejects empty model language filters", async () => {

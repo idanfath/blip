@@ -78,6 +78,65 @@ function createGNewsService(
 }
 
 describe("NewsService", () => {
+  test("caches canonical search and headline inputs and refreshes explicitly", async () => {
+    let searchCalls = 0;
+    let headlineCalls = 0;
+    const entries = new Map<string, unknown>();
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown): void {
+        entries.set(`${namespace}:${key}`, value);
+      },
+    };
+    const service = new NewsService(
+      createCapability("gnews", "g", {
+        search: async () => {
+          searchCalls += 1;
+          return searchResult;
+        },
+        headlines: async () => {
+          headlineCalls += 1;
+          return headlinesResult;
+        },
+      }),
+      createCapability("currents"),
+      createCapability("newsdata"),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { cache, cacheTtlMs: 300_000 },
+    );
+
+    const firstSearch = await service.search({
+      query: " hello ",
+      from: "2026-08-01",
+      to: "2026-08-03",
+    });
+    const cachedSearch = await service.search({
+      query: "hello",
+      maxResults: 10,
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-08-03T23:59:59.999Z",
+    });
+    await service.search({ query: "hello", maxResults: 11 });
+    await service.search({ query: "hello", fresh: true });
+
+    const firstHeadlines = await service.headlines();
+    const cachedHeadlines = await service.headlines({
+      category: "general",
+      maxResults: 10,
+    });
+    await service.headlines({ category: "general", fresh: true });
+
+    expect(cachedSearch).toEqual(firstSearch);
+    expect(cachedHeadlines).toEqual(firstHeadlines);
+    expect(searchCalls).toBe(3);
+    expect(headlineCalls).toBe(2);
+  });
+
   test("selects and exposes each configured provider", async () => {
     const service = new NewsService(
       createCapability("gnews", "g"),

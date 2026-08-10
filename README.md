@@ -553,15 +553,16 @@ This endpoint requires no API key but is not an official supported Google Cloud 
 
 ## News
 
-Configure one or more news providers with `BLIP_GNEWS_API_KEY`, `BLIP_CURRENTS_API_KEY`, or `BLIP_NEWSDATA_API_KEY`. When several are configured, set `BLIP_NEWS_PROVIDER` to `gnews`, `currents`, or `newsdata`, or select one explicitly. Provider failures do not trigger fallback.
+Configure one or more news providers with `BLIP_GNEWS_API_KEY`, `BLIP_CURRENTS_API_KEY`, or `BLIP_NEWSDATA_API_KEY`. When several are configured, set `BLIP_NEWS_PROVIDER` to `gnews`, `currents`, or `newsdata`, or select one explicitly. Provider failures do not trigger fallback. Successful normalized search and headline results are cached in Blip's SQLite database for five minutes by default; configure the TTL with `BLIP_NEWS_CACHE_TTL_MS`.
 
-Set `BLIP_NEWS_LANGUAGE` and `BLIP_NEWS_COUNTRY` to optional two-letter defaults shared by news search and headlines. Explicit `--language` and `--country` values override them. When neither configuration nor a command supplies a value, Blip omits that filter and lets the selected provider decide.
+Set `BLIP_NEWS_LANGUAGE` and `BLIP_NEWS_COUNTRY` to optional two-letter defaults shared by news search and headlines. Explicit `--language` and `--country` values override them. When neither configuration nor a command supplies a value, Blip omits that filter and lets the selected provider decide. Use `--fresh` on either operation to bypass a cached result, call the selected provider, and replace the cache entry.
 
 Search news articles by keyword:
 
 ```bash
 bun run blip news search "AI regulation" --provider currents
 bun run blip news search "AI regulation" --provider newsdata
+bun run blip news search "AI regulation" --provider gnews --fresh
 ```
 
 Filter GNews or Currents search results by publication time. Date-only values use UTC day boundaries: `--from` starts at `00:00:00.000Z`, while `--to` ends at `23:59:59.999Z`.
@@ -766,18 +767,19 @@ bun run blip speak "Welcome" \
   --model inworld/inworld-tts-1.5-mini/Shaun
 ```
 
-List current models without synthesis text. Provider summaries avoid dumping hundreds of entries; `--route` shows full rows, `--language` accepts a language name, code, or locale, and `--json` returns the same structured catalog for shell automation:
+List current models without synthesis text. Provider summaries avoid dumping hundreds of entries; `--route` shows full rows, `--language` accepts a language name, code, or locale, and `--json` returns the same structured catalog for shell automation. Successful provider catalogs are cached for one hour by default through `BLIP_TTS_MODEL_CACHE_TTL_MS`; language filtering happens after cache lookup, so several language views reuse the same provider catalog. `--fresh` bypasses the catalog cache. Synthesis audio is not cached.
 
 ```bash
 bun run blip speak --list-models --provider deepgram
 bun run blip speak --list-models --provider deepgram --route aura --language es
+bun run blip speak --list-models --provider deepgram --route aura --fresh
 bun run blip speak --list-models --provider deepgram --route flux
 bun run blip speak --list-models --provider 9router --route edge-tts --language id
 bun run blip speak --list-models --provider 9router --route google-tts --json
 bun run blip speak --list-models --provider 9router --route inworld
 ```
 
-Deepgram Aura entries come from its authenticated model endpoint. Flux uses the current built-in launch catalog because Deepgram's model endpoint does not include Flux. 9Router Edge entries come from the same dynamic Bing voice catalog used by 9Router, while Google uses 9Router's built-in 60-language list. Inworld always shows its two verified model IDs and adds dynamic voices when the connected 9Router voice endpoint succeeds; otherwise the command prints a warning and keeps the model list.
+Deepgram Aura entries come from its authenticated model endpoint. Flux uses the current built-in launch catalog because Deepgram's model endpoint does not include Flux. 9Router Edge entries come from the same dynamic Bing voice catalog used by 9Router, while Google uses 9Router's built-in 60-language list. Inworld always shows its two verified model IDs and adds dynamic voices when the connected 9Router voice endpoint succeeds; otherwise the command prints a warning and keeps the model list. Catalog results containing warnings are not cached, so transient dynamic-discovery failures are retried on the next listing.
 
 All supported 9Router synthesis routes return MP3 and reject `--speed`. Google TTS accepts at most 200 characters per request; Edge TTS and Inworld accept at most 2000 in Blip. NVIDIA NIM, OpenRouter, Local Device, and ElevenLabs routes are intentionally unsupported because they were not reliable in the tested 9Router setup.
 
@@ -1255,6 +1257,7 @@ BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS positive integer, default: 30000
 BLIP_NEWS_PROVIDER               optional default: gnews, currents, or newsdata
 BLIP_NEWS_LANGUAGE               optional two-letter language default
 BLIP_NEWS_COUNTRY                optional two-letter country default
+BLIP_NEWS_CACHE_TTL_MS           positive integer, default: 300000
 BLIP_GNEWS_API_KEY               optional GNews credential
 BLIP_GNEWS_TIMEOUT_MS            positive integer, default: 30000
 BLIP_CURRENTS_API_KEY            optional Currents credential
@@ -1272,6 +1275,7 @@ BLIP_9ROUTER_STT_MODEL           optional default 9Router model ID
 BLIP_9ROUTER_STT_TIMEOUT_MS      positive integer, default: 120000
 BLIP_TTS_PROVIDER                optional default: deepgram or 9router
 BLIP_TTS_OUTPUT_DIR              default text-to-speech directory, default: current working directory
+BLIP_TTS_MODEL_CACHE_TTL_MS      positive integer model-catalog cache TTL, default: 3600000
 BLIP_DEEPGRAM_TTS_MODEL          default Deepgram Aura or Flux model, default: aura-2-thalia-en
 BLIP_DEEPGRAM_TTS_TIMEOUT_MS     positive integer, default: 120000
 BLIP_9ROUTER_TTS_MODEL           optional default Edge, Google, or Inworld route model

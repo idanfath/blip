@@ -326,6 +326,7 @@ describe("renderHelp", () => {
     expect(output).toContain("--list-models");
     expect(output).toContain("--route <route>");
     expect(output).toContain("--language <name-or-code>");
+    expect(output).toContain("--fresh");
     expect(output).toContain("--json");
     expect(output).toContain("--play");
     expect(output).toContain("--out <path>");
@@ -375,5 +376,6 @@ test("renders news date and search-field options dynamically", () => {
   expect(output).toContain("--from <date>");
   expect(output).toContain("--to <date>");
   expect(output).toContain("--in <fields>");
+  expect(output).toContain("--fresh");
   expect(output).toContain("title, description, content");
 });

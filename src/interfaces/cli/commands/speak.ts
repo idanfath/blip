@@ -33,6 +33,7 @@ export type ParsedSpeakModelListCommand = {
   provider: TextToSpeechProvider;
   route?: string;
   language?: string;
+  fresh: boolean;
   json: boolean;
 };
 
@@ -50,6 +51,7 @@ export async function runSpeak(args: readonly string[]): Promise<number> {
       provider: parsed.provider,
       route: parsed.route,
       language: parsed.language,
+      fresh: parsed.fresh,
     });
 
     process.stdout.write(
@@ -127,6 +129,7 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
   let overwrite = false;
   let play = false;
   let listModels = false;
+  let fresh = false;
   let json = false;
 
   for (let index = startIndex; index < args.length; index += 1) {
@@ -182,6 +185,11 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
       continue;
     }
 
+    if (option === "--fresh") {
+      fresh = true;
+      continue;
+    }
+
     if (option === "--json") {
       json = true;
       continue;
@@ -217,8 +225,13 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
       provider,
       ...(route ? { route } : {}),
       ...(language ? { language } : {}),
+      fresh,
       json,
     };
+  }
+
+  if (fresh) {
+    throw new CliUsageError("--fresh requires --list-models");
   }
 
   if (!text?.trim()) {

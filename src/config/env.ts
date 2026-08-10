@@ -86,6 +86,7 @@ export type ParsedEnvironment = {
   newsLanguage?: string;
   newsCountry?: string;
   newsProvider?: NewsProvider;
+  newsCacheTtlMs?: number;
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
   removeBgApiKey?: string;
@@ -104,6 +105,7 @@ export type ParsedEnvironment = {
   telegramTimeoutMs?: number;
   textToSpeechOutputDir?: string;
   textToSpeechProvider?: TextToSpeechProvider;
+  textToSpeechModelCacheTtlMs?: number;
   vertexImageModel?: VertexImageModel;
   vertexImageTimeoutMs?: number;
   ytDlpBinary?: string;
@@ -243,6 +245,10 @@ export function readEnvironment(
       "BLIP_NEWS_COUNTRY",
     ),
     newsProvider: readOptionalNewsProvider(environment.BLIP_NEWS_PROVIDER),
+    newsCacheTtlMs: readOptionalPositiveInteger(
+      environment.BLIP_NEWS_CACHE_TTL_MS,
+      "BLIP_NEWS_CACHE_TTL_MS",
+    ),
     newsDataApiKey: readOptionalString(environment.BLIP_NEWSDATA_API_KEY),
     newsDataTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_NEWSDATA_TIMEOUT_MS,
@@ -287,6 +293,10 @@ export function readEnvironment(
     textToSpeechOutputDir: readOptionalString(environment.BLIP_TTS_OUTPUT_DIR),
     textToSpeechProvider: readOptionalTextToSpeechProvider(
       environment.BLIP_TTS_PROVIDER,
+    ),
+    textToSpeechModelCacheTtlMs: readOptionalPositiveInteger(
+      environment.BLIP_TTS_MODEL_CACHE_TTL_MS,
+      "BLIP_TTS_MODEL_CACHE_TTL_MS",
     ),
     vertexImageModel: readOptionalVertexImageModel(
       environment.BLIP_VERTEX_IMAGE_MODEL,

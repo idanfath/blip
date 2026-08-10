@@ -96,6 +96,7 @@ describe("parseSpeakCommand", () => {
         "edge-tts",
         "--language",
         "id",
+        "--fresh",
         "--json",
       ]),
     ).toEqual({
@@ -103,6 +104,7 @@ describe("parseSpeakCommand", () => {
       provider: "9router",
       route: "edge-tts",
       language: "id",
+      fresh: true,
       json: true,
     });
   });
@@ -173,6 +175,9 @@ describe("parseSpeakCommand", () => {
     ).toThrow("does not accept synthesis text");
     expect(() => parseSpeakCommand(["hello", "--json"])).toThrow(
       "require --list-models",
+    );
+    expect(() => parseSpeakCommand(["hello", "--fresh"])).toThrow(
+      "--fresh requires --list-models",
     );
     expect(() => parseSpeakCommand([])).toThrow(CliUsageError);
   });

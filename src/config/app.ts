@@ -36,6 +36,7 @@ import {
 import {
   defaultCurrentsConfig,
   defaultGNewsConfig,
+  defaultNewsCacheTtlMs,
   defaultNewsDataConfig,
   type NewsConfig,
 } from "@src/services/news/index.ts";
@@ -59,6 +60,7 @@ import {
 } from "@src/services/speech-to-text/index.ts";
 import {
   defaultTextToSpeechConfig,
+  defaultTextToSpeechModelCatalogCacheTtlMs,
   type TextToSpeechConfig,
 } from "@src/services/text-to-speech/index.ts";
 import {
@@ -193,6 +195,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
       defaultLanguage: parsed.newsLanguage,
       defaultCountry: parsed.newsCountry,
       defaultProvider: parsed.newsProvider,
+      cacheTtlMs: parsed.newsCacheTtlMs ?? defaultNewsCacheTtlMs,
       gnews: {
         ...defaultGNewsConfig,
         apiKey: parsed.gnewsApiKey,
@@ -268,6 +271,9 @@ export function createAppConfig(environment?: Environment): AppConfig {
     textToSpeech: {
       ...defaultTextToSpeechConfig,
       defaultProvider: parsed.textToSpeechProvider,
+      modelCatalogCacheTtlMs:
+        parsed.textToSpeechModelCacheTtlMs ??
+        defaultTextToSpeechModelCatalogCacheTtlMs,
       outputDir:
         parsed.textToSpeechOutputDir ?? defaultTextToSpeechConfig.outputDir,
       deepgram: {

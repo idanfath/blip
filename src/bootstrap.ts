@@ -109,6 +109,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     deepgramTextToSpeech,
     nineRouterTextToSpeech,
     config.textToSpeech,
+    { cache },
   );
   const translation = new GoogleWebTranslationProvider(config.translation);
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
@@ -134,6 +135,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       undefined,
       config.news.defaultLanguage,
       config.news.defaultCountry,
+      { cache, cacheTtlMs: config.news.cacheTtlMs },
     ),
     notifier: new NotifierService(discord, telegram),
     qr: new QrService(),

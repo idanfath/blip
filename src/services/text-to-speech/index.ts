@@ -3,6 +3,7 @@ export {
   defaultDeepgramTextToSpeechConfig,
   defaultNineRouterTextToSpeechConfig,
   defaultTextToSpeechConfig,
+  defaultTextToSpeechModelCatalogCacheTtlMs,
   knownDeepgramAuraTextToSpeechModels,
   knownDeepgramFluxTextToSpeechModels,
   knownNineRouterEdgeTextToSpeechModels,

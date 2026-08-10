@@ -252,6 +252,7 @@ describe("createAppConfig", () => {
       BLIP_NEWS_PROVIDER: " currents ",
       BLIP_NEWS_LANGUAGE: " ID ",
       BLIP_NEWS_COUNTRY: " id ",
+      BLIP_NEWS_CACHE_TTL_MS: "180000",
       BLIP_GNEWS_API_KEY: " g ",
       BLIP_GNEWS_TIMEOUT_MS: "11000",
       BLIP_CURRENTS_API_KEY: " c ",
@@ -264,6 +265,7 @@ describe("createAppConfig", () => {
       defaultLanguage: "id",
       defaultCountry: "id",
       defaultProvider: "currents",
+      cacheTtlMs: 180000,
       gnews: {
         apiKey: "g",
         timeoutMs: 11000,
@@ -292,6 +294,7 @@ describe("createAppConfig", () => {
       BLIP_9ROUTER_TTS_TIMEOUT_MS: "19000",
       BLIP_TTS_OUTPUT_DIR: " storage/speech ",
       BLIP_TTS_PROVIDER: " 9router ",
+      BLIP_TTS_MODEL_CACHE_TTL_MS: "7200000",
     });
 
     expect(config.audioPlayer).toEqual({
@@ -302,6 +305,7 @@ describe("createAppConfig", () => {
       outputDir: "storage/speech",
       defaultFormat: "mp3",
       defaultProvider: "9router",
+      modelCatalogCacheTtlMs: 7200000,
       deepgram: {
         apiKey: "d",
         defaultModel: "flux-haley-en",
@@ -419,6 +423,9 @@ describe("createAppConfig", () => {
     expect(() => createAppConfig({ BLIP_TTS_PROVIDER: "other" })).toThrow(
       "BLIP_TTS_PROVIDER must be one of: deepgram, 9router",
     );
+    expect(() => createAppConfig({ BLIP_TTS_MODEL_CACHE_TTL_MS: "0" })).toThrow(
+      "BLIP_TTS_MODEL_CACHE_TTL_MS must be a positive integer",
+    );
     expect(() =>
       createAppConfig({ BLIP_AUDIO_PLAYER_TIMEOUT_MS: "0" }),
     ).toThrow("BLIP_AUDIO_PLAYER_TIMEOUT_MS must be a positive integer");
@@ -431,6 +438,12 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_VERTEX_IMAGE_MODEL: "vertex/unknown" }),
     ).toThrow("Vertex image model must be one of");
+  });
+
+  test("rejects invalid news cache configuration", () => {
+    expect(() => createAppConfig({ BLIP_NEWS_CACHE_TTL_MS: "0" })).toThrow(
+      "BLIP_NEWS_CACHE_TTL_MS must be a positive integer",
+    );
   });
 
   test("rejects invalid search configuration", () => {

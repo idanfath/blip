@@ -1,3 +1,4 @@
+import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -6,6 +7,7 @@ import {
 import { extname, resolve } from "node:path";
 
 import {
+  defaultTextToSpeechModelCatalogCacheTtlMs,
   validateDeepgramTextToSpeechModel,
   validateNineRouterTextToSpeechModel,
   type TextToSpeechConfig,
@@ -32,7 +34,10 @@ type NineRouterCapability = Pick<
   "config" | "listModels" | "synthesize"
 >;
 
+type ResultCache = Pick<SqliteCache, "get" | "set">;
+
 type TextToSpeechServiceDependencies = {
+  cache?: ResultCache;
   writeOutputFile: (
     path: string,
     contents: string | Uint8Array,
@@ -40,21 +45,40 @@ type TextToSpeechServiceDependencies = {
   ) => Promise<void>;
 };
 
+const MODEL_CATALOG_CACHE_NAMESPACE = "tts-model-catalog:v1";
+
 export class TextToSpeechService {
   private readonly dependencies: TextToSpeechServiceDependencies;
+  private readonly modelCatalogCacheTtlMs: number;
 
   constructor(
     readonly deepgram: DeepgramCapability,
     readonly nineRouter: NineRouterCapability,
     readonly config: Pick<
       TextToSpeechConfig,
-      "outputDir" | "defaultFormat" | "defaultProvider"
+      | "outputDir"
+      | "defaultFormat"
+      | "defaultProvider"
+      | "modelCatalogCacheTtlMs"
     >,
     dependencies: Partial<TextToSpeechServiceDependencies> = {},
   ) {
     this.dependencies = {
+      cache: dependencies.cache,
       writeOutputFile: dependencies.writeOutputFile ?? writeOutputFile,
     };
+    this.modelCatalogCacheTtlMs =
+      config.modelCatalogCacheTtlMs ??
+      defaultTextToSpeechModelCatalogCacheTtlMs;
+
+    if (
+      !Number.isSafeInteger(this.modelCatalogCacheTtlMs) ||
+      this.modelCatalogCacheTtlMs < 1
+    ) {
+      throw new TypeError(
+        "text-to-speech model cache TTL must be a positive integer",
+      );
+    }
   }
 
   async listModels(
@@ -64,16 +88,39 @@ export class TextToSpeechService {
       request.language === undefined
         ? undefined
         : validateTextToSpeechModelLanguageFilter(request.language);
-    const catalog =
-      request.provider === "deepgram"
-        ? await this.deepgram.listModels({
-            route: request.route,
-            signal: request.signal,
-          })
-        : await this.nineRouter.listModels({
-            route: request.route,
-            signal: request.signal,
-          });
+    const route = request.route?.trim().toLowerCase();
+    const key = JSON.stringify([request.provider, route ?? null]);
+    let catalog =
+      request.fresh === true
+        ? undefined
+        : this.dependencies.cache?.get<TextToSpeechModelCatalog>(
+            MODEL_CATALOG_CACHE_NAMESPACE,
+            key,
+          );
+
+    if (catalog === undefined) {
+      catalog =
+        request.provider === "deepgram"
+          ? await this.deepgram.listModels({
+              route: request.route,
+              signal: request.signal,
+            })
+          : await this.nineRouter.listModels({
+              route: request.route,
+              signal: request.signal,
+            });
+
+      if (
+        !catalog.routes.some((catalogRoute) => catalogRoute.warnings?.length)
+      ) {
+        this.dependencies.cache?.set(
+          MODEL_CATALOG_CACHE_NAMESPACE,
+          key,
+          catalog,
+          this.modelCatalogCacheTtlMs,
+        );
+      }
+    }
 
     return language === undefined
       ? catalog

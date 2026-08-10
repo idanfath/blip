@@ -33,6 +33,10 @@ const newsCommonOptions: readonly CliOptionSpec[] = [
     description:
       "Filter by a two-letter country code; overrides BLIP_NEWS_COUNTRY",
   },
+  {
+    flags: ["--fresh"],
+    description: "Bypass the cache and refresh the stored result",
+  },
   ...outputOptions,
 ];
 

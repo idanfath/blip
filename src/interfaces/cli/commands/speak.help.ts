@@ -52,6 +52,11 @@ export const speakHelp: CliCommandSpec = {
       notes: ["Requires --list-models"],
     },
     {
+      flags: ["--fresh"],
+      description: "Bypass the model cache and refresh the stored catalog",
+      notes: ["Requires --list-models"],
+    },
+    {
       flags: ["--json"],
       description: "Print model listing as JSON",
       notes: ["Requires --list-models"],

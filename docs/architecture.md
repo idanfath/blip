@@ -216,6 +216,17 @@ output paths, overwrite controls, and caller cancellation remain outside cache
 identity. Provider errors never populate the cache and `fresh` bypasses cache reads
 without changing provider selection or fallback behavior.
 
+`NewsService` uses the same cache for successful post-deduplication search and
+headline results. Search and headline operations use separate namespaces, and cache
+identity contains the selected provider plus normalized provider inputs. Output
+paths, overwrite controls, and caller cancellation remain outside cache identity.
+
+`TextToSpeechService` caches model and voice catalogs only. Catalog identity contains
+the provider and normalized route; language filtering happens after cache retrieval
+so filtered views reuse one provider catalog. Warning-bearing catalogs are not
+cached because they represent degraded dynamic discovery. Speech synthesis audio is
+not cached.
+
 Web fetch is provider-neutral across Exa and Tavily. `ExaFetchProvider` owns the
 direct Contents API transport for single-URL fetch and subpage crawl operations.
 `TavilyFetchProvider` owns direct Extract, Crawl, and Map API transport. Both reuse
@@ -293,10 +304,11 @@ SQLite setup is infrastructure, not a public capability. It uses Bun's native
 a bounded busy timeout, and disabled trusted schema behavior.
 
 `createBlip()` opens one SQLite connection and constructs one shared `SqliteCache`
-for `FetchService` and `SearchService`. Each service owns its namespace, TTL, key
-semantics, and refresh policy; providers never read or write the cache. No repository
-layer, domain tables, connection manager, or separate resource lifecycle framework
-is needed for these cache use cases.
+for `FetchService`, `SearchService`, `NewsService`, and text-to-speech model catalog
+discovery. Each service owns its namespace, TTL, key semantics, and refresh policy;
+providers never read or write the cache. No repository layer, domain tables,
+connection manager, or separate resource lifecycle framework is needed for these
+cache use cases.
 
 ## Configuration
 

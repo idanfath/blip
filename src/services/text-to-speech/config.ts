@@ -31,6 +31,7 @@ export type TextToSpeechConfig = {
   outputDir: string;
   defaultFormat: TextToSpeechFormat;
   defaultProvider?: TextToSpeechProvider;
+  modelCatalogCacheTtlMs: number;
   deepgram: DeepgramTextToSpeechConfig;
   nineRouter: NineRouterTextToSpeechConfig;
 };
@@ -46,9 +47,12 @@ export const defaultNineRouterTextToSpeechConfig: NineRouterTextToSpeechConfig =
     timeoutMs: 120_000,
   };
 
+export const defaultTextToSpeechModelCatalogCacheTtlMs = 3_600_000;
+
 export const defaultTextToSpeechConfig: TextToSpeechConfig = {
   outputDir: ".",
   defaultFormat: "mp3",
+  modelCatalogCacheTtlMs: defaultTextToSpeechModelCatalogCacheTtlMs,
   deepgram: defaultDeepgramTextToSpeechConfig,
   nineRouter: defaultNineRouterTextToSpeechConfig,
 };

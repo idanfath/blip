@@ -52,6 +52,7 @@ export type ListTextToSpeechModelsRequest = {
   provider: TextToSpeechProvider;
   route?: string;
   language?: string;
+  fresh?: boolean;
   signal?: AbortSignal;
 };
 
