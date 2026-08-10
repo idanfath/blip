@@ -430,7 +430,7 @@ The initial search capability uses Serper's and Tavily's basic web-search endpoi
 
 ## Web fetch, crawl, and map
 
-Blip supports direct Exa and Tavily providers. Exa reuses `BLIP_EXA_API_KEY` and Tavily reuses `BLIP_TAVILY_API_KEY`; their existing timeout variables are shared with search. When both keys are configured, set `BLIP_FETCH_PROVIDER` to `exa` or `tavily`, or select one explicitly. Blip does not route these operations through 9Router.
+Blip supports direct Exa and Tavily providers. Exa reuses `BLIP_EXA_API_KEY` and Tavily reuses `BLIP_TAVILY_API_KEY`; their existing timeout variables are shared with search. When both keys are configured, set `BLIP_FETCH_PROVIDER` to `exa` or `tavily`, or select one explicitly. Successful fetch, crawl, and map results are cached in Blip's SQLite database for one hour by default. Configure the TTL with `BLIP_FETCH_CACHE_TTL_MS`. Blip does not route these operations through 9Router.
 
 Fetch one page as clean Markdown:
 
@@ -445,7 +445,13 @@ bun run blip fetch https://example.com/article --provider exa --json
 bun run blip fetch https://example.com/article --provider tavily --max-characters 10000
 ```
 
-Tavily fetch uses advanced Markdown extraction by default so tables, embedded content, and JavaScript-rendered pages get the higher-success extraction path. Exa fetch requests full text from a fresh live crawl by default. Blip exposes neither provider's extraction-depth or verbosity controls yet.
+Tavily fetch uses advanced Markdown extraction by default so tables, embedded content, and JavaScript-rendered pages get the higher-success extraction path. When Exa is called, it requests full text from a fresh live crawl by default. Blip exposes neither provider's extraction-depth or verbosity controls yet.
+
+Cache entries store the full normalized provider result before `--max-characters` is applied. This means a cached full page can satisfy later requests with different character limits without another provider call. Output format, output path, overwrite behavior, and `--max-characters` do not create separate cache entries. Use `--fresh` to bypass a cached result, call the selected provider, and replace the cache entry:
+
+```bash
+bun run blip fetch https://example.com/article --provider tavily --fresh
+```
 
 Write Markdown or JSON to an exact path:
 
@@ -488,7 +494,7 @@ bun run blip map https://docs.example.com
 bun run blip map https://docs.example.com --limit 25 --json
 ```
 
-Map defaults to 10 discovered URLs, stays at one link depth, excludes external domains, and keeps the root URL separate from the returned `urls` list. Plain output prints one URL per line; JSON returns `provider`, `rootUrl`, and `urls`. Markdown and JSON file output use the same `--out` and `--force` safety rules as fetch and crawl.
+Map defaults to 10 discovered URLs, stays at one link depth, excludes external domains, and keeps the root URL separate from the returned `urls` list. Plain output prints one URL per line; JSON returns `provider`, `rootUrl`, and `urls`. Markdown and JSON file output use the same `--out` and `--force` safety rules as fetch and crawl. `--fresh` is available on fetch, crawl, and map.
 
 The same operations are available through TypeScript:
 
@@ -497,6 +503,7 @@ const page = await blip.fetch.fetch({
   url: "https://example.com/article",
   provider: "tavily",
   maxCharacters: 10000,
+  fresh: false,
 });
 
 const docs = await blip.fetch.crawl({
@@ -511,7 +518,7 @@ const urls = await blip.fetch.map({
 });
 ```
 
-Fetch accepts one URL per operation. Crawl accepts one root URL and returns normalized Markdown for that root plus discovered subpages. Map returns discovered URLs only. Exa `statuses` failures and Tavily failed or malformed results are checked without exposing provider response bodies. Provider failures never trigger fallback.
+Fetch accepts one URL per operation. Crawl accepts one root URL and returns normalized Markdown for that root plus discovered subpages. Map returns discovered URLs only. Cache keys include the selected provider, normalized URL, and retrieval inputs that affect provider output, such as crawl limit and targets or map limit. Only successful normalized results are written to cache; provider errors are not cached. Exa `statuses` failures and Tavily failed or malformed results are checked without exposing provider response bodies. Provider failures never trigger fallback.
 
 ## Translate
 
@@ -1232,6 +1239,7 @@ BLIP_FFMPEG_BINARY               executable name or path, default: ffmpeg
 BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
 BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
+BLIP_FETCH_CACHE_TTL_MS          positive integer, default: 3600000
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000

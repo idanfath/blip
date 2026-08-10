@@ -26,6 +26,7 @@ export type ProviderMapRequest = ProviderFetchRequest & {
 
 export type FetchRequest = ProviderFetchRequest & {
   provider?: FetchProvider;
+  fresh?: boolean;
   maxCharacters?: number;
   outputPath?: string;
   outputFormat?: FetchOutputFormat;
@@ -34,6 +35,7 @@ export type FetchRequest = ProviderFetchRequest & {
 
 export type CrawlRequest = ProviderFetchRequest & {
   provider?: FetchProvider;
+  fresh?: boolean;
   limit?: number;
   targets?: string[];
   maxCharacters?: number;
@@ -44,6 +46,7 @@ export type CrawlRequest = ProviderFetchRequest & {
 
 export type MapRequest = ProviderFetchRequest & {
   provider?: FetchProvider;
+  fresh?: boolean;
   limit?: number;
   outputPath?: string;
   outputFormat?: FetchOutputFormat;

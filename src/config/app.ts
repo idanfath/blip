@@ -9,6 +9,7 @@ import {
 } from "@src/services/audio-player/index.ts";
 import {
   defaultExaFetchConfig,
+  defaultFetchCacheTtlMs,
   defaultTavilyFetchConfig,
   type FetchConfig,
 } from "@src/services/fetch/index.ts";
@@ -114,6 +115,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
     },
     fetch: {
       defaultProvider: parsed.fetchProvider,
+      cacheTtlMs: parsed.fetchCacheTtlMs ?? defaultFetchCacheTtlMs,
       exa: {
         ...defaultExaFetchConfig,
         apiKey: parsed.exaApiKey,

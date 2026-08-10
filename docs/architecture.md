@@ -211,7 +211,11 @@ lists or command examples here.
 Web fetch is provider-neutral across Exa and Tavily. `ExaFetchProvider` owns the
 direct Contents API transport for single-URL fetch and subpage crawl operations.
 `TavilyFetchProvider` owns direct Extract, Crawl, and Map API transport. Both reuse
-root credentials without importing search providers. Fetch and crawl use normal
+root credentials without importing search providers. `FetchService` owns persistent
+read-through caching of successful normalized fetch, crawl, and map results through
+the shared SQLite TTL cache. Cache keys include provider and normalized retrieval
+inputs; output serialization, output paths, overwrite controls, and post-retrieval
+character truncation remain outside the cache key. Fetch and crawl use normal
 provider selection and never fall back after provider failure. Map is available
 only through Tavily and selects it as the sole map-capable provider. Crawl keeps
 the root page separate from discovered subpages; map keeps the root URL separate
@@ -280,10 +284,11 @@ SQLite setup is infrastructure, not a public capability. It uses Bun's native
 `bun:sqlite` driver, strict binding, safe integers, foreign-key enforcement,
 a bounded busy timeout, and disabled trusted schema behavior.
 
-The SQLite connection and TTL cache are not constructed by `createBlip()`
-because no current capability needs persistent domain data. Add repositories,
-migrations, domain tables, connection lifecycle, or cache policy only with a
-concrete persistent use case.
+`createBlip()` opens one SQLite connection and constructs one `SqliteCache` for
+`FetchService`, which is the first capability with a concrete persistence need.
+Fetch cache policy remains inside that service; providers never read or write the
+cache. No repository layer, domain tables, connection manager, or separate resource
+lifecycle framework is needed for this cache use case.
 
 ## Configuration
 

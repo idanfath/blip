@@ -1,3 +1,4 @@
+import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -5,7 +6,11 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
-import { defaultCrawlLimit, defaultMapLimit } from "./config.ts";
+import {
+  defaultCrawlLimit,
+  defaultFetchCacheTtlMs,
+  defaultMapLimit,
+} from "./config.ts";
 import type { ExaFetchProvider } from "./providers/exa.ts";
 import type { TavilyFetchProvider } from "./providers/tavily.ts";
 import {
@@ -23,7 +28,12 @@ import {
   type MapRequest,
   type MapResult,
 } from "./types.ts";
-import { validateMaxCharacters } from "./validation.ts";
+import {
+  validateCrawlRequest,
+  validateFetchRequest,
+  validateMapRequest,
+  validateMaxCharacters,
+} from "./validation.ts";
 
 type FetchCapability = {
   fetch: (request: FetchRequest) => Promise<FetchResult>;
@@ -36,7 +46,21 @@ type OutputWriter = (
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
 
+type ResultCache = Pick<SqliteCache, "get" | "set">;
+
+type FetchServiceOptions = {
+  cache?: ResultCache;
+  cacheTtlMs?: number;
+};
+
+const FETCH_CACHE_NAMESPACE = "fetch:v1";
+const CRAWL_CACHE_NAMESPACE = "crawl:v1";
+const MAP_CACHE_NAMESPACE = "map:v1";
+
 export class FetchService {
+  private readonly cache?: ResultCache;
+  private readonly cacheTtlMs: number;
+
   constructor(
     readonly exa: Pick<ExaFetchProvider, "config" | "fetch" | "crawl">,
     readonly tavily: Pick<
@@ -45,7 +69,15 @@ export class FetchService {
     >,
     readonly defaultProvider?: FetchProvider,
     private readonly outputWriter: OutputWriter = writeOutputFile,
-  ) {}
+    options: FetchServiceOptions = {},
+  ) {
+    this.cache = options.cache;
+    this.cacheTtlMs = options.cacheTtlMs ?? defaultFetchCacheTtlMs;
+
+    if (!Number.isSafeInteger(this.cacheTtlMs) || this.cacheTtlMs < 1) {
+      throw new TypeError("fetch cache TTL must be a positive integer");
+    }
+  }
 
   async fetch(request: FetchRequest): Promise<FetchOperationResult> {
     const outputFormat = validateOutputFormat(request.outputFormat);
@@ -56,13 +88,17 @@ export class FetchService {
     );
     const maxCharacters = validateMaxCharacters(request.maxCharacters);
     const provider = this.selectProvider(request.provider);
-    const result = truncateFetchResult(
-      await this.capability(provider).fetch({
-        url: request.url,
-        signal: request.signal,
-      }),
-      maxCharacters,
+    const validated = validateFetchRequest({
+      url: request.url,
+      signal: request.signal,
+    });
+    const fullResult = await this.readThroughCache(
+      FETCH_CACHE_NAMESPACE,
+      createCacheKey(provider, validated.url),
+      request.fresh,
+      () => this.capability(provider).fetch(validated),
     );
+    const result = truncateFetchResult(fullResult, maxCharacters);
 
     if (outputPath === undefined) {
       return result;
@@ -92,15 +128,24 @@ export class FetchService {
       throw new TypeError("crawl targets require Exa");
     }
 
-    const result = truncateCrawlResult(
-      await this.capability(provider).crawl({
-        url: request.url,
-        limit: request.limit ?? defaultCrawlLimit,
-        targets: request.targets,
-        signal: request.signal,
-      }),
-      maxCharacters,
+    const validated = validateCrawlRequest({
+      url: request.url,
+      limit: request.limit ?? defaultCrawlLimit,
+      targets: request.targets,
+      signal: request.signal,
+    });
+    const fullResult = await this.readThroughCache(
+      CRAWL_CACHE_NAMESPACE,
+      createCacheKey(
+        provider,
+        validated.url,
+        validated.limit,
+        validated.targets ?? [],
+      ),
+      request.fresh,
+      () => this.capability(provider).crawl(validated),
     );
+    const result = truncateCrawlResult(fullResult, maxCharacters);
 
     if (outputPath === undefined) {
       return result;
@@ -127,11 +172,17 @@ export class FetchService {
       request.provider,
       Boolean(this.tavily.config.apiKey),
     );
-    const result = await this.tavily.map({
+    const validated = validateMapRequest({
       url: request.url,
       limit: request.limit ?? defaultMapLimit,
       signal: request.signal,
     });
+    const result = await this.readThroughCache(
+      MAP_CACHE_NAMESPACE,
+      createCacheKey(provider, validated.url, validated.limit),
+      request.fresh,
+      () => this.tavily.map(validated),
+    );
 
     if (outputPath === undefined) {
       return result;
@@ -145,6 +196,25 @@ export class FetchService {
     );
 
     return { ...result, outputPath };
+  }
+
+  private async readThroughCache<T>(
+    namespace: string,
+    key: string,
+    fresh: boolean | undefined,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    if (!fresh) {
+      const cached = this.cache?.get<T>(namespace, key);
+
+      if (cached !== undefined) {
+        return cached;
+      }
+    }
+
+    const result = await load();
+    this.cache?.set(namespace, key, result, this.cacheTtlMs);
+    return result;
   }
 
   private selectProvider(requested: FetchProvider | undefined): FetchProvider {
@@ -353,6 +423,10 @@ function validateOutputPath(
   }
 
   return resolve(outputPath);
+}
+
+function createCacheKey(...values: unknown[]): string {
+  return JSON.stringify(values);
 }
 
 function ensureTrailingNewline(value: string): string {

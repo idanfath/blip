@@ -13,6 +13,7 @@ describe("fetch, crawl, and map commands", () => {
         "https://example.com/article",
         "--provider",
         "exa",
+        "--fresh",
         "--max-characters",
         "5000",
         "--json",
@@ -23,6 +24,7 @@ describe("fetch, crawl, and map commands", () => {
     ).toEqual({
       url: "https://example.com/article",
       provider: "exa",
+      fresh: true,
       maxCharacters: 5000,
       outputPath: "article.json",
       outputFormat: "json",
@@ -47,6 +49,7 @@ describe("fetch, crawl, and map commands", () => {
     ).toEqual({
       url: "https://docs.example.com",
       provider: undefined,
+      fresh: false,
       limit: 12,
       targets: ["api", "guides", "reference"],
       maxCharacters: undefined,
@@ -63,6 +66,7 @@ describe("fetch, crawl, and map commands", () => {
         "https://docs.example.com",
         "--provider",
         "tavily",
+        "--fresh",
         "--limit",
         "20",
         "--json",
@@ -70,6 +74,7 @@ describe("fetch, crawl, and map commands", () => {
     ).toEqual({
       url: "https://docs.example.com",
       provider: "tavily",
+      fresh: true,
       limit: 20,
       outputPath: undefined,
       outputFormat: "json",
@@ -95,6 +100,7 @@ describe("fetch, crawl, and map commands", () => {
     expect(parseCrawlCommand(["https://docs.example.com"])).toEqual({
       url: "https://docs.example.com",
       provider: undefined,
+      fresh: false,
       limit: undefined,
       targets: undefined,
       maxCharacters: undefined,

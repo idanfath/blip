@@ -6,6 +6,13 @@ import {
 
 import type { CliCommandSpec } from "../help/types.ts";
 
+const cacheOptions: CliCommandSpec["options"] = [
+  {
+    flags: ["--fresh"],
+    description: "Bypass the cache and refresh the stored result",
+  },
+];
+
 const outputOptions: CliCommandSpec["options"] = [
   {
     flags: ["--json"],
@@ -40,6 +47,7 @@ const contentOptions: CliCommandSpec["options"] = [
     valueName: "count",
     description: "Limit Markdown content characters per page",
   },
+  ...cacheOptions,
   ...outputOptions,
 ];
 
@@ -107,6 +115,7 @@ export const mapHelp: CliCommandSpec = {
       description: "Select the map provider",
       choices: ["tavily"],
     },
+    ...cacheOptions,
     ...outputOptions,
   ],
   notes: ["Tavily is the only implemented map provider."],

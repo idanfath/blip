@@ -136,6 +136,7 @@ describe("renderHelp", () => {
     expect(fetchOutput).toContain("--provider <provider>");
     expect(fetchOutput).toContain("exa, tavily");
     expect(fetchOutput).toContain("--max-characters <count>");
+    expect(fetchOutput).toContain("--fresh");
     expect(fetchOutput).toContain("--json");
     expect(fetchOutput).toContain("--out <path>");
     expect(crawlOutput).toContain("--limit <count>");
@@ -145,6 +146,7 @@ describe("renderHelp", () => {
     expect(crawlOutput).toContain("root page is returned");
     expect(mapOutput).toContain("Discover linked URLs");
     expect(mapOutput).toContain("tavily");
+    expect(mapOutput).toContain("--fresh");
     expect(mapOutput).toContain("Default: 10");
   });
 

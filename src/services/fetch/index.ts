@@ -1,6 +1,7 @@
 export {
   defaultCrawlLimit,
   defaultExaFetchConfig,
+  defaultFetchCacheTtlMs,
   defaultMapLimit,
   defaultTavilyFetchConfig,
 } from "./config.ts";

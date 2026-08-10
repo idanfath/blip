@@ -216,6 +216,7 @@ describe("createAppConfig", () => {
   test("loads fetch provider configuration from shared provider environments", () => {
     const config = createAppConfig({
       BLIP_FETCH_PROVIDER: " tavily ",
+      BLIP_FETCH_CACHE_TTL_MS: "1800000",
       BLIP_EXA_API_KEY: " exa-secret ",
       BLIP_EXA_TIMEOUT_MS: "7000",
       BLIP_TAVILY_API_KEY: " tavily-secret ",
@@ -224,6 +225,7 @@ describe("createAppConfig", () => {
 
     expect(config.fetch).toEqual({
       defaultProvider: "tavily",
+      cacheTtlMs: 1800000,
       exa: {
         apiKey: "exa-secret",
         timeoutMs: 7000,
@@ -435,9 +437,12 @@ describe("createAppConfig", () => {
     );
   });
 
-  test("rejects an unknown default fetch provider", () => {
+  test("rejects invalid fetch configuration", () => {
     expect(() => createAppConfig({ BLIP_FETCH_PROVIDER: "other" })).toThrow(
       "BLIP_FETCH_PROVIDER must be one of: exa, tavily",
+    );
+    expect(() => createAppConfig({ BLIP_FETCH_CACHE_TTL_MS: "0" })).toThrow(
+      "BLIP_FETCH_CACHE_TTL_MS must be a positive integer",
     );
   });
 

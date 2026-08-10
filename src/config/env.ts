@@ -61,6 +61,7 @@ export type ParsedEnvironment = {
   exaApiKey?: string;
   exaTimeoutMs?: number;
   fetchProvider?: FetchProvider;
+  fetchCacheTtlMs?: number;
   ffmpegBinary?: string;
   ffmpegTimeoutMs?: number;
   ffprobeBinary?: string;
@@ -170,6 +171,10 @@ export function readEnvironment(
       "BLIP_EXA_TIMEOUT_MS",
     ),
     fetchProvider: readOptionalFetchProvider(environment.BLIP_FETCH_PROVIDER),
+    fetchCacheTtlMs: readOptionalPositiveInteger(
+      environment.BLIP_FETCH_CACHE_TTL_MS,
+      "BLIP_FETCH_CACHE_TTL_MS",
+    ),
     ffmpegBinary: readOptionalString(environment.BLIP_FFMPEG_BINARY),
     ffmpegTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_FFMPEG_TIMEOUT_MS,

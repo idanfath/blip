@@ -66,6 +66,7 @@ export async function runMap(args: readonly string[]): Promise<number> {
 export function parseFetchCommand(args: readonly string[]): ParsedFetchCommand {
   const url = readUrlArgument(args, "fetch");
   let provider: FetchProvider | undefined;
+  let fresh = false;
   let maxCharacters: number | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
@@ -76,6 +77,11 @@ export function parseFetchCommand(args: readonly string[]): ParsedFetchCommand {
 
     if (option === "--provider") {
       provider = readProvider(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--fresh") {
+      fresh = true;
       continue;
     }
 
@@ -107,6 +113,7 @@ export function parseFetchCommand(args: readonly string[]): ParsedFetchCommand {
   return {
     url,
     provider,
+    fresh,
     maxCharacters,
     outputPath,
     outputFormat: readOutputFormat(json),
@@ -118,6 +125,7 @@ export function parseFetchCommand(args: readonly string[]): ParsedFetchCommand {
 export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
   const url = readUrlArgument(args, "crawl");
   let provider: FetchProvider | undefined;
+  let fresh = false;
   let limit: number | undefined;
   let targets: string[] | undefined;
   let maxCharacters: number | undefined;
@@ -130,6 +138,11 @@ export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
 
     if (option === "--provider") {
       provider = readProvider(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--fresh") {
+      fresh = true;
       continue;
     }
 
@@ -178,6 +191,7 @@ export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
   return {
     url,
     provider,
+    fresh,
     limit,
     targets: targets ? [...new Set(targets)] : undefined,
     maxCharacters,
@@ -191,6 +205,7 @@ export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
 export function parseMapCommand(args: readonly string[]): ParsedMapCommand {
   const url = readUrlArgument(args, "map");
   let provider: FetchProvider | undefined;
+  let fresh = false;
   let limit: number | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
@@ -201,6 +216,11 @@ export function parseMapCommand(args: readonly string[]): ParsedMapCommand {
 
     if (option === "--provider") {
       provider = readProvider(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--fresh") {
+      fresh = true;
       continue;
     }
 
@@ -236,6 +256,7 @@ export function parseMapCommand(args: readonly string[]): ParsedMapCommand {
   return {
     url,
     provider,
+    fresh,
     limit,
     outputPath,
     outputFormat: readOutputFormat(json),

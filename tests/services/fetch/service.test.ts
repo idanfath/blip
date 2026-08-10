@@ -21,6 +21,135 @@ const unusedTavily = {
 };
 
 describe("FetchService", () => {
+  test("caches full fetch results before truncation and refreshes explicitly", async () => {
+    const entries = new Map<string, unknown>();
+    const ttls: number[] = [];
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown, ttlMs: number) {
+        entries.set(`${namespace}:${key}`, value);
+        ttls.push(ttlMs);
+      },
+    };
+    let calls = 0;
+    const provider = {
+      config: { apiKey: "exa", timeoutMs: 30_000 },
+      async fetch() {
+        calls += 1;
+        return {
+          provider: "exa" as const,
+          url: "https://example.com/",
+          content: calls === 1 ? "123456789" : "abcdefghi",
+        };
+      },
+      async crawl() {
+        throw new Error("unused");
+      },
+    };
+    const service = new FetchService(
+      provider,
+      unusedTavily,
+      undefined,
+      undefined,
+      { cache, cacheTtlMs: 1234 },
+    );
+
+    expect(
+      await service.fetch({
+        url: "https://example.com",
+        maxCharacters: 3,
+      }),
+    ).toMatchObject({ content: "123" });
+    expect(
+      await service.fetch({
+        url: "https://example.com/",
+        maxCharacters: 6,
+      }),
+    ).toMatchObject({ content: "123456" });
+    expect(calls).toBe(1);
+
+    expect(
+      await service.fetch({
+        url: "https://example.com",
+        fresh: true,
+        maxCharacters: 4,
+      }),
+    ).toMatchObject({ content: "abcd" });
+    expect(
+      await service.fetch({
+        url: "https://example.com",
+        maxCharacters: 9,
+      }),
+    ).toMatchObject({ content: "abcdefghi" });
+    expect(calls).toBe(2);
+    expect(ttls).toEqual([1234, 1234]);
+  });
+
+  test("caches crawl and map results with operation inputs in their keys", async () => {
+    const entries = new Map<string, unknown>();
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown) {
+        entries.set(`${namespace}:${key}`, value);
+      },
+    };
+    let crawlCalls = 0;
+    let mapCalls = 0;
+    const tavily = {
+      config: { apiKey: "tavily", timeoutMs: 30_000 },
+      async fetch() {
+        throw new Error("unused");
+      },
+      async crawl(request: { limit: number }) {
+        crawlCalls += 1;
+        return {
+          provider: "tavily" as const,
+          root: { url: "https://docs.example.com/", content: "Root" },
+          pages: Array.from({ length: request.limit }, (_, index) => ({
+            url: `https://docs.example.com/${index + 1}`,
+            content: "Page",
+          })),
+        };
+      },
+      async map(request: { limit: number }) {
+        mapCalls += 1;
+        return {
+          provider: "tavily" as const,
+          rootUrl: "https://docs.example.com/",
+          urls: Array.from(
+            { length: request.limit },
+            (_, index) => `https://docs.example.com/${index + 1}`,
+          ),
+        };
+      },
+    };
+    const exa = {
+      config: { apiKey: undefined, timeoutMs: 30_000 },
+      async fetch() {
+        throw new Error("unused");
+      },
+      async crawl() {
+        throw new Error("unused");
+      },
+    };
+    const service = new FetchService(exa, tavily, undefined, undefined, {
+      cache,
+    });
+
+    await service.crawl({ url: "https://docs.example.com", limit: 1 });
+    await service.crawl({ url: "https://docs.example.com/", limit: 1 });
+    await service.crawl({ url: "https://docs.example.com", limit: 2 });
+    await service.map({ url: "https://docs.example.com", limit: 1 });
+    await service.map({ url: "https://docs.example.com/", limit: 1 });
+
+    expect(crawlCalls).toBe(2);
+    expect(mapCalls).toBe(1);
+  });
+
   test("uses Exa, truncates content, and writes JSON explicitly", async () => {
     const writes: Array<{
       path: string;

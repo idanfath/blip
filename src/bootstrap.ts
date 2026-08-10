@@ -1,4 +1,6 @@
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
+import { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import { openSqliteDatabase } from "@src/shared/database/sqlite.ts";
 import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import {
   ExaFetchProvider,
@@ -58,6 +60,8 @@ import {
 import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
+  const database = openSqliteDatabase(config.database);
+  const fetchCache = new SqliteCache(database);
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
   const exaFetch = new ExaFetchProvider(config.fetch.exa);
   const tavilyFetch = new TavilyFetchProvider(config.fetch.tavily);
@@ -116,6 +120,8 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       exaFetch,
       tavilyFetch,
       config.fetch.defaultProvider,
+      undefined,
+      { cache: fetchCache, cacheTtlMs: config.fetch.cacheTtlMs },
     ),
     image,
     mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader, btch),
