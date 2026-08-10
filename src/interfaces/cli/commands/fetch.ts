@@ -3,16 +3,19 @@ import {
   fetchProviders,
   serializeCrawlResult,
   serializeFetchResult,
+  serializeMapResult,
   type CrawlRequest,
   type FetchOutputFormat,
   type FetchProvider,
   type FetchRequest,
+  type MapRequest,
 } from "@src/services/fetch/index.ts";
 
 import { CliUsageError } from "../errors.ts";
 
 export type ParsedFetchCommand = FetchRequest & { json: boolean };
 export type ParsedCrawlCommand = CrawlRequest & { json: boolean };
+export type ParsedMapCommand = MapRequest & { json: boolean };
 
 export async function runFetch(args: readonly string[]): Promise<number> {
   const { json, ...request } = parseFetchCommand(args);
@@ -43,6 +46,20 @@ export async function runCrawl(args: readonly string[]): Promise<number> {
   process.stdout.write(
     serializeCrawlResult(result, json ? "json" : "markdown"),
   );
+  return 0;
+}
+
+export async function runMap(args: readonly string[]): Promise<number> {
+  const { json, ...request } = parseMapCommand(args);
+  const result = await createBlip().fetch.map(request);
+
+  if (result.outputPath) {
+    console.log("map result written");
+    console.log(`  path: ${result.outputPath}`);
+    return 0;
+  }
+
+  process.stdout.write(serializeMapResult(result, json ? "json" : "markdown"));
   return 0;
 }
 
@@ -117,7 +134,7 @@ export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
     }
 
     if (option === "--limit") {
-      limit = readCrawlLimit(readOptionValue(args, ++index, option));
+      limit = readLimit(readOptionValue(args, ++index, option));
       continue;
     }
 
@@ -154,12 +171,72 @@ export function parseCrawlCommand(args: readonly string[]): ParsedCrawlCommand {
 
   validateOutputOptions(outputPath, overwrite);
 
+  if (provider === "tavily" && targets !== undefined) {
+    throw new CliUsageError("--target requires --provider exa");
+  }
+
   return {
     url,
     provider,
     limit,
     targets: targets ? [...new Set(targets)] : undefined,
     maxCharacters,
+    outputPath,
+    outputFormat: readOutputFormat(json),
+    overwrite,
+    json,
+  };
+}
+
+export function parseMapCommand(args: readonly string[]): ParsedMapCommand {
+  const url = readUrlArgument(args, "map");
+  let provider: FetchProvider | undefined;
+  let limit: number | undefined;
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let json = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--provider") {
+      provider = readProvider(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--limit") {
+      limit = readLimit(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--force") {
+      overwrite = true;
+      continue;
+    }
+
+    if (option === "--json") {
+      json = true;
+      continue;
+    }
+
+    throw new CliUsageError(`unknown option: ${option}`);
+  }
+
+  validateOutputOptions(outputPath, overwrite);
+
+  if (provider === "exa") {
+    throw new CliUsageError("map requires --provider tavily");
+  }
+
+  return {
+    url,
+    provider,
+    limit,
     outputPath,
     outputFormat: readOutputFormat(json),
     overwrite,
@@ -185,7 +262,7 @@ function readProvider(value: string): FetchProvider {
   return value as FetchProvider;
 }
 
-function readCrawlLimit(value: string): number {
+function readLimit(value: string): number {
   const parsed = Number(value);
 
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {

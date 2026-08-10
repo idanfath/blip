@@ -1,4 +1,4 @@
-export const fetchProviders = ["exa"] as const;
+export const fetchProviders = ["exa", "tavily"] as const;
 export type FetchProvider = (typeof fetchProviders)[number];
 
 export const fetchOutputFormats = ["markdown", "json"] as const;
@@ -20,6 +20,10 @@ export type ProviderCrawlRequest = ProviderFetchRequest & {
   targets?: string[];
 };
 
+export type ProviderMapRequest = ProviderFetchRequest & {
+  limit: number;
+};
+
 export type FetchRequest = ProviderFetchRequest & {
   provider?: FetchProvider;
   maxCharacters?: number;
@@ -33,6 +37,14 @@ export type CrawlRequest = ProviderFetchRequest & {
   limit?: number;
   targets?: string[];
   maxCharacters?: number;
+  outputPath?: string;
+  outputFormat?: FetchOutputFormat;
+  overwrite?: boolean;
+};
+
+export type MapRequest = ProviderFetchRequest & {
+  provider?: FetchProvider;
+  limit?: number;
   outputPath?: string;
   outputFormat?: FetchOutputFormat;
   overwrite?: boolean;
@@ -53,5 +65,15 @@ export type CrawlResult = {
 };
 
 export type CrawlOperationResult = CrawlResult & {
+  outputPath?: string;
+};
+
+export type MapResult = {
+  provider: FetchProvider;
+  rootUrl: string;
+  urls: string[];
+};
+
+export type MapOperationResult = MapResult & {
   outputPath?: string;
 };

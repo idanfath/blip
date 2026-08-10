@@ -213,18 +213,24 @@ describe("createAppConfig", () => {
     });
   });
 
-  test("loads fetch provider configuration from the shared Exa environment", () => {
+  test("loads fetch provider configuration from shared provider environments", () => {
     const config = createAppConfig({
-      BLIP_FETCH_PROVIDER: " exa ",
+      BLIP_FETCH_PROVIDER: " tavily ",
       BLIP_EXA_API_KEY: " exa-secret ",
       BLIP_EXA_TIMEOUT_MS: "7000",
+      BLIP_TAVILY_API_KEY: " tavily-secret ",
+      BLIP_TAVILY_TIMEOUT_MS: "9000",
     });
 
     expect(config.fetch).toEqual({
-      defaultProvider: "exa",
+      defaultProvider: "tavily",
       exa: {
         apiKey: "exa-secret",
         timeoutMs: 7000,
+      },
+      tavily: {
+        apiKey: "tavily-secret",
+        timeoutMs: 9000,
       },
     });
   });
@@ -431,7 +437,7 @@ describe("createAppConfig", () => {
 
   test("rejects an unknown default fetch provider", () => {
     expect(() => createAppConfig({ BLIP_FETCH_PROVIDER: "other" })).toThrow(
-      "BLIP_FETCH_PROVIDER must be one of: exa",
+      "BLIP_FETCH_PROVIDER must be one of: exa, tavily",
     );
   });
 

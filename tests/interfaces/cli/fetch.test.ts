@@ -3,9 +3,10 @@ import { describe, expect, test } from "bun:test";
 import {
   parseCrawlCommand,
   parseFetchCommand,
+  parseMapCommand,
 } from "@src/interfaces/cli/commands/fetch.ts";
 
-describe("fetch and crawl commands", () => {
+describe("fetch, crawl, and map commands", () => {
   test("parses fetch with JSON file output", () => {
     expect(
       parseFetchCommand([
@@ -54,6 +55,40 @@ describe("fetch and crawl commands", () => {
       overwrite: false,
       json: false,
     });
+  });
+
+  test("parses Tavily map and provider-specific crawl constraints", () => {
+    expect(
+      parseMapCommand([
+        "https://docs.example.com",
+        "--provider",
+        "tavily",
+        "--limit",
+        "20",
+        "--json",
+      ]),
+    ).toEqual({
+      url: "https://docs.example.com",
+      provider: "tavily",
+      limit: 20,
+      outputPath: undefined,
+      outputFormat: "json",
+      overwrite: false,
+      json: true,
+    });
+
+    expect(() =>
+      parseCrawlCommand([
+        "https://docs.example.com",
+        "--provider",
+        "tavily",
+        "--target",
+        "api",
+      ]),
+    ).toThrow("--target requires --provider exa");
+    expect(() =>
+      parseMapCommand(["https://docs.example.com", "--provider", "exa"]),
+    ).toThrow("map requires --provider tavily");
   });
 
   test("keeps URL-only crawl valid and rejects invalid options", () => {

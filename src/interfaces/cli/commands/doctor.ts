@@ -141,26 +141,44 @@ function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {
 function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.fetch.defaultProvider;
   const exaConfigured = Boolean(config.fetch.exa.apiKey?.trim());
+  const tavilyConfigured = Boolean(config.fetch.tavily.apiKey?.trim());
+  const configuredProviders = [exaConfigured, tavilyConfigured].filter(
+    Boolean,
+  ).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `Exa key: ${formatConfigured(exaConfigured)}`,
+    `Tavily key: ${formatConfigured(tavilyConfigured)}`,
   ];
 
-  if (defaultProvider === "exa" && !exaConfigured) {
+  if (
+    (defaultProvider === "exa" && !exaConfigured) ||
+    (defaultProvider === "tavily" && !tavilyConfigured)
+  ) {
     return {
       name: "fetch",
       status: "failed",
       details,
-      message: "default fetch provider is missing its key: exa",
+      message: `default fetch provider is missing its key: ${defaultProvider}`,
     };
   }
 
-  if (!exaConfigured) {
+  if (configuredProviders === 0) {
     return {
       name: "fetch",
       status: "warning",
       details,
       message: "no fetch providers are configured",
+    };
+  }
+
+  if (configuredProviders > 1 && !defaultProvider) {
+    return {
+      name: "fetch",
+      status: "warning",
+      details,
+      message:
+        "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or use --provider",
     };
   }
 

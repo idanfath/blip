@@ -1,7 +1,7 @@
 import { audioHelp, videoHelp } from "../commands/media.help.ts";
 import { doctorHelp } from "../commands/doctor.help.ts";
 import { downloadHelp } from "../commands/download.help.ts";
-import { crawlHelp, fetchHelp } from "../commands/fetch.help.ts";
+import { crawlHelp, fetchHelp, mapHelp } from "../commands/fetch.help.ts";
 import { imageHelp } from "../commands/image.help.ts";
 import { newsHelp } from "../commands/news.help.ts";
 import { notifyHelp } from "../commands/notify.help.ts";
@@ -26,6 +26,7 @@ export const rootCommandSpec: CliCommandSpec = {
     downloadHelp,
     fetchHelp,
     imageHelp,
+    mapHelp,
     newsHelp,
     notifyHelp,
     qrHelp,

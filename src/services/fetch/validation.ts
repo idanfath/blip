@@ -1,4 +1,8 @@
-import type { ProviderCrawlRequest, ProviderFetchRequest } from "./types.ts";
+import type {
+  ProviderCrawlRequest,
+  ProviderFetchRequest,
+  ProviderMapRequest,
+} from "./types.ts";
 
 export type ValidatedFetchRequest = {
   url: string;
@@ -8,6 +12,10 @@ export type ValidatedFetchRequest = {
 export type ValidatedCrawlRequest = ValidatedFetchRequest & {
   limit: number;
   targets?: string[];
+};
+
+export type ValidatedMapRequest = ValidatedFetchRequest & {
+  limit: number;
 };
 
 export function validateFetchRequest(
@@ -23,21 +31,21 @@ export function validateCrawlRequest(
   request: ProviderCrawlRequest,
 ): ValidatedCrawlRequest {
   const validated = validateFetchRequest(request);
-
-  if (
-    !Number.isInteger(request.limit) ||
-    request.limit < 1 ||
-    request.limit > 100
-  ) {
-    throw new TypeError("crawl limit must be an integer from 1 to 100");
-  }
-
   const targets = validateTargets(request.targets);
 
   return {
     ...validated,
-    limit: request.limit,
+    limit: validateLimit(request.limit, "crawl"),
     ...(targets ? { targets } : {}),
+  };
+}
+
+export function validateMapRequest(
+  request: ProviderMapRequest,
+): ValidatedMapRequest {
+  return {
+    ...validateFetchRequest(request),
+    limit: validateLimit(request.limit, "map"),
   };
 }
 
@@ -50,6 +58,14 @@ export function validateMaxCharacters(
 
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new TypeError("max characters must be a positive integer");
+  }
+
+  return value;
+}
+
+function validateLimit(value: number, operation: "crawl" | "map"): number {
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    throw new TypeError(`${operation} limit must be an integer from 1 to 100`);
   }
 
   return value;

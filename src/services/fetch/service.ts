@@ -5,8 +5,9 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
-import { defaultCrawlLimit } from "./config.ts";
+import { defaultCrawlLimit, defaultMapLimit } from "./config.ts";
 import type { ExaFetchProvider } from "./providers/exa.ts";
+import type { TavilyFetchProvider } from "./providers/tavily.ts";
 import {
   fetchOutputFormats,
   type CrawlOperationResult,
@@ -18,11 +19,13 @@ import {
   type FetchProvider,
   type FetchRequest,
   type FetchResult,
+  type MapOperationResult,
+  type MapRequest,
+  type MapResult,
 } from "./types.ts";
 import { validateMaxCharacters } from "./validation.ts";
 
 type FetchCapability = {
-  config: { apiKey?: string };
   fetch: (request: FetchRequest) => Promise<FetchResult>;
   crawl: (request: CrawlRequest & { limit: number }) => Promise<CrawlResult>;
 };
@@ -36,6 +39,10 @@ type OutputWriter = (
 export class FetchService {
   constructor(
     readonly exa: Pick<ExaFetchProvider, "config" | "fetch" | "crawl">,
+    readonly tavily: Pick<
+      TavilyFetchProvider,
+      "config" | "fetch" | "crawl" | "map"
+    >,
     readonly defaultProvider?: FetchProvider,
     private readonly outputWriter: OutputWriter = writeOutputFile,
   ) {}
@@ -48,14 +55,12 @@ export class FetchService {
       "fetch",
     );
     const maxCharacters = validateMaxCharacters(request.maxCharacters);
-    const provider = selectFetchProvider(
-      request.provider,
-      this.defaultProvider,
-      Boolean(this.exa.config.apiKey),
-    );
-    const capability = this[provider] as FetchCapability;
+    const provider = this.selectProvider(request.provider);
     const result = truncateFetchResult(
-      await capability.fetch({ url: request.url, signal: request.signal }),
+      await this.capability(provider).fetch({
+        url: request.url,
+        signal: request.signal,
+      }),
       maxCharacters,
     );
 
@@ -81,14 +86,14 @@ export class FetchService {
       "crawl",
     );
     const maxCharacters = validateMaxCharacters(request.maxCharacters);
-    const provider = selectFetchProvider(
-      request.provider,
-      this.defaultProvider,
-      Boolean(this.exa.config.apiKey),
-    );
-    const capability = this[provider] as FetchCapability;
+    const provider = this.selectProvider(request.provider);
+
+    if (provider !== "exa" && request.targets !== undefined) {
+      throw new TypeError("crawl targets require Exa");
+    }
+
     const result = truncateCrawlResult(
-      await capability.crawl({
+      await this.capability(provider).crawl({
         url: request.url,
         limit: request.limit ?? defaultCrawlLimit,
         targets: request.targets,
@@ -111,8 +116,52 @@ export class FetchService {
     return { ...result, outputPath };
   }
 
+  async map(request: MapRequest): Promise<MapOperationResult> {
+    const outputFormat = validateOutputFormat(request.outputFormat);
+    const outputPath = validateOutputPath(
+      request.outputPath,
+      outputFormat,
+      "map",
+    );
+    const provider = selectMapProvider(
+      request.provider,
+      Boolean(this.tavily.config.apiKey),
+    );
+    const result = await this.tavily.map({
+      url: request.url,
+      limit: request.limit ?? defaultMapLimit,
+      signal: request.signal,
+    });
+
+    if (outputPath === undefined) {
+      return result;
+    }
+
+    await this.writeResult(
+      "map",
+      outputPath,
+      serializeMapResult(result, outputFormat),
+      request.overwrite,
+    );
+
+    return { ...result, outputPath };
+  }
+
+  private selectProvider(requested: FetchProvider | undefined): FetchProvider {
+    return selectFetchProvider(
+      requested,
+      this.defaultProvider,
+      Boolean(this.exa.config.apiKey),
+      Boolean(this.tavily.config.apiKey),
+    );
+  }
+
+  private capability(provider: FetchProvider): FetchCapability {
+    return provider === "exa" ? this.exa : this.tavily;
+  }
+
   private async writeResult(
-    operation: "fetch" | "crawl",
+    operation: "fetch" | "crawl" | "map",
     outputPath: string,
     contents: string,
     overwrite: boolean | undefined,
@@ -137,22 +186,52 @@ export function selectFetchProvider(
   requested: FetchProvider | undefined,
   defaultProvider: FetchProvider | undefined,
   exaConfigured: boolean,
+  tavilyConfigured: boolean,
 ): FetchProvider {
+  const configured = {
+    exa: exaConfigured,
+    tavily: tavilyConfigured,
+  } satisfies Record<FetchProvider, boolean>;
   const selected = requested ?? defaultProvider;
 
   if (selected) {
-    if (selected === "exa" && !exaConfigured) {
-      throw new Error("fetch provider is not configured: exa");
+    if (!configured[selected]) {
+      throw new Error(`fetch provider is not configured: ${selected}`);
     }
 
     return selected;
   }
 
-  if (exaConfigured) {
-    return "exa";
+  const configuredProviders = Object.entries(configured)
+    .filter(([, isConfigured]) => isConfigured)
+    .map(([provider]) => provider as FetchProvider);
+
+  if (configuredProviders.length === 1) {
+    return configuredProviders[0]!;
   }
 
-  throw new Error("no fetch providers are configured");
+  if (configuredProviders.length === 0) {
+    throw new Error("no fetch providers are configured");
+  }
+
+  throw new Error(
+    "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or select one explicitly",
+  );
+}
+
+export function selectMapProvider(
+  requested: FetchProvider | undefined,
+  tavilyConfigured: boolean,
+): "tavily" {
+  if (requested !== undefined && requested !== "tavily") {
+    throw new Error(`map is not supported by fetch provider: ${requested}`);
+  }
+
+  if (!tavilyConfigured) {
+    throw new Error("no map providers are configured");
+  }
+
+  return "tavily";
 }
 
 export function serializeFetchResult(
@@ -172,9 +251,16 @@ export function serializeCrawlResult(
     return `${JSON.stringify(result, null, 2)}\n`;
   }
 
-  return `${[result.root, ...result.pages]
-    .map(formatCrawlPage)
-    .join("\n---\n\n")}`;
+  return [result.root, ...result.pages].map(formatCrawlPage).join("\n---\n\n");
+}
+
+export function serializeMapResult(
+  result: MapResult,
+  format: FetchOutputFormat,
+): string {
+  return format === "json"
+    ? `${JSON.stringify(result, null, 2)}\n`
+    : ensureTrailingNewline(result.urls.join("\n"));
 }
 
 function formatCrawlPage(page: FetchPage): string {
@@ -236,7 +322,7 @@ function validateOutputFormat(
 function validateOutputPath(
   value: string | undefined,
   format: FetchOutputFormat,
-  operation: "fetch" | "crawl",
+  operation: "fetch" | "crawl" | "map",
 ): string | undefined {
   if (value === undefined) {
     return undefined;

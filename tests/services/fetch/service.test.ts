@@ -4,7 +4,21 @@ import { resolve } from "node:path";
 import {
   FetchService,
   selectFetchProvider,
+  selectMapProvider,
 } from "@src/services/fetch/index.ts";
+
+const unusedTavily = {
+  config: { apiKey: undefined, timeoutMs: 30_000 },
+  async fetch() {
+    throw new Error("unused");
+  },
+  async crawl() {
+    throw new Error("unused");
+  },
+  async map() {
+    throw new Error("unused");
+  },
+};
 
 describe("FetchService", () => {
   test("uses Exa, truncates content, and writes JSON explicitly", async () => {
@@ -29,6 +43,7 @@ describe("FetchService", () => {
     };
     const service = new FetchService(
       provider,
+      unusedTavily,
       undefined,
       async (path, contents, options) => {
         writes.push({
@@ -103,6 +118,7 @@ describe("FetchService", () => {
     };
     const service = new FetchService(
       provider,
+      unusedTavily,
       undefined,
       async (_path, contents) => {
         written = contents.toString();
@@ -124,9 +140,52 @@ describe("FetchService", () => {
     );
   });
 
-  test("rejects invalid output and missing provider configuration before execution", async () => {
+  test("maps through Tavily as the sole map-capable provider", async () => {
+    let requestedLimit: number | undefined;
+    const tavily = {
+      config: { apiKey: "tavily", timeoutMs: 30_000 },
+      async fetch() {
+        throw new Error("unused");
+      },
+      async crawl() {
+        throw new Error("unused");
+      },
+      async map(request: { limit: number }) {
+        requestedLimit = request.limit;
+        return {
+          provider: "tavily" as const,
+          rootUrl: "https://docs.example.com/",
+          urls: [
+            "https://docs.example.com/api",
+            "https://docs.example.com/guides",
+          ],
+        };
+      },
+    };
+    const exa = {
+      config: { apiKey: "exa", timeoutMs: 30_000 },
+      async fetch() {
+        throw new Error("unused");
+      },
+      async crawl() {
+        throw new Error("unused");
+      },
+    };
+    const service = new FetchService(exa, tavily, "exa");
+
+    const result = await service.map({ url: "https://docs.example.com" });
+
+    expect(requestedLimit).toBe(10);
+    expect(result.urls).toHaveLength(2);
+    expect(selectMapProvider(undefined, true)).toBe("tavily");
+    expect(() => selectMapProvider("exa", true)).toThrow(
+      "map is not supported by fetch provider: exa",
+    );
+  });
+
+  test("rejects invalid output, unsupported targets, and ambiguous selection", async () => {
     let called = false;
-    const provider = {
+    const exa = {
       config: { apiKey: "exa", timeoutMs: 30_000 },
       async fetch() {
         called = true;
@@ -137,7 +196,22 @@ describe("FetchService", () => {
         throw new Error("should not run");
       },
     };
-    const service = new FetchService(provider);
+    const tavily = {
+      config: { apiKey: "tavily", timeoutMs: 30_000 },
+      async fetch() {
+        called = true;
+        throw new Error("should not run");
+      },
+      async crawl() {
+        called = true;
+        throw new Error("should not run");
+      },
+      async map() {
+        called = true;
+        throw new Error("should not run");
+      },
+    };
+    const service = new FetchService(exa, tavily);
 
     await expect(
       service.fetch({
@@ -150,17 +224,21 @@ describe("FetchService", () => {
     await expect(
       service.crawl({
         url: "https://example.com",
-        outputPath: "crawl.md",
-        outputFormat: "json",
+        provider: "tavily",
+        targets: ["api"],
       }),
-    ).rejects.toThrow("crawl JSON output path must use the .json extension");
+    ).rejects.toThrow("crawl targets require Exa");
     expect(called).toBe(false);
 
-    expect(() => selectFetchProvider(undefined, undefined, false)).toThrow(
-      "no fetch providers are configured",
-    );
-    expect(() => selectFetchProvider("exa", undefined, false)).toThrow(
+    expect(() =>
+      selectFetchProvider(undefined, undefined, false, false),
+    ).toThrow("no fetch providers are configured");
+    expect(() => selectFetchProvider("exa", undefined, false, true)).toThrow(
       "fetch provider is not configured: exa",
     );
+    expect(() => selectFetchProvider(undefined, undefined, true, true)).toThrow(
+      "multiple fetch providers are configured",
+    );
+    expect(selectFetchProvider(undefined, "tavily", true, true)).toBe("tavily");
   });
 });

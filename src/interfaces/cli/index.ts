@@ -2,7 +2,7 @@
 
 import { runDoctor } from "./commands/doctor.ts";
 import { runDownload } from "./commands/download.ts";
-import { runCrawl, runFetch } from "./commands/fetch.ts";
+import { runCrawl, runFetch, runMap } from "./commands/fetch.ts";
 import { runImage } from "./commands/image.ts";
 import { runAudio, runVideo } from "./commands/media.ts";
 import { runNews } from "./commands/news.ts";
@@ -48,6 +48,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "fetch") {
       return await runFetch(args.slice(1));
+    }
+
+    if (command === "map") {
+      return await runMap(args.slice(1));
     }
 
     if (command === "image") {

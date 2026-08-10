@@ -9,6 +9,7 @@ import {
 } from "@src/services/audio-player/index.ts";
 import {
   defaultExaFetchConfig,
+  defaultTavilyFetchConfig,
   type FetchConfig,
 } from "@src/services/fetch/index.ts";
 import {
@@ -117,6 +118,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
         ...defaultExaFetchConfig,
         apiKey: parsed.exaApiKey,
         timeoutMs: parsed.exaTimeoutMs ?? defaultExaFetchConfig.timeoutMs,
+      },
+      tavily: {
+        ...defaultTavilyFetchConfig,
+        apiKey: parsed.tavilyApiKey,
+        timeoutMs: parsed.tavilyTimeoutMs ?? defaultTavilyFetchConfig.timeoutMs,
       },
     },
     image: {

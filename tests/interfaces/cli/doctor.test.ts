@@ -249,27 +249,43 @@ describe("diagnoseCredentials", () => {
     });
   });
 
-  test("validates Exa fetch configuration", () => {
+  test("validates fetch provider configuration", () => {
     const missing = diagnoseCredentials(
-      createAppConfig({ BLIP_FETCH_PROVIDER: "exa" }),
+      createAppConfig({ BLIP_FETCH_PROVIDER: "tavily" }),
     );
-    const configuredValue = "exa-fetch-diagnostic-fixture";
+    const configuredValue = "tavily-fetch-diagnostic-fixture";
     const configured = diagnoseCredentials(
       createAppConfig({
-        BLIP_FETCH_PROVIDER: "exa",
-        BLIP_EXA_API_KEY: configuredValue,
+        BLIP_FETCH_PROVIDER: "tavily",
+        BLIP_TAVILY_API_KEY: configuredValue,
+        BLIP_EXA_API_KEY: "exa",
+      }),
+    );
+    const ambiguous = diagnoseCredentials(
+      createAppConfig({
+        BLIP_EXA_API_KEY: "exa",
+        BLIP_TAVILY_API_KEY: "tavily",
       }),
     );
 
     expect(findDiagnostic(missing, "fetch")).toMatchObject({
       name: "fetch",
       status: "failed",
-      message: "default fetch provider is missing its key: exa",
+      message: "default fetch provider is missing its key: tavily",
     });
     expect(findDiagnostic(configured, "fetch")).toMatchObject({
       name: "fetch",
       status: "ok",
-      details: ["default provider: exa", "Exa key: configured"],
+      details: [
+        "default provider: tavily",
+        "Exa key: configured",
+        "Tavily key: configured",
+      ],
+    });
+    expect(findDiagnostic(ambiguous, "fetch")).toMatchObject({
+      status: "warning",
+      message:
+        "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or use --provider",
     });
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
   });

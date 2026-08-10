@@ -61,6 +61,10 @@ interfaces -> workflows/services -> providers/shared
 - Prevent path traversal when accepting filenames or output paths.
 - Treat subprocess arguments as structured arrays; do not build shell command strings from untrusted input.
 
+## Commits
+
+- Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) when generating commit messages.
+
 ## Verification
 
 For non-trivial changes:

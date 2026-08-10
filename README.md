@@ -428,30 +428,34 @@ const semantic = await blip.search.exa.search({
 
 The initial search capability uses Serper's and Tavily's basic web-search endpoints plus Exa's direct Search API with highlights. Results normalize titles, HTTP or HTTPS URLs, snippets, positions, optional Tavily relevance scores, and provider date text. Exa full page text and subpage crawling remain outside search; use the fetch capability below. Summaries, answer output, deep search modes, and domain and date filters remain outside this operation. Blip does not merge providers, retry through another provider, or silently fall back.
 
-## Web fetch and crawl
+## Web fetch, crawl, and map
 
-Blip fetches known URLs through direct providers. Exa is the first implemented provider and reuses `BLIP_EXA_API_KEY` and `BLIP_EXA_TIMEOUT_MS`; `BLIP_FETCH_PROVIDER` may be set to `exa`, but explicit selection is unnecessary while Exa is the only fetch provider. Blip does not route fetch or crawl through 9Router.
+Blip supports direct Exa and Tavily providers. Exa reuses `BLIP_EXA_API_KEY` and Tavily reuses `BLIP_TAVILY_API_KEY`; their existing timeout variables are shared with search. When both keys are configured, set `BLIP_FETCH_PROVIDER` to `exa` or `tavily`, or select one explicitly. Blip does not route these operations through 9Router.
 
 Fetch one page as clean Markdown:
 
 ```bash
-bun run blip fetch https://example.com/article
+bun run blip fetch https://example.com/article --provider tavily
 ```
 
 Print the normalized result as JSON or limit the returned page content after retrieval:
 
 ```bash
-bun run blip fetch https://example.com/article --json
-bun run blip fetch https://example.com/article --max-characters 10000
+bun run blip fetch https://example.com/article --provider exa --json
+bun run blip fetch https://example.com/article --provider tavily --max-characters 10000
 ```
+
+Tavily fetch uses advanced Markdown extraction by default so tables, embedded content, and JavaScript-rendered pages get the higher-success extraction path. Exa fetch requests full text from a fresh live crawl by default. Blip exposes neither provider's extraction-depth or verbosity controls yet.
 
 Write Markdown or JSON to an exact path:
 
 ```bash
 bun run blip fetch https://example.com/article \
+  --provider tavily \
   --out storage/fetch/article.md
 
 bun run blip fetch https://example.com/article \
+  --provider tavily \
   --json \
   --out storage/fetch/article.json
 ```
@@ -461,46 +465,53 @@ Markdown output requires a `.md` or `.markdown` path. JSON output requires `--js
 Crawl one root page plus up to 10 discovered linked subpages by default:
 
 ```bash
-bun run blip crawl https://docs.example.com
+bun run blip crawl https://docs.example.com --provider tavily
 ```
 
 Change the maximum discovered-page count or ask Exa to prioritize relevant subpages:
 
 ```bash
 bun run blip crawl https://docs.example.com \
+  --provider exa \
   --limit 20 \
   --target api,reference,guides
 ```
 
-`--limit` accepts 1 through 100 and counts discovered subpages, not the root page. `--target` is optional and prioritizes matching areas; it is not a strict filter or a guarantee that matching pages will be returned. Exa may return fewer pages than requested, including zero discovered pages. `--max-characters` applies independently to the root and each discovered page after retrieval.
+`--limit` accepts 1 through 100 and counts discovered subpages, not the root page. `--target` is Exa-only because Tavily's natural-language crawl instructions do not have the same semantics. Tavily crawl stays at one link depth, excludes external domains, and uses advanced Markdown extraction. `--max-characters` applies independently to the root and each discovered page after retrieval.
 
-Markdown crawl output combines the root and discovered pages into one document with source URLs. JSON preserves the root separately from the `pages` array:
+Markdown crawl output combines the root and discovered pages into one document with source URLs. JSON preserves the root separately from the `pages` array.
+
+Map discovers URLs without fetching their page content. Tavily is currently the only map provider, so it is selected automatically:
 
 ```bash
-bun run blip crawl https://docs.example.com \
-  --out storage/fetch/docs.md
-
-bun run blip crawl https://docs.example.com \
-  --json \
-  --out storage/fetch/docs.json
+bun run blip map https://docs.example.com
+bun run blip map https://docs.example.com --limit 25 --json
 ```
+
+Map defaults to 10 discovered URLs, stays at one link depth, excludes external domains, and keeps the root URL separate from the returned `urls` list. Plain output prints one URL per line; JSON returns `provider`, `rootUrl`, and `urls`. Markdown and JSON file output use the same `--out` and `--force` safety rules as fetch and crawl.
 
 The same operations are available through TypeScript:
 
 ```ts
 const page = await blip.fetch.fetch({
   url: "https://example.com/article",
+  provider: "tavily",
   maxCharacters: 10000,
 });
 
 const docs = await blip.fetch.crawl({
   url: "https://docs.example.com",
+  provider: "tavily",
   limit: 10,
-  targets: ["api", "reference"],
+});
+
+const urls = await blip.fetch.map({
+  url: "https://docs.example.com",
+  limit: 10,
 });
 ```
 
-Fetch currently accepts one URL per operation. Crawl accepts one root URL and returns normalized Markdown content for that root plus discovered subpages. Exa fetch and crawl request full text from a fresh live crawl by default, and `statuses` failures are checked even when the HTTP request succeeds. User-selectable freshness controls, Exa highlights, summaries, structured extraction, and bulk URL retrieval are intentionally outside this first surface. Provider failures never trigger fallback.
+Fetch accepts one URL per operation. Crawl accepts one root URL and returns normalized Markdown for that root plus discovered subpages. Map returns discovered URLs only. Exa `statuses` failures and Tavily failed or malformed results are checked without exposing provider response bodies. Provider failures never trigger fallback.
 
 ## Translate
 
@@ -1220,12 +1231,12 @@ BLIP_LIBHEIF_TIMEOUT_MS          positive integer, default: 120000
 BLIP_FFMPEG_BINARY               executable name or path, default: ffmpeg
 BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
 BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
-BLIP_FETCH_PROVIDER              optional fetch default: exa
+BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000
-BLIP_TAVILY_API_KEY              optional Tavily credential
-BLIP_TAVILY_TIMEOUT_MS           positive integer, default: 30000
+BLIP_TAVILY_API_KEY              optional Tavily credential shared by search and fetch
+BLIP_TAVILY_TIMEOUT_MS           shared Tavily request timeout, default: 30000
 BLIP_EXA_API_KEY                 optional Exa credential shared by search and fetch
 BLIP_EXA_TIMEOUT_MS              shared Exa request timeout, default: 30000
 BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS positive integer, default: 30000
