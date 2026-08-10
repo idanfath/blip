@@ -111,6 +111,7 @@ describe("renderHelp", () => {
     expect(output).toContain("Commands:");
     expect(output).toContain("download");
     expect(output).toContain("image");
+    expect(output).toContain("media");
     expect(output).toContain("news");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
@@ -130,6 +131,49 @@ describe("renderHelp", () => {
     expect(output).toContain("financial-report");
     expect(output).toContain("--country <code>");
     expect(output).toContain("location bias, not a strict filter");
+  });
+
+  test("renders media formats and compression levels", () => {
+    const convert = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "media",
+      "convert",
+    ]);
+    const compress = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "media",
+      "compress",
+    ]);
+    const trim = resolveHelpRequest(rootCommandSpec, ["help", "media", "trim"]);
+    const remux = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "media",
+      "remux",
+    ]);
+    const thumbnail = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "media",
+      "thumbnail",
+    ]);
+    const convertOutput = renderHelp(convert!.command);
+    const compressOutput = renderHelp(compress!.command);
+    const trimOutput = renderHelp(trim!.command);
+    const remuxOutput = renderHelp(remux!.command);
+    const thumbnailOutput = renderHelp(thumbnail!.command);
+
+    expect(convertOutput).toContain("mp4, webm, mp3, m4a, opus, flac, wav");
+    expect(convertOutput).toContain("H.264/AAC");
+    expect(compressOutput).toContain("light, balanced, strong");
+    expect(compressOutput).toContain("Default: balanced");
+    expect(compressOutput).toContain("result is not smaller");
+    expect(trimOutput).toContain("--start <time>");
+    expect(trimOutput).toContain("--end <time>");
+    expect(trimOutput).toContain("mp4, webm");
+    expect(remuxOutput).toContain("mp4, mkv, webm");
+    expect(remuxOutput).toContain("without quality loss");
+    expect(thumbnailOutput).toContain("jpeg, png");
+    expect(thumbnailOutput).toContain("Default: jpeg");
+    expect(thumbnailOutput).not.toContain("--replace");
   });
 
   test("renders image generation and processing help", () => {

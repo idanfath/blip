@@ -3,13 +3,19 @@ import { describe, expect, test } from "bun:test";
 import {
   MediaProcessorService,
   selectBackgroundRemovalProvider,
+  type CompressMediaRequest,
   type CompressImageRequest,
   type ConvertImageRequest,
+  type ConvertMediaRequest,
   type CropImageRequest,
   type InspectImageRequest,
+  type InspectMediaRequest,
   type ProviderRemoveImageBackgroundRequest,
+  type RemuxMediaRequest,
   type ResizeImageRequest,
   type RotateImageRequest,
+  type ThumbnailMediaRequest,
+  type TrimMediaRequest,
 } from "@src/services/media-processor/index.ts";
 
 describe("MediaProcessorService", () => {
@@ -84,7 +90,14 @@ describe("MediaProcessorService", () => {
       },
     };
     const libheif = createLibheifStub(calls);
-    const service = new MediaProcessorService(sharp, libheif, rembg, removebg);
+    const ffmpeg = createFfmpegStub(calls);
+    const service = new MediaProcessorService(
+      sharp,
+      libheif,
+      rembg,
+      removebg,
+      ffmpeg,
+    );
 
     await service.compress({ inputPath: "a.jpg" });
     await service.convert({ inputPath: "b.jpg", format: "png" });
@@ -94,6 +107,19 @@ describe("MediaProcessorService", () => {
     await service.crop({ inputPath: "d.jpg", left: 0, top: 0, width: 1, height: 1 });
     await service.rotate({ inputPath: "e.jpg", degrees: 90 });
     await service.inspect({ inputPath: "f.jpg" });
+    await service.inspectMedia({ inputPath: "clip.mp4" });
+    await service.convertMedia({ inputPath: "clip.mkv", format: "mp4" });
+    await service.compressMedia({ inputPath: "clip.mp4" });
+    await service.trimMedia({
+      inputPath: "clip.mp4",
+      startSeconds: 1,
+      endSeconds: 2,
+    });
+    await service.remuxMedia({ inputPath: "clip.mkv", format: "mp4" });
+    await service.thumbnailMedia({
+      inputPath: "clip.mp4",
+      timestampSeconds: 1,
+    });
     const removed = await service.removeBackground({ inputPath: "g.jpg" });
 
     expect(calls).toEqual([
@@ -105,6 +131,12 @@ describe("MediaProcessorService", () => {
       "crop:d.jpg",
       "rotate:e.jpg",
       "inspect:f.jpg",
+      "media-inspect:clip.mp4",
+      "media-convert:clip.mkv",
+      "media-compress:clip.mp4",
+      "media-trim:clip.mp4",
+      "media-remux:clip.mkv",
+      "media-thumbnail:clip.mp4",
       "rmbg:g.jpg",
     ]);
     expect(removed.provider).toBe("rembg");
@@ -112,6 +144,7 @@ describe("MediaProcessorService", () => {
     expect(service.libheif).toBe(libheif);
     expect(service.rembg).toBe(rembg);
     expect(service.removebg).toBe(removebg);
+    expect(service.ffmpeg).toBe(ffmpeg);
   });
 
   test("selects background removal providers without fallback", async () => {
@@ -139,6 +172,7 @@ describe("MediaProcessorService", () => {
       createLibheifStub(calls),
       rembg,
       removebg,
+      createFfmpegStub(),
       "removebg",
     );
 
@@ -178,6 +212,7 @@ describe("MediaProcessorService", () => {
         removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
           backgroundRemovalResult("removebg", request.inputPath),
       },
+      createFfmpegStub(),
     );
 
     expect(() =>
@@ -223,6 +258,7 @@ describe("MediaProcessorService", () => {
         removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
           backgroundRemovalResult("removebg", request.inputPath),
       },
+      createFfmpegStub(),
     );
 
     await expect(
@@ -276,6 +312,97 @@ function createSharpStub() {
       format: "png",
       sizeBytes: 10,
     }),
+  };
+}
+
+function createFfmpegStub(calls: string[] = []) {
+  return {
+    config: {
+      binary: "ffmpeg",
+      probeBinary: "ffprobe",
+      timeoutMs: 1000,
+    },
+    diagnose: async () => [],
+    async inspect(request: InspectMediaRequest) {
+      calls.push(`media-inspect:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        inputPath: request.inputPath,
+        formats: ["mp4"],
+        sizeBytes: 10,
+        streams: [{ index: 0, type: "video" as const, codec: "h264" }],
+        durationMs: 1,
+      };
+    },
+    async convert(request: ConvertMediaRequest) {
+      calls.push(`media-convert:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "convert" as const,
+        inputPath: request.inputPath,
+        outputPath: "clip.mp4",
+        format: request.format,
+        sizeBytes: 8,
+        inputSizeBytes: 10,
+        durationMs: 2,
+      };
+    },
+    async compress(request: CompressMediaRequest) {
+      calls.push(`media-compress:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "compress" as const,
+        inputPath: request.inputPath,
+        outputPath: "clip-compressed.mp4",
+        format: "mp4" as const,
+        sizeBytes: 8,
+        inputSizeBytes: 10,
+        compressionLevel: request.level ?? "balanced",
+        durationMs: 2,
+      };
+    },
+    async trim(request: TrimMediaRequest) {
+      calls.push(`media-trim:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "trim" as const,
+        inputPath: request.inputPath,
+        outputPath: "clip-trimmed.mp4",
+        format: request.format ?? ("mp4" as const),
+        sizeBytes: 8,
+        inputSizeBytes: 10,
+        startSeconds: request.startSeconds,
+        endSeconds: request.endSeconds,
+        durationMs: 2,
+      };
+    },
+    async remux(request: RemuxMediaRequest) {
+      calls.push(`media-remux:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "remux" as const,
+        inputPath: request.inputPath,
+        outputPath: `clip.${request.format}`,
+        format: request.format,
+        sizeBytes: 8,
+        inputSizeBytes: 10,
+        durationMs: 2,
+      };
+    },
+    async thumbnail(request: ThumbnailMediaRequest) {
+      calls.push(`media-thumbnail:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "thumbnail" as const,
+        inputPath: request.inputPath,
+        outputPath: "clip-thumbnail.jpg",
+        format: request.format ?? ("jpeg" as const),
+        sizeBytes: 8,
+        inputSizeBytes: 10,
+        timestampSeconds: request.timestampSeconds,
+        durationMs: 2,
+      };
+    },
   };
 }
 

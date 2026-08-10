@@ -1,9 +1,13 @@
 import { extname } from "node:path";
 
+import type { FfmpegProvider } from "./providers/ffmpeg.ts";
+
 import type {
   BackgroundRemovalProvider,
+  CompressMediaRequest,
   CompressImageRequest,
   ConvertImageRequest,
+  ConvertMediaRequest,
   CropImageRequest,
   ImageBackgroundRemover,
   ImageCompressor,
@@ -16,11 +20,17 @@ import type {
   ImageTransformResult,
   InspectImageRequest,
   InspectImageResult,
+  InspectMediaRequest,
+  InspectMediaResult,
+  MediaTransformResult,
+  RemuxMediaRequest,
   RemoveImageBackgroundRequest,
   RemoveImageBackgroundResult,
   RembgDiagnostic,
   ResizeImageRequest,
   RotateImageRequest,
+  ThumbnailMediaRequest,
+  TrimMediaRequest,
 } from "./types.ts";
 
 type RembgCapabilities = ImageBackgroundRemover & {
@@ -39,12 +49,25 @@ type SharpImageCapabilities = ImageCompressor &
   ImageRotator &
   ImageInspector;
 
+type FfmpegCapabilities = Pick<
+  FfmpegProvider,
+  | "compress"
+  | "config"
+  | "convert"
+  | "diagnose"
+  | "inspect"
+  | "remux"
+  | "thumbnail"
+  | "trim"
+>;
+
 export class MediaProcessorService {
   constructor(
     readonly sharp: SharpImageCapabilities,
     readonly libheif: HeicConverter,
     readonly rembg: RembgCapabilities,
     readonly removebg: RemoveBgCapabilities,
+    readonly ffmpeg: FfmpegCapabilities,
     readonly defaultBackgroundRemovalProvider?: BackgroundRemovalProvider,
   ) {}
 
@@ -82,6 +105,32 @@ export class MediaProcessorService {
 
   inspect(request: InspectImageRequest): Promise<InspectImageResult> {
     return this.sharp.inspect(request);
+  }
+
+  compressMedia(request: CompressMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.compress(request);
+  }
+
+  convertMedia(request: ConvertMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.convert(request);
+  }
+
+  inspectMedia(request: InspectMediaRequest): Promise<InspectMediaResult> {
+    return this.ffmpeg.inspect(request);
+  }
+
+  remuxMedia(request: RemuxMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.remux(request);
+  }
+
+  thumbnailMedia(
+    request: ThumbnailMediaRequest,
+  ): Promise<MediaTransformResult> {
+    return this.ffmpeg.thumbnail(request);
+  }
+
+  trimMedia(request: TrimMediaRequest): Promise<MediaTransformResult> {
+    return this.ffmpeg.trim(request);
   }
 
   async removeBackground(

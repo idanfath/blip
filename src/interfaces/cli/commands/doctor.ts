@@ -7,6 +7,7 @@ import type {
   YtDlpDiagnostic,
 } from "@src/services/media-downloader/index.ts";
 import type {
+  FfmpegDiagnostic,
   LibheifDiagnostic,
   RembgDiagnostic,
 } from "@src/services/media-processor/index.ts";
@@ -30,14 +31,16 @@ export type CredentialDiagnostic = {
 export async function runDoctor(): Promise<number> {
   const config = createAppConfig();
   const blip = createBlip(config);
-  const [aria2c, ytDlp, instaloader, audioPlayer, rembg, libheif] = await Promise.all([
-    blip.mediaDownloader.aria2c.diagnose(),
-    blip.mediaDownloader.ytDlp.diagnose(),
-    blip.mediaDownloader.instaloader.diagnose(),
-    blip.audioPlayer.diagnose(),
-    blip.mediaProcessor.rembg.diagnose(),
-    blip.mediaProcessor.libheif.diagnose(),
-  ]);
+  const [aria2c, ytDlp, instaloader, audioPlayer, rembg, libheif, ffmpeg] =
+    await Promise.all([
+      blip.mediaDownloader.aria2c.diagnose(),
+      blip.mediaDownloader.ytDlp.diagnose(),
+      blip.mediaDownloader.instaloader.diagnose(),
+      blip.audioPlayer.diagnose(),
+      blip.mediaProcessor.rembg.diagnose(),
+      blip.mediaProcessor.libheif.diagnose(),
+      blip.mediaProcessor.ffmpeg.diagnose(),
+    ]);
   const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
   const credentialDiagnostics = diagnoseCredentials(config);
 
@@ -48,6 +51,9 @@ export async function runDoctor(): Promise<number> {
   printDependencyDiagnostic(audioPlayer, true);
   printDependencyDiagnostic(rembg, true);
   for (const diagnostic of libheif) {
+    printDependencyDiagnostic(diagnostic, true);
+  }
+  for (const diagnostic of ffmpeg) {
     printDependencyDiagnostic(diagnostic, true);
   }
 
@@ -496,6 +502,7 @@ function printDependencyDiagnostic(
     | Aria2cDiagnostic
     | YtDlpDiagnostic
     | InstaloaderDiagnostic
+    | FfmpegDiagnostic
     | LibheifDiagnostic
     | AudioPlayerDiagnostic
     | RembgDiagnostic,

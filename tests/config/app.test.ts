@@ -12,6 +12,11 @@ describe("createAppConfig", () => {
     expect(config.mediaDownloader.btch.downloadDir).toBe(".");
     expect(config.mediaDownloader.instaloader.downloadDir).toBe(".");
     expect(config.mediaDownloader.ytDlp.downloadDir).toBe(".");
+    expect(config.mediaProcessor.ffmpeg).toEqual({
+      binary: "ffmpeg",
+      probeBinary: "ffprobe",
+      timeoutMs: 1800000,
+    });
     expect(config.textToSpeech.outputDir).toBe(".");
     expect(config.database.path).toBe(
       resolve("/tmp/blip-data/blip/blip.sqlite"),
@@ -128,6 +133,11 @@ describe("createAppConfig", () => {
 
     expect(config.mediaProcessor).toEqual({
       defaultBackgroundRemovalProvider: "removebg",
+      ffmpeg: {
+        binary: "ffmpeg",
+        probeBinary: "ffprobe",
+        timeoutMs: 1800000,
+      },
       libheif: {
         decoderBinary: "heif-dec",
         encoderBinary: "heif-enc",
@@ -139,6 +149,26 @@ describe("createAppConfig", () => {
         timeoutMs: 45000,
       },
     });
+  });
+
+  test("loads FFmpeg configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_FFMPEG_BINARY: " custom-ffmpeg ",
+      BLIP_FFPROBE_BINARY: " custom-ffprobe ",
+      BLIP_FFMPEG_TIMEOUT_MS: "45000",
+    });
+
+    expect(config.mediaProcessor.ffmpeg).toEqual({
+      binary: "custom-ffmpeg",
+      probeBinary: "custom-ffprobe",
+      timeoutMs: 45000,
+    });
+  });
+
+  test("rejects invalid FFmpeg timeout configuration", () => {
+    expect(() =>
+      createAppConfig({ BLIP_FFMPEG_TIMEOUT_MS: "0" }),
+    ).toThrow("BLIP_FFMPEG_TIMEOUT_MS must be a positive integer");
   });
 
   test("loads libheif configuration from the environment", () => {

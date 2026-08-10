@@ -9,6 +9,7 @@ import {
   YtDlpProvider,
 } from "@src/services/media-downloader/index.ts";
 import {
+  FfmpegProvider,
   LibheifHeicProvider,
   MediaProcessorService,
   RemoveBgProvider,
@@ -60,6 +61,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const instaloader = new InstaloaderProvider(
     config.mediaDownloader.instaloader,
   );
+  const ffmpeg = new FfmpegProvider(config.mediaProcessor.ffmpeg);
   const sharp = new SharpProvider();
   const libheif = new LibheifHeicProvider(config.mediaProcessor.libheif);
   const rembg = new RembgProvider();
@@ -69,6 +71,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     libheif,
     rembg,
     removebg,
+    ffmpeg,
     config.mediaProcessor.defaultBackgroundRemovalProvider,
   );
   const gnews = new GNewsProvider(config.news.gnews);

@@ -59,6 +59,9 @@ export type ParsedEnvironment = {
   downloadDir?: string;
   exaApiKey?: string;
   exaTimeoutMs?: number;
+  ffmpegBinary?: string;
+  ffmpegTimeoutMs?: number;
+  ffprobeBinary?: string;
   instaloaderBinary?: string;
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
@@ -168,6 +171,12 @@ export function readEnvironment(
       environment.BLIP_EXA_TIMEOUT_MS,
       "BLIP_EXA_TIMEOUT_MS",
     ),
+    ffmpegBinary: readOptionalString(environment.BLIP_FFMPEG_BINARY),
+    ffmpegTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_FFMPEG_TIMEOUT_MS,
+      "BLIP_FFMPEG_TIMEOUT_MS",
+    ),
+    ffprobeBinary: readOptionalString(environment.BLIP_FFPROBE_BINARY),
     instaloaderBinary: readOptionalString(
       environment.BLIP_INSTALOADER_BINARY,
     ),

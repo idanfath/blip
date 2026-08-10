@@ -22,6 +22,7 @@ import {
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import {
+  defaultFfmpegConfig,
   defaultLibheifConfig,
   defaultRemoveBgConfig,
   type MediaProcessorConfig,
@@ -153,6 +154,13 @@ export function createAppConfig(environment?: Environment): AppConfig {
     mediaProcessor: {
       defaultBackgroundRemovalProvider:
         parsed.backgroundRemovalProvider,
+      ffmpeg: {
+        binary: parsed.ffmpegBinary ?? defaultFfmpegConfig.binary,
+        probeBinary:
+          parsed.ffprobeBinary ?? defaultFfmpegConfig.probeBinary,
+        timeoutMs:
+          parsed.ffmpegTimeoutMs ?? defaultFfmpegConfig.timeoutMs,
+      },
       libheif: {
         decoderBinary:
           parsed.libheifDecoderBinary ?? defaultLibheifConfig.decoderBinary,

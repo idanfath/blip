@@ -14,7 +14,7 @@ rules, and contributor design guidance, read
 - [`aria2c`](https://aria2.github.io/) for direct file downloads
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
-- `ffmpeg` and `ffprobe` are recommended for yt-dlp format merging and post-processing
+- `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, and yt-dlp post-processing
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
 - [`libheif`](https://github.com/strukturag/libheif) 1.21.2 or newer is optional for HEIC conversion; install `heif-dec` and `heif-enc` with HEVC codec support
@@ -82,7 +82,7 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c`, `yt-dlp`, `instaloader`, and optional `rembg` versions. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
+The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
 Doctor also reports local configuration status for image generation, background removal, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
@@ -202,6 +202,105 @@ Provider selection follows explicit `--provider`, configured `BLIP_BACKGROUND_RE
 Local background removal requires the `rembg` executable on `PATH`. Install rembg separately with the CPU, NVIDIA GPU, or ROCm backend appropriate for the machine. Blip exposes rembg's local no-extra-parameter models through `--model`; model selection requires the rembg provider. rembg downloads local ONNX models on first use and owns their storage.
 
 API background removal requires `BLIP_REMOVEBG_API_KEY`. Blip uploads the local image directly to the remove.bg API, requests PNG output, validates the returned bytes, and applies the same exclusive output and atomic replacement behavior as local rembg. remove.bg limits PNG output to 10 megapixels. API response bodies and credentials are never included in errors.
+
+## Audio and video processing
+
+Blip uses FFmpeg and ffprobe through the `media` command. Inspect one local audio or video file:
+
+```bash
+bun run blip media inspect recording.mp4
+bun run blip media inspect recording.mp4 --json
+```
+
+Inspection returns bounded, normalized container, duration, size, bitrate, and stream information. It does not expose the complete raw ffprobe payload.
+
+Convert video to MP4 or WebM, or extract the first audio stream to an audio format:
+
+```bash
+bun run blip media convert recording.mkv --to mp4
+bun run blip media convert recording.mp4 --to webm
+bun run blip media convert recording.mp4 --to mp3
+bun run blip media convert recording.mp4 --to m4a
+bun run blip media convert recording.mp4 --to opus
+bun run blip media convert recording.mp4 --to flac
+bun run blip media convert recording.mp4 --to wav
+```
+
+MP4 uses H.264 video and optional AAC audio. WebM uses VP9 video and optional Opus audio. Video targets select the first non-cover-art video and optional first audio stream. Audio targets select the first audio stream. Subtitles, data streams, and attachments are not copied.
+
+Compress any input containing video to MP4:
+
+```bash
+bun run blip media compress recording.mov
+bun run blip media compress recording.mp4 --level light
+bun run blip media compress recording.mp4 --level strong
+```
+
+Compression levels are `light`, `balanced`, and `strong`; `balanced` is the default. They use fixed H.264 CRF and AAC bitrate presets. Stronger compression trades quality for size. This is quality-based compression, not a target-file-size promise. Blip validates the completed MP4 and commits it only when it is smaller than the input.
+
+Accurately trim video by re-encoding the selected range. Times accept seconds or `[HH:]MM:SS[.sss]`; MP4 is the default target:
+
+```bash
+bun run blip media trim recording.mp4 --start 00:01:20 --end 00:02:10
+bun run blip media trim recording.mkv --start 15.5 --end 45 --to webm
+```
+
+Trim requires both timestamps and rejects reversed or out-of-range values. Input seeking uses FFmpeg's accurate transcoding path. MP4 uses the existing H.264/AAC preset and WebM uses VP9/Opus. Stream-copy trimming is intentionally unavailable because cuts would depend on keyframe placement.
+
+Remux compatible streams into another container without re-encoding:
+
+```bash
+bun run blip media remux recording.mkv --to mp4
+bun run blip media remux recording.mp4 --to mkv
+bun run blip media remux recording.webm --to webm
+```
+
+Remux targets are `mp4`, `mkv`, and `webm`. Every input stream is copied and validated. The operation is fast and lossless, but fails if the target container cannot represent any input codec or stream. It never falls back to conversion.
+
+Extract one JPEG or PNG video frame at a timestamp. JPEG is the default:
+
+```bash
+bun run blip media thumbnail recording.mp4 --at 30
+bun run blip media thumbnail recording.mp4 --at 00:01:15.5 --to png
+```
+
+Transforms use the same destination rules as image processing: `--out` selects an explicit path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source only after successful processing. Without those flags, conversion and remux use the target extension, compression creates `<source>-compressed.mp4`, trim creates `<source>-trimmed.<format>`, and thumbnail creates `<source>-thumbnail.jpg` or `.png`. Thumbnail does not support `--replace`. Existing outputs are preserved. Temporary files are removed after success or failure.
+
+FFmpeg and ffprobe are external runtime dependencies. Blip exposes no raw FFmpeg arguments, custom codecs, filter graphs, hardware encoding, or silent software/hardware fallback in this first surface.
+
+The library exposes these operations through `mediaProcessor`:
+
+```ts
+const inspection = await blip.mediaProcessor.inspectMedia({
+  inputPath: "recording.mp4",
+});
+
+await blip.mediaProcessor.convertMedia({
+  inputPath: "recording.mkv",
+  format: "mp4",
+});
+
+await blip.mediaProcessor.compressMedia({
+  inputPath: "recording.mp4",
+  level: "balanced",
+});
+
+await blip.mediaProcessor.trimMedia({
+  inputPath: "recording.mp4",
+  startSeconds: 80,
+  endSeconds: 130,
+});
+
+await blip.mediaProcessor.remuxMedia({
+  inputPath: "recording.mkv",
+  format: "mp4",
+});
+
+await blip.mediaProcessor.thumbnailMedia({
+  inputPath: "recording.mp4",
+  timestampSeconds: 30,
+});
+```
 
 ## Search
 
@@ -990,6 +1089,9 @@ BLIP_REMOVEBG_TIMEOUT_MS         positive integer, default: 60000
 BLIP_LIBHEIF_DECODER_BINARY      executable name or path, default: heif-dec
 BLIP_LIBHEIF_ENCODER_BINARY      executable name or path, default: heif-enc
 BLIP_LIBHEIF_TIMEOUT_MS          positive integer, default: 120000
+BLIP_FFMPEG_BINARY               executable name or path, default: ffmpeg
+BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
+BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_SEARCH_PROVIDER             optional default: serper, tavily, or exa
 BLIP_SERPER_API_KEY              optional Serper credential
 BLIP_SERPER_TIMEOUT_MS           positive integer, default: 30000

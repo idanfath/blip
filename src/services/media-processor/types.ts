@@ -13,6 +13,34 @@ export const imageResizeFits = [
 ] as const;
 export type ImageResizeFit = (typeof imageResizeFits)[number];
 
+export const mediaConvertFormats = [
+  "mp4",
+  "webm",
+  "mp3",
+  "m4a",
+  "opus",
+  "flac",
+  "wav",
+] as const;
+export type MediaConvertFormat = (typeof mediaConvertFormats)[number];
+
+export const mediaCompressionLevels = [
+  "light",
+  "balanced",
+  "strong",
+] as const;
+export type MediaCompressionLevel =
+  (typeof mediaCompressionLevels)[number];
+
+export const mediaVideoFormats = ["mp4", "webm"] as const;
+export type MediaVideoFormat = (typeof mediaVideoFormats)[number];
+
+export const mediaRemuxFormats = ["mp4", "mkv", "webm"] as const;
+export type MediaRemuxFormat = (typeof mediaRemuxFormats)[number];
+
+export const mediaThumbnailFormats = ["jpeg", "png"] as const;
+export type MediaThumbnailFormat = (typeof mediaThumbnailFormats)[number];
+
 export const rembgModels = [
   "u2net",
   "u2netp",
@@ -40,6 +68,47 @@ type ImageTransformDestination = {
   outputPath?: string;
   overwrite?: boolean;
   replace?: boolean;
+};
+
+type MediaTransformDestination = {
+  outputPath?: string;
+  overwrite?: boolean;
+  replace?: boolean;
+};
+
+export type ConvertMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  format: MediaConvertFormat;
+};
+
+export type CompressMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  level?: MediaCompressionLevel;
+};
+
+export type InspectMediaRequest = {
+  inputPath: string;
+};
+
+export type TrimMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  startSeconds: number;
+  endSeconds: number;
+  format?: MediaVideoFormat;
+};
+
+export type RemuxMediaRequest = MediaTransformDestination & {
+  inputPath: string;
+  format: MediaRemuxFormat;
+};
+
+export type ThumbnailMediaRequest = Omit<
+  MediaTransformDestination,
+  "replace"
+> & {
+  inputPath: string;
+  timestampSeconds: number;
+  format?: MediaThumbnailFormat;
 };
 
 export type CompressImageRequest = ImageTransformDestination & {
@@ -134,6 +203,57 @@ export type RemoveImageBackgroundResult = {
   durationMs: number;
 };
 
+export type MediaStreamInfo = {
+  index: number;
+  type:
+    | "video"
+    | "audio"
+    | "subtitle"
+    | "data"
+    | "attachment"
+    | "unknown";
+  codec: string;
+  profile?: string;
+  durationSeconds?: number;
+  bitrate?: number;
+  language?: string;
+  width?: number;
+  height?: number;
+  pixelFormat?: string;
+  framesPerSecond?: number;
+  attachedPicture?: boolean;
+  sampleRate?: number;
+  channels?: number;
+  channelLayout?: string;
+};
+
+export type InspectMediaResult = {
+  provider: "ffmpeg";
+  inputPath: string;
+  formats: string[];
+  formatName?: string;
+  durationSeconds?: number;
+  bitrate?: number;
+  sizeBytes: number;
+  streams: MediaStreamInfo[];
+  durationMs: number;
+};
+
+export type MediaTransformResult = {
+  provider: "ffmpeg";
+  operation: "convert" | "compress" | "trim" | "remux" | "thumbnail";
+  inputPath: string;
+  outputPath: string;
+  format: MediaConvertFormat | MediaRemuxFormat | MediaThumbnailFormat;
+  sizeBytes: number;
+  inputSizeBytes: number;
+  compressionLevel?: MediaCompressionLevel;
+  startSeconds?: number;
+  endSeconds?: number;
+  timestampSeconds?: number;
+  durationMs: number;
+};
+
 export type RembgDiagnostic = {
   name: "rembg";
   ok: boolean;
@@ -145,6 +265,15 @@ export type RembgDiagnostic = {
 
 export type LibheifDiagnostic = {
   name: "libheif-decoder" | "libheif-encoder";
+  ok: boolean;
+  configuredBinary: string;
+  resolvedPath?: string;
+  version?: string;
+  error?: string;
+};
+
+export type FfmpegDiagnostic = {
+  name: "ffmpeg" | "ffprobe";
   ok: boolean;
   configuredBinary: string;
   resolvedPath?: string;

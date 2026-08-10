@@ -1,0 +1,338 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  defaultFfmpegConfig,
+  FfmpegProvider,
+} from "@src/services/media-processor/index.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
+
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories.splice(0).map((path) =>
+      rm(path, { recursive: true, force: true }),
+    ),
+  );
+});
+
+describe("FfmpegProvider", () => {
+  test("inspects normalized media metadata with bounded ffprobe fields", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.inspect({ inputPath });
+
+    expect(result).toMatchObject({
+      provider: "ffmpeg",
+      inputPath,
+      formats: ["matroska", "webm"],
+      durationSeconds: 5,
+      bitrate: 160000,
+      sizeBytes: 100,
+      streams: [
+        {
+          index: 0,
+          type: "video",
+          codec: "h264",
+          width: 640,
+          height: 360,
+          framesPerSecond: 30,
+        },
+        {
+          index: 1,
+          type: "audio",
+          codec: "aac",
+          sampleRate: 48000,
+          channels: 2,
+        },
+      ],
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args).toContain("-show_entries");
+    expect(calls[0]?.args.join(" ")).not.toContain("show_private_data");
+  });
+
+  test("converts video with deterministic MP4 arguments and commits safely", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.convert({ inputPath, format: "mp4" });
+
+    expect(result).toMatchObject({
+      provider: "ffmpeg",
+      operation: "convert",
+      inputPath,
+      outputPath: join(directory, "clip.mp4"),
+      format: "mp4",
+      sizeBytes: 60,
+      inputSizeBytes: 100,
+    });
+    expect((await readFile(result.outputPath)).byteLength).toBe(60);
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+    expect(ffmpegCall?.args).toContain("0:V:0");
+    expect(ffmpegCall?.args).toContain("libx264");
+    expect(ffmpegCall?.args).toContain("+faststart");
+    expect(ffmpegCall?.args).toContain("-nostdin");
+  });
+
+  test("extracts audio with the selected conversion preset", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.convert({ inputPath, format: "opus" });
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+
+    expect(result.outputPath).toBe(join(directory, "clip.opus"));
+    expect(ffmpegCall?.args).toContain("0:a:0");
+    expect(ffmpegCall?.args).toContain("libopus");
+    expect(ffmpegCall?.args).toContain("-vn");
+  });
+
+  test("compresses video with the requested preset only when output is smaller", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mov");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.compress({ inputPath, level: "strong" });
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+
+    expect(result).toMatchObject({
+      operation: "compress",
+      outputPath: join(directory, "clip-compressed.mp4"),
+      compressionLevel: "strong",
+      sizeBytes: 60,
+      inputSizeBytes: 100,
+    });
+    expect(ffmpegCall?.args).toContain("32");
+    expect(ffmpegCall?.args).toContain("96k");
+  });
+
+  test("trims an accurate video range with deterministic encoding", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.trim({
+      inputPath,
+      startSeconds: 1.25,
+      endSeconds: 3.5,
+      format: "webm",
+    });
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+
+    expect(result).toMatchObject({
+      operation: "trim",
+      outputPath: join(directory, "clip-trimmed.webm"),
+      format: "webm",
+      startSeconds: 1.25,
+      endSeconds: 3.5,
+    });
+    expect(ffmpegCall?.args).toContain("1.25");
+    expect(ffmpegCall?.args).toContain("2.25");
+    expect(ffmpegCall?.args).toContain("libvpx-vp9");
+    expect(ffmpegCall?.args.indexOf("-ss")).toBeLessThan(
+      ffmpegCall?.args.indexOf("-i") ?? 0,
+    );
+  });
+
+  test("remuxes every stream without encoding", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.remux({ inputPath, format: "mkv" });
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+
+    expect(result).toMatchObject({
+      operation: "remux",
+      outputPath: join(directory, "clip.mkv"),
+      format: "mkv",
+    });
+    expect(ffmpegCall?.args).toContain("0");
+    expect(ffmpegCall?.args).toContain("copy");
+    expect(ffmpegCall?.args).not.toContain("libx264");
+  });
+
+  test("extracts one thumbnail without replacing the source", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.thumbnail({
+      inputPath,
+      timestampSeconds: 2,
+    });
+    const ffmpegCall = calls.find((call) => call.command.endsWith("ffmpeg"));
+
+    expect(result).toMatchObject({
+      operation: "thumbnail",
+      outputPath: join(directory, "clip-thumbnail.jpg"),
+      format: "jpeg",
+      timestampSeconds: 2,
+    });
+    expect(ffmpegCall?.args).toContain("-frames:v");
+    expect(ffmpegCall?.args).toContain("mjpeg");
+    expect(ffmpegCall?.args).toContain("0:V:0");
+    await expect(
+      provider.thumbnail({
+        inputPath,
+        timestampSeconds: 2,
+        replace: true,
+      } as never),
+    ).rejects.toThrow("does not support replace");
+    expect((await readFile(inputPath)).byteLength).toBe(100);
+  });
+
+  test("cleans temporary output when compression is not smaller", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const provider = createProvider([], 120);
+
+    await expect(provider.compress({ inputPath })).rejects.toThrow(
+      "did not produce a smaller file",
+    );
+    expect(await readdir(directory)).toEqual(["clip.mp4"]);
+  });
+
+  test("preserves existing outputs and rejects missing dependencies", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    const outputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    await writeFile(outputPath, "existing");
+    const provider = createProvider([]);
+
+    await expect(provider.convert({ inputPath, format: "mp4" })).rejects.toThrow(
+      "media output file already exists",
+    );
+    expect(await readFile(outputPath, "utf8")).toBe("existing");
+
+    const missing = new FfmpegProvider(defaultFfmpegConfig, {
+      which: () => null,
+    });
+    await expect(missing.inspect({ inputPath })).rejects.toThrow(
+      "ffprobe executable was not found",
+    );
+  });
+});
+
+type ProcessCall = {
+  command: string;
+  args: readonly string[];
+};
+
+function createProvider(calls: ProcessCall[], outputSize = 60): FfmpegProvider {
+  return new FfmpegProvider(defaultFfmpegConfig, {
+    which: (binary) => `/mock/${binary}`,
+    runProcess: async (command, args) => {
+      calls.push({ command, args });
+
+      if (command.endsWith("ffprobe")) {
+        return processResult(command, args, probeJson(args.at(-1)!));
+      }
+
+      const outputPath = args.at(-1)!;
+      await writeFile(outputPath, new Uint8Array(outputSize));
+      return processResult(command, args);
+    },
+  });
+}
+
+function probeJson(path: string): string {
+  const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
+  const audioOnly = [".mp3", ".m4a", ".opus", ".flac", ".wav"].includes(
+    extension,
+  );
+
+  return JSON.stringify({
+    streams: audioOnly
+      ? [audioStream()]
+      : [videoStream(), audioStream()],
+    format: {
+      format_name: extension === ".mkv" ? "matroska,webm" : extension.slice(1),
+      format_long_name: "fixture media",
+      duration: "5.000000",
+      bit_rate: "160000",
+    },
+  });
+}
+
+function videoStream() {
+  return {
+    index: 0,
+    codec_name: "h264",
+    codec_type: "video",
+    width: 640,
+    height: 360,
+    pix_fmt: "yuv420p",
+    avg_frame_rate: "30/1",
+    duration: "5.000000",
+    bit_rate: "128000",
+    disposition: { attached_pic: 0 },
+  };
+}
+
+function audioStream() {
+  return {
+    index: 1,
+    codec_name: "aac",
+    codec_type: "audio",
+    sample_rate: "48000",
+    channels: 2,
+    channel_layout: "stereo",
+    duration: "5.000000",
+    bit_rate: "32000",
+    tags: { language: "und" },
+    disposition: { attached_pic: 0 },
+  };
+}
+
+function processResult(
+  command: string,
+  args: readonly string[],
+  stdout = "",
+): ProcessResult {
+  return {
+    command,
+    args,
+    exitCode: 0,
+    stdout,
+    stderr: "",
+    durationMs: 1,
+    timedOut: false,
+  };
+}
+
+async function makeTemporaryDirectory(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "blip-ffmpeg-test-"));
+  temporaryDirectories.push(path);
+  return path;
+}
