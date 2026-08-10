@@ -47,17 +47,27 @@ function readTarget(target: WeatherTarget): WeatherTarget {
     }
 
     if (query.length > 200) {
-      throw new TypeError("weather location query must not exceed 200 characters");
+      throw new TypeError(
+        "weather location query must not exceed 200 characters",
+      );
     }
 
     return { type: "place", query };
   }
 
-  if (!Number.isFinite(target.latitude) || target.latitude < -90 || target.latitude > 90) {
+  if (
+    !Number.isFinite(target.latitude) ||
+    target.latitude < -90 ||
+    target.latitude > 90
+  ) {
     throw new TypeError("weather latitude must be from -90 to 90");
   }
 
-  if (!Number.isFinite(target.longitude) || target.longitude < -180 || target.longitude > 180) {
+  if (
+    !Number.isFinite(target.longitude) ||
+    target.longitude < -180 ||
+    target.longitude > 180
+  ) {
     throw new TypeError("weather longitude must be from -180 to 180");
   }
 

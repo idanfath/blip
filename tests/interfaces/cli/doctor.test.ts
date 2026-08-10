@@ -221,8 +221,7 @@ describe("diagnoseCredentials", () => {
 
     expect(findDiagnostic(missingModel, "speech-to-text")).toMatchObject({
       status: "failed",
-      message:
-        "default speech-to-text provider is missing its model: 9router",
+      message: "default speech-to-text provider is missing its model: 9router",
     });
     expect(findDiagnostic(configured, "speech-to-text")).toMatchObject({
       status: "ok",

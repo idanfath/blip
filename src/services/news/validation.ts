@@ -11,7 +11,8 @@ import {
 const categories = new Set<NewsCategory>(newsCategories);
 const searchFields = new Set<NewsSearchField>(newsSearchFields);
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
-const isoTimestampPattern = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const isoTimestampPattern =
+  /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 type NewsDateBoundary = "start" | "end";
 
@@ -19,7 +20,11 @@ export function validateNewsSearchRequest(request: ProviderNewsSearchRequest) {
   const from = readOptionalNewsDate(request.from, "from", "start");
   const to = readOptionalNewsDate(request.to, "to", "end");
 
-  if (from !== undefined && to !== undefined && Date.parse(from) > Date.parse(to)) {
+  if (
+    from !== undefined &&
+    to !== undefined &&
+    Date.parse(from) > Date.parse(to)
+  ) {
     throw new TypeError("news from date must not be later than news to date");
   }
 
@@ -59,8 +64,7 @@ export function normalizeNewsDate(
   const normalized = value.trim();
 
   if (dateOnlyPattern.test(normalized)) {
-    const suffix =
-      boundary === "start" ? "T00:00:00.000Z" : "T23:59:59.999Z";
+    const suffix = boundary === "start" ? "T00:00:00.000Z" : "T23:59:59.999Z";
     const timestamp = Date.parse(`${normalized}${suffix}`);
 
     if (
@@ -170,10 +174,7 @@ function readMaxResults(value: number | undefined): number {
   return value;
 }
 
-function readCode(
-  value: string | undefined,
-  name: string,
-): string | undefined {
+function readCode(value: string | undefined, name: string): string | undefined {
   if (value === undefined) {
     return undefined;
   }

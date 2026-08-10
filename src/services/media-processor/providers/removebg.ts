@@ -91,10 +91,7 @@ export class RemoveBgProvider implements ImageBackgroundRemover {
         prepared.temporaryPath,
         "remove.bg",
       );
-      await commitBackgroundRemovalOutput(
-        prepared,
-        request.overwrite === true,
-      );
+      await commitBackgroundRemovalOutput(prepared, request.overwrite === true);
 
       return {
         provider: "removebg",

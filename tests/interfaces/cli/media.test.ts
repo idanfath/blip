@@ -223,26 +223,13 @@ describe("audio and video commands", () => {
       parseVideoCommand(["compress", "clip.mp4", "--force"]),
     ).toThrow("--force requires --out");
     expect(() =>
-      parseVideoCommand([
-        "trim",
-        "clip.mp4",
-        "--start",
-        "2",
-        "--end",
-        "1",
-      ]),
+      parseVideoCommand(["trim", "clip.mp4", "--start", "2", "--end", "1"]),
     ).toThrow("--end must be after --start");
     expect(() => parseVideoCommand(["remux", "clip.mkv"])).toThrow(
       "video remux requires --to",
     );
     expect(() =>
-      parseVideoCommand([
-        "thumbnail",
-        "clip.mp4",
-        "--at",
-        "1",
-        "--replace",
-      ]),
+      parseVideoCommand(["thumbnail", "clip.mp4", "--at", "1", "--replace"]),
     ).toThrow("--replace is not supported for thumbnails");
     expect(() => parseVideoCommand(["resize", "clip.mp4"])).toThrow(
       "requires --width or --height",

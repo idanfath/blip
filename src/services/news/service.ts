@@ -23,7 +23,9 @@ import { newsProviders } from "./types.ts";
 type NewsCapability = {
   readonly config: { readonly apiKey?: string };
   search(request: ProviderNewsSearchRequest): Promise<NewsSearchResult>;
-  headlines(request: ProviderNewsHeadlinesRequest): Promise<NewsHeadlinesResult>;
+  headlines(
+    request: ProviderNewsHeadlinesRequest,
+  ): Promise<NewsHeadlinesResult>;
 };
 
 type OutputWriter = (

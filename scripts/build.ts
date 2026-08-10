@@ -9,9 +9,7 @@ const addonPackagePath = require.resolve(`${addonPackageName}/package`);
 const addonPackageRoot = dirname(addonPackagePath);
 const addonPath = findSharpAddon(addonPackageRoot);
 const libvipsPackageName = `@img/sharp-libvips-${runtimePlatform}`;
-const libvipsPath = resolveOptionalPackageAsset(
-  `${libvipsPackageName}/binary`,
-);
+const libvipsPath = resolveOptionalPackageAsset(`${libvipsPackageName}/binary`);
 const bindingModule = createSharpBindingModule({
   sharpVersion,
   runtimePlatform,
@@ -26,13 +24,10 @@ const result = await Bun.build({
     {
       name: "blip-sharp-native-binding",
       setup(build) {
-        build.onLoad(
-          { filter: /[\\/]sharp[\\/]dist[\\/]sharp\.mjs$/ },
-          () => ({
-            contents: bindingModule,
-            loader: "js",
-          }),
-        );
+        build.onLoad({ filter: /[\\/]sharp[\\/]dist[\\/]sharp\.mjs$/ }, () => ({
+          contents: bindingModule,
+          loader: "js",
+        }));
       },
     },
   ],
@@ -85,7 +80,9 @@ function resolveSharpRuntimePlatform(): string {
 
 function findSharpAddon(packageRoot: string): string {
   const glob = new Bun.Glob("lib/*.node");
-  const matches = Array.from(glob.scanSync({ cwd: packageRoot, absolute: true }));
+  const matches = Array.from(
+    glob.scanSync({ cwd: packageRoot, absolute: true }),
+  );
 
   if (matches.length !== 1) {
     throw new Error("Sharp native addon could not be determined");

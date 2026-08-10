@@ -184,7 +184,10 @@ function readLocation(value: unknown): WeatherLocation {
 }
 
 function readCurrent(value: unknown, units: WeatherUnitSystem): WeatherCurrent {
-  const current = readRecord(value, "WeatherAPI returned invalid current weather");
+  const current = readRecord(
+    value,
+    "WeatherAPI returned invalid current weather",
+  );
   const condition = readCondition(current.condition);
   return {
     validAt: normalizeLocalDateTime(
@@ -214,18 +217,30 @@ function readHours(
   maxHours: number,
 ): WeatherHour[] {
   const record = readRecord(payload, "WeatherAPI returned an invalid response");
-  const current = readRecord(record.current, "WeatherAPI returned invalid current weather");
+  const current = readRecord(
+    record.current,
+    "WeatherAPI returned invalid current weather",
+  );
   const startEpoch = readRequiredNumber(current, "last_updated_epoch") - 3_600;
-  const forecast = readRecord(record.forecast, "WeatherAPI returned invalid forecast");
+  const forecast = readRecord(
+    record.forecast,
+    "WeatherAPI returned invalid forecast",
+  );
   const forecastDays = readArray(forecast, "forecastday");
   const result: WeatherHour[] = [];
 
   for (const dayValue of forecastDays) {
-    const day = readRecord(dayValue, "WeatherAPI returned invalid forecast day");
+    const day = readRecord(
+      dayValue,
+      "WeatherAPI returned invalid forecast day",
+    );
     const hours = readArray(day, "hour");
 
     for (const hourValue of hours) {
-      const hour = readRecord(hourValue, "WeatherAPI returned invalid forecast hour");
+      const hour = readRecord(
+        hourValue,
+        "WeatherAPI returned invalid forecast hour",
+      );
       const epoch = readRequiredNumber(hour, "time_epoch");
 
       if (epoch < startEpoch) continue;
@@ -270,15 +285,24 @@ function readDays(
   maxDays: number,
 ): WeatherDay[] {
   const record = readRecord(payload, "WeatherAPI returned an invalid response");
-  const forecast = readRecord(record.forecast, "WeatherAPI returned invalid forecast");
+  const forecast = readRecord(
+    record.forecast,
+    "WeatherAPI returned invalid forecast",
+  );
   const forecastDays = readArray(forecast, "forecastday");
   const result: WeatherDay[] = [];
 
   for (const value of forecastDays) {
     if (result.length === maxDays) break;
     const item = readRecord(value, "WeatherAPI returned invalid forecast day");
-    const day = readRecord(item.day, "WeatherAPI returned invalid forecast day");
-    const astro = readRecord(item.astro, "WeatherAPI returned invalid astronomy data");
+    const day = readRecord(
+      item.day,
+      "WeatherAPI returned invalid forecast day",
+    );
+    const astro = readRecord(
+      item.astro,
+      "WeatherAPI returned invalid astronomy data",
+    );
     const date = readRequiredString(item, "date");
 
     result.push({
@@ -305,8 +329,7 @@ function readDays(
           }
         : {}),
       precipitationTotal: readUnitNumber(day, "totalprecip", units),
-      ...(readOptionalFlexibleNumber(day, "daily_chance_of_rain") !==
-      undefined
+      ...(readOptionalFlexibleNumber(day, "daily_chance_of_rain") !== undefined
         ? {
             precipitationProbabilityMax: readOptionalFlexibleNumber(
               day,
@@ -338,7 +361,10 @@ function readDays(
 }
 
 function readCondition(value: unknown) {
-  const condition = readRecord(value, "WeatherAPI returned invalid condition data");
+  const condition = readRecord(
+    value,
+    "WeatherAPI returned invalid condition data",
+  );
   return readWeatherApiCondition(
     readRequiredNumber(condition, "code"),
     readRequiredString(condition, "text"),
@@ -372,7 +398,10 @@ function readUnitNumber(
   prefix: string,
   units: WeatherUnitSystem,
 ): number {
-  return readRequiredNumber(record, `${prefix}_${units === "metric" ? metricSuffix(prefix) : imperialSuffix(prefix)}`);
+  return readRequiredNumber(
+    record,
+    `${prefix}_${units === "metric" ? metricSuffix(prefix) : imperialSuffix(prefix)}`,
+  );
 }
 
 function readOptionalUnitNumber(
@@ -380,11 +409,24 @@ function readOptionalUnitNumber(
   prefix: string,
   units: WeatherUnitSystem,
 ): number | undefined {
-  return readOptionalNumber(record, `${prefix}_${units === "metric" ? metricSuffix(prefix) : imperialSuffix(prefix)}`);
+  return readOptionalNumber(
+    record,
+    `${prefix}_${units === "metric" ? metricSuffix(prefix) : imperialSuffix(prefix)}`,
+  );
 }
 
 function metricSuffix(prefix: string): string {
-  if (["temp", "feelslike", "mintemp", "maxtemp", "minfeelslike", "maxfeelslike"].includes(prefix)) return "c";
+  if (
+    [
+      "temp",
+      "feelslike",
+      "mintemp",
+      "maxtemp",
+      "minfeelslike",
+      "maxfeelslike",
+    ].includes(prefix)
+  )
+    return "c";
   if (["wind", "gust", "maxwind"].includes(prefix)) return "kph";
   if (["precip", "totalprecip"].includes(prefix)) return "mm";
   if (prefix === "vis") return "km";
@@ -392,7 +434,17 @@ function metricSuffix(prefix: string): string {
 }
 
 function imperialSuffix(prefix: string): string {
-  if (["temp", "feelslike", "mintemp", "maxtemp", "minfeelslike", "maxfeelslike"].includes(prefix)) return "f";
+  if (
+    [
+      "temp",
+      "feelslike",
+      "mintemp",
+      "maxtemp",
+      "minfeelslike",
+      "maxfeelslike",
+    ].includes(prefix)
+  )
+    return "f";
   if (["wind", "gust", "maxwind"].includes(prefix)) return "mph";
   if (["precip", "totalprecip"].includes(prefix)) return "in";
   if (prefix === "vis") return "miles";
@@ -424,17 +476,24 @@ function createWeatherApiError(payload: unknown, status: number): Error {
   const code = readWeatherApiErrorCode(payload);
 
   if (code === 1006) return new Error("weather location was not found");
-  if (code === 2006 || status === 401) return new Error("WeatherAPI key is invalid");
+  if (code === 2006 || status === 401)
+    return new Error("WeatherAPI key is invalid");
   if (code === 2007) return new Error("WeatherAPI monthly quota was exceeded");
   if (code === 2008) return new Error("WeatherAPI key is disabled");
-  if (code === 2009) return new Error("WeatherAPI plan does not permit this request");
-  if (code === 9999 || status >= 500) return new Error("WeatherAPI service is unavailable");
+  if (code === 2009)
+    return new Error("WeatherAPI plan does not permit this request");
+  if (code === 9999 || status >= 500)
+    return new Error("WeatherAPI service is unavailable");
   if (status === 429) return new Error("WeatherAPI request was rate limited");
   return new Error(`WeatherAPI request failed with status ${status}`);
 }
 
 function readWeatherApiErrorCode(payload: unknown): number | undefined {
-  if (typeof payload !== "object" || payload === null || !("error" in payload)) {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("error" in payload)
+  ) {
     return undefined;
   }
 
@@ -466,7 +525,10 @@ function readArray(record: Record<string, unknown>, key: string): unknown[] {
   return value;
 }
 
-function readRequiredString(record: Record<string, unknown>, key: string): string {
+function readRequiredString(
+  record: Record<string, unknown>,
+  key: string,
+): string {
   const value = record[key];
 
   if (typeof value !== "string" || !value.trim()) {
@@ -484,7 +546,10 @@ function readOptionalString(
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-function readRequiredNumber(record: Record<string, unknown>, key: string): number {
+function readRequiredNumber(
+  record: Record<string, unknown>,
+  key: string,
+): number {
   const value = record[key];
 
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -499,7 +564,9 @@ function readOptionalNumber(
   key: string,
 ): number | undefined {
   const value = record[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
 }
 
 function readOptionalFlexibleNumber(

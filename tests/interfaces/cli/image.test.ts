@@ -73,17 +73,17 @@ describe("parseImageCommand", () => {
       replace: false,
     });
 
-    expect(
-      parseImageCommand(["convert", "photo.jpg", "--to", "heic"]),
-    ).toEqual({
-      operation: "convert",
-      inputPath: "photo.jpg",
-      format: "heic",
-      quality: undefined,
-      outputPath: undefined,
-      overwrite: false,
-      replace: false,
-    });
+    expect(parseImageCommand(["convert", "photo.jpg", "--to", "heic"])).toEqual(
+      {
+        operation: "convert",
+        inputPath: "photo.jpg",
+        format: "heic",
+        quality: undefined,
+        outputPath: undefined,
+        overwrite: false,
+        replace: false,
+      },
+    );
 
     expect(
       parseImageCommand([
@@ -166,12 +166,7 @@ describe("parseImageCommand", () => {
     });
 
     expect(
-      parseImageCommand([
-        "rmbg",
-        "portrait.jpg",
-        "--provider",
-        "removebg",
-      ]),
+      parseImageCommand(["rmbg", "portrait.jpg", "--provider", "removebg"]),
     ).toEqual({
       operation: "rmbg",
       inputPath: "portrait.jpg",
@@ -192,9 +187,9 @@ describe("parseImageCommand", () => {
   test("enforces output and operation-specific constraints", () => {
     expect(() => parseImageCommand([])).toThrow(CliUsageError);
     expect(() => parseImageCommand(["unknown"])).toThrow(CliUsageError);
-    expect(() => parseImageCommand(["compress", "photo.jpg", "--force"])).toThrow(
-      "--force requires --out",
-    );
+    expect(() =>
+      parseImageCommand(["compress", "photo.jpg", "--force"]),
+    ).toThrow("--force requires --out");
     expect(() =>
       parseImageCommand([
         "compress",
@@ -226,9 +221,9 @@ describe("parseImageCommand", () => {
     expect(() => parseImageCommand(["resize", "photo.jpg"])).toThrow(
       "image resize requires --width or --height",
     );
-    expect(() => parseImageCommand(["crop", "photo.jpg", "--left", "0"])).toThrow(
-      "image crop requires --left, --top, --width, and --height",
-    );
+    expect(() =>
+      parseImageCommand(["crop", "photo.jpg", "--left", "0"]),
+    ).toThrow("image crop requires --left, --top, --width, and --height");
     expect(() => parseImageCommand(["rotate", "photo.jpg"])).toThrow(
       "image rotate requires --degrees",
     );

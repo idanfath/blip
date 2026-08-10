@@ -86,7 +86,9 @@ export class NineRouterTextToSpeechProvider {
     }
 
     if (request.speed !== undefined) {
-      throw new TypeError("9Router text-to-speech does not support speed control");
+      throw new TypeError(
+        "9Router text-to-speech does not support speed control",
+      );
     }
 
     const baseUrl = normalizeNineRouterBaseUrl(this.config.baseUrl);
@@ -283,7 +285,9 @@ function validateNineRouterModelListRoute(
 
   const normalized = value.trim().toLowerCase();
 
-  if (!(nineRouterTextToSpeechRoutes as readonly string[]).includes(normalized)) {
+  if (
+    !(nineRouterTextToSpeechRoutes as readonly string[]).includes(normalized)
+  ) {
     throw new TypeError(
       `9Router model-list route must be one of: ${nineRouterTextToSpeechRoutes.join(", ")}`,
     );
@@ -294,7 +298,9 @@ function validateNineRouterModelListRoute(
 
 function readEdgeModels(payload: unknown): TextToSpeechModelCatalogEntry[] {
   if (!Array.isArray(payload)) {
-    throw new Error("9Router Edge TTS model listing returned an invalid response");
+    throw new Error(
+      "9Router Edge TTS model listing returned an invalid response",
+    );
   }
 
   const models: TextToSpeechModelCatalogEntry[] = [];
@@ -320,9 +326,7 @@ function readEdgeModels(payload: unknown): TextToSpeechModelCatalogEntry[] {
     }
 
     const language = locale.split("-", 1)[0] ?? locale;
-    const voice = voiceId
-      .replace(`${locale}-`, "")
-      .replace(/Neural$/, "");
+    const voice = voiceId.replace(`${locale}-`, "").replace(/Neural$/, "");
     const gender =
       typeof entry.Gender === "string" ? entry.Gender.toLowerCase() : undefined;
 
@@ -442,7 +446,10 @@ function formatRouteName(route: string): string {
 
 function readLanguageName(language: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language;
+    return (
+      new Intl.DisplayNames(["en"], { type: "language" }).of(language) ??
+      language
+    );
   } catch {
     return language;
   }

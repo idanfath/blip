@@ -58,10 +58,7 @@ describe("CurrentsProvider", () => {
           publishedAt: "2026-03-24T12:05:00.000Z",
           language: "en",
           authors: ["Market Desk"],
-          categories: [
-            "science_technology",
-            "economy_business_finance",
-          ],
+          categories: ["science_technology", "economy_business_finance"],
           source: {
             name: "example.com",
             url: "https://www.example.com",
@@ -91,9 +88,7 @@ describe("CurrentsProvider", () => {
       articles: [],
     });
     expect(requestUrl?.pathname).toBe("/v2/latest-news");
-    expect(requestUrl?.searchParams.get("category")).toBe(
-      "science_technology",
-    );
+    expect(requestUrl?.searchParams.get("category")).toBe("science_technology");
   });
 
   test("rejects unsupported common options before fetching", async () => {
@@ -109,16 +104,15 @@ describe("CurrentsProvider", () => {
     await expect(
       provider.search({ query: "ai", sortBy: "relevance" }),
     ).rejects.toThrow("Currents news search does not support sorting");
-    await expect(
-      provider.headlines({ query: "ai" }),
-    ).rejects.toThrow("Currents headlines do not support a query");
-    await expect(
-      provider.headlines({ category: "world" }),
-    ).rejects.toThrow("Currents headlines do not support the world category");
+    await expect(provider.headlines({ query: "ai" })).rejects.toThrow(
+      "Currents headlines do not support a query",
+    );
+    await expect(provider.headlines({ category: "world" })).rejects.toThrow(
+      "Currents headlines do not support the world category",
+    );
     expect(called).toBe(false);
   });
 });
-
 
 test("maps supported search date ranges and rejects search fields", async () => {
   let requestUrl: URL | undefined;

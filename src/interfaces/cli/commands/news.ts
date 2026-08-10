@@ -82,7 +82,10 @@ export function formatNewsResult(result: NewsResult): string {
   }
 
   for (const article of result.articles) {
-    lines.push("", `${article.position}. ${sanitizeTerminalText(article.title)}`);
+    lines.push(
+      "",
+      `${article.position}. ${sanitizeTerminalText(article.title)}`,
+    );
 
     const details = [sanitizeTerminalText(article.source.name)];
 
@@ -191,18 +194,12 @@ function parseCommonOption(
   }
 
   if (option === "--language") {
-    request.language = readCode(
-      readOptionValue(args, ++index, option),
-      option,
-    );
+    request.language = readCode(readOptionValue(args, ++index, option), option);
     return index;
   }
 
   if (option === "--country") {
-    request.country = readCode(
-      readOptionValue(args, ++index, option),
-      option,
-    );
+    request.country = readCode(readOptionValue(args, ++index, option), option);
     return index;
   }
 
@@ -219,7 +216,9 @@ function parseCommonOption(
   throw new CliUsageError(`unknown option: ${option}`);
 }
 
-function validateForce(request: NewsSearchRequest | NewsHeadlinesRequest): void {
+function validateForce(
+  request: NewsSearchRequest | NewsHeadlinesRequest,
+): void {
   if (request.overwrite && request.outputPath === undefined) {
     throw new CliUsageError("--force requires --out");
   }

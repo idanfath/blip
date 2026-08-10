@@ -12,9 +12,9 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -60,9 +60,7 @@ describe("readRuntimeEnvironment", () => {
     const path = join(directory, "custom.env");
     await writeFile(path, "BLIP_WEATHER_LOCATION=Makassar\n");
 
-    expect(
-      readRuntimeEnvironment({ BLIP_ENV_FILE: path }),
-    ).toMatchObject({
+    expect(readRuntimeEnvironment({ BLIP_ENV_FILE: path })).toMatchObject({
       BLIP_ENV_FILE: path,
       BLIP_WEATHER_LOCATION: "Makassar",
     });
@@ -72,9 +70,9 @@ describe("readRuntimeEnvironment", () => {
     const directory = await createTemporaryDirectory();
     const missing = join(directory, "missing.env");
 
-    expect(() =>
-      readRuntimeEnvironment({ BLIP_ENV_FILE: missing }),
-    ).toThrow(`Blip environment file was not found: ${resolve(missing)}`);
+    expect(() => readRuntimeEnvironment({ BLIP_ENV_FILE: missing })).toThrow(
+      `Blip environment file was not found: ${resolve(missing)}`,
+    );
     expect(() => readRuntimeEnvironment({ BLIP_ENV_FILE: " " })).toThrow(
       "BLIP_ENV_FILE must not be empty",
     );

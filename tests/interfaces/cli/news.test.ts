@@ -74,12 +74,7 @@ describe("parseNewsCommand", () => {
 
   test("accepts the additional news providers", () => {
     expect(
-      parseNewsCommand([
-        "search",
-        "AI regulation",
-        "--provider",
-        "currents",
-      ]),
+      parseNewsCommand(["search", "AI regulation", "--provider", "currents"]),
     ).toMatchObject({
       operation: "search",
       request: { provider: "currents" },
@@ -107,9 +102,9 @@ describe("parseNewsCommand", () => {
     expect(() =>
       parseNewsCommand(["headlines", "--from", "2026-08-01"]),
     ).toThrow(CliUsageError);
-    expect(() =>
-      parseNewsCommand(["headlines", "--force"]),
-    ).toThrow(CliUsageError);
+    expect(() => parseNewsCommand(["headlines", "--force"])).toThrow(
+      CliUsageError,
+    );
   });
 });
 

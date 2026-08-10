@@ -24,7 +24,9 @@ export async function runSearch(args: readonly string[]): Promise<number> {
     return 0;
   }
 
-  process.stdout.write(json ? formatSearchJson(result) : formatSearchResult(result));
+  process.stdout.write(
+    json ? formatSearchJson(result) : formatSearchResult(result),
+  );
   return 0;
 }
 
@@ -102,9 +104,13 @@ export function parseSearchCommand(
 
   if (
     provider !== "exa" &&
-    (searchType !== undefined || category !== undefined || country !== undefined)
+    (searchType !== undefined ||
+      category !== undefined ||
+      country !== undefined)
   ) {
-    throw new CliUsageError("--type, --category, and --country require --provider exa");
+    throw new CliUsageError(
+      "--type, --category, and --country require --provider exa",
+    );
   }
 
   return {

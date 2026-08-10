@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,9 +13,9 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -300,9 +294,9 @@ describe("FfmpegProvider", () => {
     await writeFile(outputPath, "existing");
     const provider = createProvider([]);
 
-    await expect(provider.convert({ inputPath, format: "mp4" })).rejects.toThrow(
-      "media output file already exists",
-    );
+    await expect(
+      provider.convert({ inputPath, format: "mp4" }),
+    ).rejects.toThrow("media output file already exists");
     expect(await readFile(outputPath, "utf8")).toBe("existing");
 
     const missing = new FfmpegProvider(defaultFfmpegConfig, {
@@ -389,9 +383,7 @@ function probeJson(path: string): string {
   );
 
   return JSON.stringify({
-    streams: audioOnly
-      ? [audioStream()]
-      : [videoStream(), audioStream()],
+    streams: audioOnly ? [audioStream()] : [videoStream(), audioStream()],
     format: {
       format_name: extension === ".mkv" ? "matroska,webm" : extension.slice(1),
       format_long_name: "fixture media",

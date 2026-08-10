@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types.ts";
+import type {
+  ProcessResult,
+  RunProcessOptions,
+} from "@src/shared/process/types.ts";
 import type { InstaloaderConfig } from "../config.ts";
 import { defaultInstaloaderConfig } from "../config.ts";
 import {
@@ -71,7 +74,8 @@ export class InstaloaderProvider {
     this.dependencies = {
       which: dependencies.which ?? ((binary) => Bun.which(binary)),
       runProcess: dependencies.runProcess ?? runProcess,
-      fileExists: dependencies.fileExists ?? ((path) => Bun.file(path).exists()),
+      fileExists:
+        dependencies.fileExists ?? ((path) => Bun.file(path).exists()),
       ensureDirectory:
         dependencies.ensureDirectory ??
         (async (path) => {
@@ -273,7 +277,8 @@ export class InstaloaderProvider {
     requestSessionFile: string | undefined,
   ): Promise<ResolvedAuth> {
     if (
-      (requestUsername !== undefined) !== (requestSessionFile !== undefined)
+      (requestUsername !== undefined) !==
+      (requestSessionFile !== undefined)
     ) {
       throw new TypeError(
         "Instaloader username and session file overrides must be supplied together",
@@ -392,11 +397,17 @@ export class InstaloaderProvider {
 
     if (hasSession && this.config.sessionFile) {
       try {
-        if (!(await this.dependencies.fileExists(resolve(this.config.sessionFile)))) {
+        if (
+          !(await this.dependencies.fileExists(
+            resolve(this.config.sessionFile),
+          ))
+        ) {
           warnings.push("configured Instaloader session file not found");
         }
       } catch {
-        warnings.push("configured Instaloader session file could not be checked");
+        warnings.push(
+          "configured Instaloader session file could not be checked",
+        );
       }
     }
 
@@ -433,12 +444,7 @@ function buildArgs(
   }
 
   if (auth.username && auth.sessionPath) {
-    args.push(
-      "--login",
-      auth.username,
-      "--sessionfile",
-      auth.sessionPath,
-    );
+    args.push("--login", auth.username, "--sessionfile", auth.sessionPath);
   }
 
   args.push("--", `-${shortcode}`);
@@ -470,7 +476,9 @@ function selectMetadataFile(
     )
     .sort();
 
-  return candidates.find((name) => name === `${shortcode}.json`) ?? candidates[0];
+  return (
+    candidates.find((name) => name === `${shortcode}.json`) ?? candidates[0]
+  );
 }
 
 function parseMetadataJson(value: string): Record<string, unknown> {
@@ -479,7 +487,9 @@ function parseMetadataJson(value: string): Record<string, unknown> {
   try {
     parsed = JSON.parse(value);
   } catch {
-    throw new InstaloaderOutputError("instaloader returned invalid metadata JSON");
+    throw new InstaloaderOutputError(
+      "instaloader returned invalid metadata JSON",
+    );
   }
 
   if (!isRecord(parsed)) {
@@ -535,7 +545,11 @@ function selectMetadata(
         assignString(metadata, "title", raw.title);
         break;
       case "ownerUsername":
-        assignString(metadata, "ownerUsername", readNested(raw, "owner", "username"));
+        assignString(
+          metadata,
+          "ownerUsername",
+          readNested(raw, "owner", "username"),
+        );
         break;
       case "ownerId":
         assignStringLike(metadata, "ownerId", readNested(raw, "owner", "id"));
@@ -547,7 +561,8 @@ function selectMetadata(
         assignNumber(
           metadata,
           "likeCount",
-          readCount(raw.edge_media_preview_like) ?? readCount(raw.edge_liked_by),
+          readCount(raw.edge_media_preview_like) ??
+            readCount(raw.edge_liked_by),
         );
         break;
       case "commentCount":
@@ -610,12 +625,15 @@ function selectMetadata(
 
 function mapMedia(raw: Record<string, unknown>): InstaloaderMediaItem[] {
   const sidecar = raw.edge_sidecar_to_children;
-  const edges = isRecord(sidecar) && Array.isArray(sidecar.edges)
-    ? sidecar.edges
-    : undefined;
+  const edges =
+    isRecord(sidecar) && Array.isArray(sidecar.edges)
+      ? sidecar.edges
+      : undefined;
   const nodes = edges
     ? edges
-        .map((edge) => (isRecord(edge) && isRecord(edge.node) ? edge.node : undefined))
+        .map((edge) =>
+          isRecord(edge) && isRecord(edge.node) ? edge.node : undefined,
+        )
         .filter((node): node is Record<string, unknown> => Boolean(node))
     : [raw];
 

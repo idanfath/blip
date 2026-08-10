@@ -1,6 +1,4 @@
-import {
-  validateNineRouterSpeechToTextModel,
-} from "./config.ts";
+import { validateNineRouterSpeechToTextModel } from "./config.ts";
 import type { GroqSpeechToTextProvider } from "./providers/groq.ts";
 import type { NineRouterSpeechToTextProvider } from "./providers/nine-router.ts";
 import type {
@@ -11,10 +9,7 @@ import type {
 } from "./types.ts";
 import { validateSpeechTimestampGranularities } from "./validation.ts";
 
-type GroqCapability = Pick<
-  GroqSpeechToTextProvider,
-  "config" | "transcribe"
->;
+type GroqCapability = Pick<GroqSpeechToTextProvider, "config" | "transcribe">;
 
 type NineRouterCapability = Pick<
   NineRouterSpeechToTextProvider,
@@ -42,7 +37,7 @@ export class SpeechToTextService {
     const timestamps = validateSpeechTimestampGranularities(request.timestamps);
     const nineRouterModel =
       request.provider === "9router"
-        ? request.model ?? this.nineRouter.config.defaultModel
+        ? (request.model ?? this.nineRouter.config.defaultModel)
         : this.nineRouter.config.defaultModel;
     const selectedProvider = request.provider ?? this.defaultProvider;
     const provider = selectSpeechToTextProvider(

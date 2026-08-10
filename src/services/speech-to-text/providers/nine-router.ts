@@ -81,10 +81,7 @@ export class NineRouterSpeechToTextProvider {
     return {
       provider: "9router",
       model,
-      ...transcription.read(
-        payload,
-        Math.round(performance.now() - startedAt),
-      ),
+      ...transcription.read(payload, Math.round(performance.now() - startedAt)),
     };
   }
 }

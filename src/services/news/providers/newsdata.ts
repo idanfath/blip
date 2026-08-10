@@ -51,7 +51,9 @@ export class NewsDataProvider {
     }
 
     if (validated.searchFields !== undefined) {
-      throw new TypeError("NewsData news search does not support search fields");
+      throw new TypeError(
+        "NewsData news search does not support search fields",
+      );
     }
 
     const url = this.createUrl();
@@ -128,7 +130,9 @@ export class NewsDataProvider {
       );
     } catch (error) {
       if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error(`NewsData ${operationLabel(operation)} request timed out`);
+        throw new Error(
+          `NewsData ${operationLabel(operation)} request timed out`,
+        );
       }
 
       throw new Error(`NewsData ${operationLabel(operation)} request failed`);
@@ -143,7 +147,9 @@ export class NewsDataProvider {
     try {
       payload = await response.json();
     } catch {
-      throw new Error(`NewsData ${operationLabel(operation)} returned invalid JSON`);
+      throw new Error(
+        `NewsData ${operationLabel(operation)} returned invalid JSON`,
+      );
     }
 
     if (
@@ -152,7 +158,9 @@ export class NewsDataProvider {
       !("status" in payload) ||
       payload.status !== "success"
     ) {
-      throw new Error(`NewsData rejected the ${operationLabel(operation)} request`);
+      throw new Error(
+        `NewsData rejected the ${operationLabel(operation)} request`,
+      );
     }
 
     return payload;
@@ -173,7 +181,10 @@ function operationLabel(operation: NewsDataOperation): string {
   return operation === "search" ? "news search" : "headlines";
 }
 
-function createStatusError(status: number, operation: NewsDataOperation): Error {
+function createStatusError(
+  status: number,
+  operation: NewsDataOperation,
+): Error {
   const label = operationLabel(operation);
 
   if (status === 400 || status === 422) {
@@ -236,7 +247,10 @@ function readNewsDataPayload(
   };
 }
 
-function readArticle(value: unknown, position: number): NewsArticle | undefined {
+function readArticle(
+  value: unknown,
+  position: number,
+): NewsArticle | undefined {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
@@ -251,10 +265,14 @@ function readArticle(value: unknown, position: number): NewsArticle | undefined 
   const parsedUrl = new URL(url);
   const providerArticleId = readNonEmptyString(value, "article_id");
   const description = readNonEmptyString(value, "description");
-  const imageUrl = readHttpUrl("image_url" in value ? value.image_url : undefined);
+  const imageUrl = readHttpUrl(
+    "image_url" in value ? value.image_url : undefined,
+  );
   const publishedAt = normalizeDate(readNonEmptyString(value, "pubDate"));
   const language = readNonEmptyString(value, "language")?.toLowerCase();
-  const authors = readStringList("creator" in value ? value.creator : undefined);
+  const authors = readStringList(
+    "creator" in value ? value.creator : undefined,
+  );
   const categories = readStringList(
     "category" in value ? value.category : undefined,
   );
@@ -286,10 +304,7 @@ function readArticle(value: unknown, position: number): NewsArticle | undefined 
   };
 }
 
-function readNonEmptyString(
-  value: object,
-  key: string,
-): string | undefined {
+function readNonEmptyString(value: object, key: string): string | undefined {
   if (!(key in value)) {
     return undefined;
   }

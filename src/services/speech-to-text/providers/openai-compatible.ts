@@ -25,9 +25,7 @@ export function isOpenAICompatibleTimeout(error: unknown): boolean {
   );
 }
 
-export function readOpenAICompatibleStatus(
-  error: unknown,
-): number | undefined {
+export function readOpenAICompatibleStatus(error: unknown): number | undefined {
   if (typeof error !== "object" || error === null) {
     return undefined;
   }

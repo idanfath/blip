@@ -89,7 +89,9 @@ export class TextToSpeechService {
       runtimeProvider !== "deepgram" &&
       runtimeProvider !== "9router"
     ) {
-      throw new TypeError(`unknown text-to-speech provider: ${runtimeProvider}`);
+      throw new TypeError(
+        `unknown text-to-speech provider: ${runtimeProvider}`,
+      );
     }
 
     if (runtimeModel !== undefined && request.provider === undefined) {
@@ -99,9 +101,7 @@ export class TextToSpeechService {
     }
 
     if (request.overwrite === true && request.outputPath === undefined) {
-      throw new TypeError(
-        "text-to-speech overwrite requires an output path",
-      );
+      throw new TypeError("text-to-speech overwrite requires an output path");
     }
 
     const format = validateTextToSpeechFormat(
@@ -114,7 +114,7 @@ export class TextToSpeechService {
     const selectedProvider = request.provider ?? this.config.defaultProvider;
     const nineRouterModel =
       request.provider === "9router"
-        ? request.model ?? this.nineRouter.config.defaultModel
+        ? (request.model ?? this.nineRouter.config.defaultModel)
         : this.nineRouter.config.defaultModel;
     const provider = selectTextToSpeechProvider(
       request.provider,
@@ -171,7 +171,9 @@ export class TextToSpeechService {
       });
     } catch (error) {
       if (isFileExistsError(error)) {
-        throw new Error(`text-to-speech output file already exists: ${outputPath}`);
+        throw new Error(
+          `text-to-speech output file already exists: ${outputPath}`,
+        );
       }
 
       throw error;
@@ -222,9 +224,7 @@ export function selectTextToSpeechProvider(
   throw new Error("no text-to-speech providers are configured");
 }
 
-export function validateTextToSpeechFormat(
-  value: unknown,
-): TextToSpeechFormat {
+export function validateTextToSpeechFormat(value: unknown): TextToSpeechFormat {
   if (
     typeof value !== "string" ||
     !(textToSpeechFormats as readonly string[]).includes(value)
@@ -256,7 +256,9 @@ function validateTextToSpeechModelLanguageFilter(value: string): string {
   const normalized = value.trim().toLowerCase();
 
   if (!normalized) {
-    throw new TypeError("text-to-speech model language filter must not be empty");
+    throw new TypeError(
+      "text-to-speech model language filter must not be empty",
+    );
   }
 
   return normalized;
@@ -295,10 +297,7 @@ function filterTextToSpeechModelCatalog(
   };
 }
 
-function validateOutputPath(
-  value: string,
-  format: TextToSpeechFormat,
-): string {
+function validateOutputPath(value: string, format: TextToSpeechFormat): string {
   const outputPath = value.trim();
 
   if (!outputPath) {

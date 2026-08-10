@@ -14,20 +14,38 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) => rm(path, { recursive: true, force: true })),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
 describe("BtchProvider", () => {
   test("detects only supported BTCH URL shapes", () => {
-    expect(detectBtchPlatform("https://www.threads.com/@person/post/ABC123")).toBe("threads");
-    expect(detectBtchPlatform("https://www.threads.com/t/ABC123")).toBe("threads");
-    expect(detectBtchPlatform("https://www.threads.com/share/ABC123")).toBe("threads");
-    expect(detectBtchPlatform("https://www.xiaohongshu.com/explore/ABC123")).toBe("xiaohongshu");
-    expect(detectBtchPlatform("https://xhslink.com/o/ABC123")).toBe("xiaohongshu");
-    expect(detectBtchPlatform("https://open.spotify.com/track/ABC123")).toBe("spotify");
-    expect(detectBtchPlatform("https://open.spotify.com/album/ABC123")).toBeUndefined();
-    expect(detectBtchPlatform("https://www.threads.com/@person")).toBeUndefined();
+    expect(
+      detectBtchPlatform("https://www.threads.com/@person/post/ABC123"),
+    ).toBe("threads");
+    expect(detectBtchPlatform("https://www.threads.com/t/ABC123")).toBe(
+      "threads",
+    );
+    expect(detectBtchPlatform("https://www.threads.com/share/ABC123")).toBe(
+      "threads",
+    );
+    expect(
+      detectBtchPlatform("https://www.xiaohongshu.com/explore/ABC123"),
+    ).toBe("xiaohongshu");
+    expect(detectBtchPlatform("https://xhslink.com/o/ABC123")).toBe(
+      "xiaohongshu",
+    );
+    expect(detectBtchPlatform("https://open.spotify.com/track/ABC123")).toBe(
+      "spotify",
+    );
+    expect(
+      detectBtchPlatform("https://open.spotify.com/album/ABC123"),
+    ).toBeUndefined();
+    expect(
+      detectBtchPlatform("https://www.threads.com/@person"),
+    ).toBeUndefined();
   });
 
   test("normalizes Xiaohongshu metadata", async () => {
@@ -103,12 +121,16 @@ describe("BtchProvider", () => {
     });
 
     expect(result.platform).toBe("threads");
-    expect(result.outputPaths).toEqual([join(outputDir, "threads-ABC123.webp")]);
+    expect(result.outputPaths).toEqual([
+      join(outputDir, "threads-ABC123.webp"),
+    ]);
     expect(result.metadataFileWritten).toBe(true);
-    expect(await Bun.file(join(outputDir, "threads-ABC123.webp")).bytes()).toEqual(
-      new Uint8Array([1, 2, 3]),
-    );
-    expect(await Bun.file(join(outputDir, "threads-ABC123.json")).exists()).toBe(true);
+    expect(
+      await Bun.file(join(outputDir, "threads-ABC123.webp")).bytes(),
+    ).toEqual(new Uint8Array([1, 2, 3]));
+    expect(
+      await Bun.file(join(outputDir, "threads-ABC123.json")).exists(),
+    ).toBe(true);
     expect(calls).toHaveLength(3);
   });
 
@@ -226,8 +248,16 @@ describe("BtchProvider", () => {
             title: "Track",
             duration: 123,
             formats: [
-              { url: "https://cdn.example/128.mp3", quality: "128kbps", ext: "mp3" },
-              { url: "https://cdn.example/320.mp3", quality: "320kbps", ext: "mp3" },
+              {
+                url: "https://cdn.example/128.mp3",
+                quality: "128kbps",
+                ext: "mp3",
+              },
+              {
+                url: "https://cdn.example/320.mp3",
+                quality: "320kbps",
+                ext: "mp3",
+              },
             ],
           },
         });

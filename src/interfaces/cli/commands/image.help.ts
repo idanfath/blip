@@ -150,7 +150,9 @@ const convertHelp: CliCommandSpec = {
     { command: "blip image convert photo.png --to webp" },
     { command: "blip image convert photo.heic --to png" },
     { command: "blip image convert photo.jpg --to heic" },
-    { command: "blip image convert photo.png --to avif --quality 60 --replace" },
+    {
+      command: "blip image convert photo.png --to avif --quality 60 --replace",
+    },
   ],
 };
 
@@ -220,7 +222,8 @@ const rotateHelp: CliCommandSpec = {
     {
       flags: ["--degrees"],
       valueName: "number",
-      description: "Rotate clockwise by this many degrees; negatives are allowed",
+      description:
+        "Rotate clockwise by this many degrees; negatives are allowed",
     },
     ...destinationOptions,
   ],

@@ -70,7 +70,9 @@ export class TelegramBotProvider {
       payload = await response.json();
     } catch {
       if (!response.ok) {
-        throw new Error(`Telegram Bot API failed with status ${response.status}`);
+        throw new Error(
+          `Telegram Bot API failed with status ${response.status}`,
+        );
       }
 
       throw new Error("Telegram Bot API returned invalid JSON");
@@ -92,7 +94,10 @@ export class TelegramBotProvider {
   }
 }
 
-function readDescription(value: unknown, credential: string): string | undefined {
+function readDescription(
+  value: unknown,
+  credential: string,
+): string | undefined {
   if (
     typeof value !== "object" ||
     value === null ||

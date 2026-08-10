@@ -48,8 +48,8 @@ export type NewsOutputRequest = {
 
 export type NewsSearchRequest = ProviderNewsSearchRequest & NewsOutputRequest;
 
-export type NewsHeadlinesRequest =
-  ProviderNewsHeadlinesRequest & NewsOutputRequest;
+export type NewsHeadlinesRequest = ProviderNewsHeadlinesRequest &
+  NewsOutputRequest;
 
 export type NewsSource = {
   id?: string;

@@ -166,11 +166,7 @@ describe("renderHelp", () => {
       "video",
       "resize",
     ]);
-    const crop = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "crop",
-    ]);
+    const crop = resolveHelpRequest(rootCommandSpec, ["help", "video", "crop"]);
     const rotate = resolveHelpRequest(rootCommandSpec, [
       "help",
       "video",
@@ -210,9 +206,9 @@ describe("renderHelp", () => {
     expect(cropOutput).toContain("positive even");
     expect(rotateOutput).toContain("--degrees <number>");
     expect(rotateOutput).toContain("uncovered pixels are black");
-    expect(() => resolveHelpRequest(rootCommandSpec, ["help", "media"])).toThrow(
-      CliUsageError,
-    );
+    expect(() =>
+      resolveHelpRequest(rootCommandSpec, ["help", "media"]),
+    ).toThrow(CliUsageError);
   });
 
   test("renders image generation and processing help", () => {
@@ -223,7 +219,9 @@ describe("renderHelp", () => {
     ]);
     const generationOutput = renderHelp(generation!.command);
 
-    expect(generationOutput).toContain("blip image generate <prompt> [options]");
+    expect(generationOutput).toContain(
+      "blip image generate <prompt> [options]",
+    );
     expect(generationOutput).toContain("vertex/gemini-3-pro-image");
     expect(generationOutput).toContain("vertex/gemini-3.1-flash-image");
     expect(generationOutput).toContain("vertex/gemini-3.1-flash-lite-image");
@@ -316,7 +314,10 @@ describe("renderHelp", () => {
   });
 
   test("renders speech-to-text providers, models, and timestamp choices", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "transcribe"]);
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "transcribe",
+    ]);
     const output = renderHelp(resolved!.command);
 
     expect(output).toContain("blip transcribe <audio-path> [options]");
@@ -334,9 +335,12 @@ describe("renderHelp", () => {
   });
 });
 
-
 test("renders news date and search-field options dynamically", () => {
-  const resolved = resolveHelpRequest(rootCommandSpec, ["help", "news", "search"]);
+  const resolved = resolveHelpRequest(rootCommandSpec, [
+    "help",
+    "news",
+    "search",
+  ]);
   const output = renderHelp(resolved!.command);
 
   expect(output).toContain("--from <date>");

@@ -69,9 +69,9 @@ describe("parseNotifyCommand", () => {
   });
 
   test("rejects provider-specific options in automatic mode", () => {
-    expect(() =>
-      parseNotifyCommand(["hello", "--username", "Blip"]),
-    ).toThrow(CliUsageError);
+    expect(() => parseNotifyCommand(["hello", "--username", "Blip"])).toThrow(
+      CliUsageError,
+    );
   });
 
   test("rejects provider-specific options with several providers", () => {
@@ -105,9 +105,9 @@ describe("parseNotifyCommand", () => {
   });
 
   test("rejects an unknown provider", () => {
-    expect(() =>
-      parseNotifyCommand(["hello", "--provider", "ntfy"]),
-    ).toThrow(CliUsageError);
+    expect(() => parseNotifyCommand(["hello", "--provider", "ntfy"])).toThrow(
+      CliUsageError,
+    );
   });
 
   test("rejects a missing message", () => {

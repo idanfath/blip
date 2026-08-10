@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  defaultExaConfig,
-  ExaProvider,
-} from "@src/services/search/index.ts";
+import { defaultExaConfig, ExaProvider } from "@src/services/search/index.ts";
 
 describe("ExaProvider", () => {
   test("posts search controls and normalizes highlighted results", async () => {
@@ -86,12 +83,12 @@ describe("ExaProvider", () => {
       },
     );
 
-    await expect(provider.search({ query: "", country: "id" })).rejects.toBeInstanceOf(
-      TypeError,
-    );
-    await expect(provider.search({ query: "hello", country: "ind" })).rejects.toThrow(
-      "Exa search country must be a two-letter code",
-    );
+    await expect(
+      provider.search({ query: "", country: "id" }),
+    ).rejects.toBeInstanceOf(TypeError);
+    await expect(
+      provider.search({ query: "hello", country: "ind" }),
+    ).rejects.toThrow("Exa search country must be a two-letter code");
     expect(fetched).toBe(false);
   });
 

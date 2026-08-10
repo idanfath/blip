@@ -8,10 +8,7 @@ import type {
   RunProcessOptions,
 } from "@src/shared/process/types.ts";
 
-import {
-  defaultAudioPlayerConfig,
-  type AudioPlayerConfig,
-} from "./config.ts";
+import { defaultAudioPlayerConfig, type AudioPlayerConfig } from "./config.ts";
 import type {
   AudioPlayerDiagnostic,
   PlayAudioRequest,

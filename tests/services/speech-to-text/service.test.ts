@@ -68,10 +68,7 @@ describe("SpeechToTextService", () => {
       model = request.model;
       return groqResult;
     };
-    const service = new SpeechToTextService(
-      groq,
-      createNineRouterCapability(),
-    );
+    const service = new SpeechToTextService(groq, createNineRouterCapability());
 
     await expect(
       service.transcribe({
@@ -176,21 +173,23 @@ describe("SpeechToTextService", () => {
         audio: { content: new Blob(["x"]), fileName: "audio.wav" },
         timestamps: ["segment"],
       }),
-    ).rejects.toThrow("9Router transcription did not return requested segments");
+    ).rejects.toThrow(
+      "9Router transcription did not return requested segments",
+    );
   });
 });
 
 describe("selectSpeechToTextProvider", () => {
   test("selects explicit, default, and sole configured providers", () => {
-    expect(
-      selectSpeechToTextProvider("groq", undefined, true, false),
-    ).toBe("groq");
-    expect(
-      selectSpeechToTextProvider(undefined, "9router", false, true),
-    ).toBe("9router");
-    expect(
-      selectSpeechToTextProvider(undefined, undefined, false, true),
-    ).toBe("9router");
+    expect(selectSpeechToTextProvider("groq", undefined, true, false)).toBe(
+      "groq",
+    );
+    expect(selectSpeechToTextProvider(undefined, "9router", false, true)).toBe(
+      "9router",
+    );
+    expect(selectSpeechToTextProvider(undefined, undefined, false, true)).toBe(
+      "9router",
+    );
   });
 
   test("rejects absent, unconfigured, and ambiguous providers", () => {

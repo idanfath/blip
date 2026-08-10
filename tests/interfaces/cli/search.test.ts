@@ -75,12 +75,12 @@ describe("parseSearchCommand", () => {
   });
 
   test("rejects invalid provider, limit, and provider-specific usage", () => {
-    expect(() =>
-      parseSearchCommand(["hello", "--provider", "other"]),
-    ).toThrow(CliUsageError);
-    expect(() =>
-      parseSearchCommand(["hello", "--limit", "0"]),
-    ).toThrow(CliUsageError);
+    expect(() => parseSearchCommand(["hello", "--provider", "other"])).toThrow(
+      CliUsageError,
+    );
+    expect(() => parseSearchCommand(["hello", "--limit", "0"])).toThrow(
+      CliUsageError,
+    );
     expect(() => parseSearchCommand(["hello", "--force"])).toThrow(
       CliUsageError,
     );

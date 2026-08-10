@@ -23,9 +23,9 @@ describe("AudioPlayerService", () => {
         ]);
         playedPath = args.at(-1) ?? "";
         expect(existsSync(playedPath)).toBe(true);
-        expect(Array.from(new Uint8Array(await Bun.file(playedPath).arrayBuffer()))).toEqual([
-          1, 2, 3,
-        ]);
+        expect(
+          Array.from(new Uint8Array(await Bun.file(playedPath).arrayBuffer())),
+        ).toEqual([1, 2, 3]);
         return {
           command,
           args,

@@ -36,7 +36,9 @@ export class DiscordWebhookProvider {
     }
 
     if (request.content.length > 2_000) {
-      throw new TypeError("Discord notification content must not exceed 2000 characters");
+      throw new TypeError(
+        "Discord notification content must not exceed 2000 characters",
+      );
     }
 
     let response: Response;

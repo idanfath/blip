@@ -9,9 +9,9 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -65,7 +65,7 @@ describe("QrService", () => {
       output: "file",
       outputPath: resolve(outputPath),
     });
-    expect([...await readFile(outputPath)]).toEqual([1, 2, 3]);
+    expect([...(await readFile(outputPath))]).toEqual([1, 2, 3]);
   });
 
   test("refuses to overwrite an existing file unless requested", async () => {
@@ -85,7 +85,7 @@ describe("QrService", () => {
       outputPath,
       overwrite: true,
     });
-    expect([...await readFile(outputPath)]).toEqual([4, 5, 6]);
+    expect([...(await readFile(outputPath))]).toEqual([4, 5, 6]);
   });
 
   test("rejects empty content and non-PNG output", async () => {

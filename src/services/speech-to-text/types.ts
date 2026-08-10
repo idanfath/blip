@@ -5,8 +5,7 @@ export const groqSpeechToTextModels = [
   "whisper-large-v3-turbo",
   "whisper-large-v3",
 ] as const;
-export type GroqSpeechToTextModel =
-  (typeof groqSpeechToTextModels)[number];
+export type GroqSpeechToTextModel = (typeof groqSpeechToTextModels)[number];
 export type NineRouterSpeechToTextModel = string;
 
 export const speechTimestampGranularities = ["segment", "word"] as const;
@@ -40,11 +39,10 @@ export type AutomaticSpeechTranscriptionRequest =
     model?: never;
   };
 
-export type GroqSpeechTranscriptionRequest =
-  BaseSpeechTranscriptionRequest & {
-    provider: "groq";
-    model?: GroqSpeechToTextModel;
-  };
+export type GroqSpeechTranscriptionRequest = BaseSpeechTranscriptionRequest & {
+  provider: "groq";
+  model?: GroqSpeechToTextModel;
+};
 
 export type NineRouterSpeechTranscriptionRequest =
   BaseSpeechTranscriptionRequest & {
@@ -57,8 +55,7 @@ export type SpeechTranscriptionRequest =
   | GroqSpeechTranscriptionRequest
   | NineRouterSpeechTranscriptionRequest;
 
-export type ProviderSpeechTranscriptionRequest =
-  BaseSpeechTranscriptionRequest;
+export type ProviderSpeechTranscriptionRequest = BaseSpeechTranscriptionRequest;
 
 export type GroqProviderSpeechTranscriptionRequest =
   ProviderSpeechTranscriptionRequest & {
@@ -91,11 +88,10 @@ export type SpeechTranscriptionResultBase = {
   durationMs: number;
 };
 
-export type GroqSpeechTranscriptionResult =
-  SpeechTranscriptionResultBase & {
-    provider: "groq";
-    model: GroqSpeechToTextModel;
-  };
+export type GroqSpeechTranscriptionResult = SpeechTranscriptionResultBase & {
+  provider: "groq";
+  model: GroqSpeechToTextModel;
+};
 
 export type NineRouterSpeechTranscriptionResult =
   SpeechTranscriptionResultBase & {

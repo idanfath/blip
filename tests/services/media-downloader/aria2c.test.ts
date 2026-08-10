@@ -15,9 +15,9 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -102,9 +102,9 @@ describe("Aria2cProvider", () => {
       },
     });
 
-    await expect(provider.download({ url: "--version" })).rejects.toBeInstanceOf(
-      TypeError,
-    );
+    await expect(
+      provider.download({ url: "--version" }),
+    ).rejects.toBeInstanceOf(TypeError);
     expect(spawned).toBe(false);
   });
 });

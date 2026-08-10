@@ -23,12 +23,14 @@ const commonOptions: readonly CliOptionSpec[] = [
   {
     flags: ["--latitude"],
     valueName: "degrees",
-    description: "Target latitude; requires --longitude and no location argument",
+    description:
+      "Target latitude; requires --longitude and no location argument",
   },
   {
     flags: ["--longitude"],
     valueName: "degrees",
-    description: "Target longitude; requires --latitude and no location argument",
+    description:
+      "Target longitude; requires --latitude and no location argument",
   },
   ...outputOptions,
 ];

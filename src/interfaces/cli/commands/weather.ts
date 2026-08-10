@@ -58,7 +58,8 @@ export function parseWeatherCommand(
   }
 
   const values = args.slice(1);
-  const place = values[0] && !values[0].startsWith("--") ? values[0] : undefined;
+  const place =
+    values[0] && !values[0].startsWith("--") ? values[0] : undefined;
   let provider: WeatherProvider | undefined;
   let units: WeatherUnitSystem | undefined;
   let latitude: number | undefined;
@@ -240,9 +241,7 @@ function createTarget(
   }
 
   if (latitude === undefined || longitude === undefined) {
-    throw new CliUsageError(
-      "both --latitude and --longitude are required",
-    );
+    throw new CliUsageError("both --latitude and --longitude are required");
   }
 
   return { type: "coordinates", latitude, longitude };

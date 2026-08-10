@@ -66,8 +66,8 @@ export async function runSpeak(args: readonly string[]): Promise<number> {
   const format = parsed.format ?? config.textToSpeech.defaultFormat;
   const outputPath = parsed.play
     ? parsed.outputPath
-    : parsed.outputPath ??
-      createDefaultSpeechOutputPath(config.textToSpeech.outputDir, format);
+    : (parsed.outputPath ??
+      createDefaultSpeechOutputPath(config.textToSpeech.outputDir, format));
   const common = {
     text: parsed.text,
     format,
@@ -108,9 +108,7 @@ export async function runSpeak(args: readonly string[]): Promise<number> {
   return 0;
 }
 
-export function parseSpeakCommand(
-  args: readonly string[],
-): ParsedSpeakCommand {
+export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
   let text: string | undefined;
   let startIndex = 0;
 
@@ -238,7 +236,9 @@ export function parseSpeakCommand(
   }
 
   if (provider === "9router" && speed !== undefined) {
-    throw new CliUsageError("--speed is not supported by 9Router text-to-speech");
+    throw new CliUsageError(
+      "--speed is not supported by 9Router text-to-speech",
+    );
   }
 
   if (provider === "9router" && format !== undefined && format !== "mp3") {
@@ -390,7 +390,10 @@ function formatDetailedRoute(route: TextToSpeechRouteCatalog): string {
     );
   }
 
-  if (route.models.length === 0 && (!route.voices || route.voices.length === 0)) {
+  if (
+    route.models.length === 0 &&
+    (!route.voices || route.voices.length === 0)
+  ) {
     lines.push("", "No matching models found.");
   }
 
@@ -401,7 +404,10 @@ function formatDetailedRoute(route: TextToSpeechRouteCatalog): string {
   return lines.join("\n");
 }
 
-function formatTable(headers: readonly string[], rows: readonly string[][]): string {
+function formatTable(
+  headers: readonly string[],
+  rows: readonly string[][],
+): string {
   const widths = headers.map((header, index) =>
     Math.max(header.length, ...rows.map((row) => row[index]?.length ?? 0)),
   );
@@ -424,7 +430,9 @@ function readRouteSources(route: TextToSpeechRouteCatalog): string {
 
 function formatRouteAvailability(route: TextToSpeechRouteCatalog): string {
   const languageCount = new Set(
-    route.models.flatMap((model) => model.languages.map((value) => value.split("-")[0])),
+    route.models.flatMap((model) =>
+      model.languages.map((value) => value.split("-")[0]),
+    ),
   ).size;
 
   if (route.route === "edge-tts") {

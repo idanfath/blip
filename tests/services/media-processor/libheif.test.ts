@@ -38,9 +38,9 @@ const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -211,9 +211,10 @@ describe("LibheifHeicProvider", () => {
             return processResult(command, args, "1.23.1\n");
           }
 
-          const capability = args[0] === "--list-decoders"
-            ? "HEIC decoders:\n- libde265\n"
-            : "HEIC encoders:\n- x265\n";
+          const capability =
+            args[0] === "--list-decoders"
+              ? "HEIC decoders:\n- libde265\n"
+              : "HEIC encoders:\n- x265\n";
           return processResult(command, args, capability);
         },
       },
@@ -235,12 +236,14 @@ describe("LibheifHeicProvider", () => {
         version: "1.23.1",
       },
     ]);
-    expect(calls.every(({ options }) => options?.timeoutMs === 5000)).toBe(true);
+    expect(calls.every(({ options }) => options?.timeoutMs === 5000)).toBe(
+      true,
+    );
 
     const missingEncoder = new LibheifHeicProvider(
       {},
       {
-        which: (binary) => binary === "heif-enc" ? null : "/usr/bin/heif-dec",
+        which: (binary) => (binary === "heif-enc" ? null : "/usr/bin/heif-dec"),
         runProcess: async (command, args) =>
           args[0] === "--version"
             ? processResult(command, args, "1.23.1\n")

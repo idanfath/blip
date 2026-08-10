@@ -18,9 +18,9 @@ const metadataPrefix = "__BLIP_METADATA__";
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -106,13 +106,16 @@ describe("YtDlpProvider", () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-meta-");
     const outputPath = join(resolve(outputDir), "video.webm");
     let args: readonly string[] = [];
-    const provider = createProvider(outputDir, async (_command, invocationArgs) => {
-      args = invocationArgs;
-      return successfulResult(
-        `${metadataPrefix}${JSON.stringify({ id: "video", title: "Title", uploader: "Person" })}\n` +
-          `${pathPrefix}${outputPath}\n`,
-      );
-    });
+    const provider = createProvider(
+      outputDir,
+      async (_command, invocationArgs) => {
+        args = invocationArgs;
+        return successfulResult(
+          `${metadataPrefix}${JSON.stringify({ id: "video", title: "Title", uploader: "Person" })}\n` +
+            `${pathPrefix}${outputPath}\n`,
+        );
+      },
+    );
 
     const result = await provider.download({
       url: "https://www.youtube.com/watch?v=video",
@@ -129,10 +132,15 @@ describe("YtDlpProvider", () => {
   test("extracts metadata and tolerates missing fields", async () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-info-");
     let args: readonly string[] = [];
-    const provider = createProvider(outputDir, async (_command, invocationArgs) => {
-      args = invocationArgs;
-      return successfulResult(JSON.stringify({ id: "video", title: "Title" }));
-    });
+    const provider = createProvider(
+      outputDir,
+      async (_command, invocationArgs) => {
+        args = invocationArgs;
+        return successfulResult(
+          JSON.stringify({ id: "video", title: "Title" }),
+        );
+      },
+    );
 
     const result = await provider.getMetadata({
       url: "https://www.youtube.com/watch?v=video",
@@ -169,18 +177,21 @@ describe("YtDlpProvider", () => {
   test("retrieves bounded comments and filters selected fields", async () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-comments-");
     let args: readonly string[] = [];
-    const provider = createProvider(outputDir, async (_command, invocationArgs) => {
-      args = invocationArgs;
-      return successfulResult(
-        JSON.stringify({
-          title: "Title",
-          comments: [
-            { id: "1", text: "one", author: "a" },
-            { id: "2", text: "two", author: "b" },
-          ],
-        }),
-      );
-    });
+    const provider = createProvider(
+      outputDir,
+      async (_command, invocationArgs) => {
+        args = invocationArgs;
+        return successfulResult(
+          JSON.stringify({
+            title: "Title",
+            comments: [
+              { id: "1", text: "one", author: "a" },
+              { id: "2", text: "two", author: "b" },
+            ],
+          }),
+        );
+      },
+    );
 
     const result = await provider.getMetadata({
       url: "https://www.youtube.com/watch?v=video",
@@ -222,7 +233,9 @@ describe("YtDlpProvider", () => {
   });
 
   test("rejects a missing cookies file without exposing its path", async () => {
-    const outputDir = await createTemporaryDirectory("blip-yt-dlp-missing-auth-");
+    const outputDir = await createTemporaryDirectory(
+      "blip-yt-dlp-missing-auth-",
+    );
     const cookiesFile = join(outputDir, "session.txt");
     const provider = new YtDlpProvider(defaultYtDlpConfig, {
       which: () => "/usr/bin/yt-dlp",
@@ -314,9 +327,9 @@ describe("YtDlpProvider", () => {
       },
     });
 
-    await expect(provider.download({ url: "--version" })).rejects.toBeInstanceOf(
-      TypeError,
-    );
+    await expect(
+      provider.download({ url: "--version" }),
+    ).rejects.toBeInstanceOf(TypeError);
     await expect(
       provider.getMetadata({ url: "--version" }),
     ).rejects.toBeInstanceOf(TypeError);

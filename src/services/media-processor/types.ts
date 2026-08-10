@@ -1,4 +1,10 @@
-export const sharpImageFormats = ["jpeg", "png", "webp", "avif", "tiff"] as const;
+export const sharpImageFormats = [
+  "jpeg",
+  "png",
+  "webp",
+  "avif",
+  "tiff",
+] as const;
 export type SharpImageFormat = (typeof sharpImageFormats)[number];
 
 export const imageConvertFormats = [...sharpImageFormats, "heic"] as const;
@@ -16,13 +22,7 @@ export type ImageResizeFit = (typeof imageResizeFits)[number];
 export const mediaVideoFormats = ["mp4", "webm"] as const;
 export type MediaVideoFormat = (typeof mediaVideoFormats)[number];
 
-export const mediaAudioFormats = [
-  "mp3",
-  "m4a",
-  "opus",
-  "flac",
-  "wav",
-] as const;
+export const mediaAudioFormats = ["mp3", "m4a", "opus", "flac", "wav"] as const;
 export type MediaAudioFormat = (typeof mediaAudioFormats)[number];
 
 export const mediaConvertFormats = [
@@ -31,13 +31,8 @@ export const mediaConvertFormats = [
 ] as const;
 export type MediaConvertFormat = (typeof mediaConvertFormats)[number];
 
-export const mediaCompressionLevels = [
-  "light",
-  "balanced",
-  "strong",
-] as const;
-export type MediaCompressionLevel =
-  (typeof mediaCompressionLevels)[number];
+export const mediaCompressionLevels = ["light", "balanced", "strong"] as const;
+export type MediaCompressionLevel = (typeof mediaCompressionLevels)[number];
 
 export const mediaRemuxFormats = ["mp4", "mkv", "webm"] as const;
 export type MediaRemuxFormat = (typeof mediaRemuxFormats)[number];
@@ -231,13 +226,7 @@ export type RemoveImageBackgroundResult = {
 
 export type MediaStreamInfo = {
   index: number;
-  type:
-    | "video"
-    | "audio"
-    | "subtitle"
-    | "data"
-    | "attachment"
-    | "unknown";
+  type: "video" | "audio" | "subtitle" | "data" | "attachment" | "unknown";
   codec: string;
   profile?: string;
   durationSeconds?: number;

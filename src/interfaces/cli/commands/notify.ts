@@ -147,7 +147,9 @@ function readProviders(value: string): NotificationProviderSelection[] {
   }
 
   for (const provider of providers) {
-    if (!(notificationProviderSelections as readonly string[]).includes(provider)) {
+    if (
+      !(notificationProviderSelections as readonly string[]).includes(provider)
+    ) {
       throw new CliUsageError(`unknown notification provider: ${provider}`);
     }
   }

@@ -84,7 +84,8 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
 function diagnoseBackgroundRemovalCredentials(
   config: AppConfig,
 ): CredentialDiagnostic {
-  const defaultProvider = config.mediaProcessor.defaultBackgroundRemovalProvider;
+  const defaultProvider =
+    config.mediaProcessor.defaultBackgroundRemovalProvider;
   const removeBgConfigured = Boolean(
     config.mediaProcessor.removebg.apiKey?.trim(),
   );
@@ -287,8 +288,7 @@ function diagnoseSpeechToTextCredentials(
       name: "speech-to-text",
       status: "failed",
       details,
-      message:
-        "default speech-to-text provider is missing its model: 9router",
+      message: "default speech-to-text provider is missing its model: 9router",
     };
   }
 
@@ -433,7 +433,9 @@ function diagnoseTextToSpeechCredentials(
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.weather.defaultProvider ?? "open-meteo";
   const openMeteoConfigured = Boolean(config.weather.openMeteo.apiKey?.trim());
-  const weatherApiConfigured = Boolean(config.weather.weatherApi.apiKey?.trim());
+  const weatherApiConfigured = Boolean(
+    config.weather.weatherApi.apiKey?.trim(),
+  );
   const details = [
     `default provider: ${defaultProvider}`,
     `Open-Meteo customer key: ${formatConfigured(openMeteoConfigured)}`,
@@ -532,7 +534,9 @@ function printDependencyDiagnostic(
   }
 
   if (!diagnostic.ok) {
-    const suffix = optional ? ` to use optional ${diagnostic.name} features` : "";
+    const suffix = optional
+      ? ` to use optional ${diagnostic.name} features`
+      : "";
     console.error(
       `Install ${diagnostic.name} and ensure it is available on PATH${suffix}.`,
     );

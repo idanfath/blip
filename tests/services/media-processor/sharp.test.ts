@@ -54,7 +54,12 @@ describe("SharpProvider", () => {
     await expect(provider.compress({ inputPath, outputPath })).rejects.toThrow(
       "image output file already exists",
     );
-    await provider.compress({ inputPath, outputPath, overwrite: true, quality: 60 });
+    await provider.compress({
+      inputPath,
+      outputPath,
+      overwrite: true,
+      quality: 60,
+    });
     const second = await readFile(outputPath);
 
     expect(second.byteLength).toBeGreaterThan(0);
@@ -64,7 +69,11 @@ describe("SharpProvider", () => {
   test("replaces the input image only after the transform succeeds", async () => {
     const provider = new SharpProvider();
     const before = await readFile(inputPath);
-    const result = await provider.compress({ inputPath, quality: 55, replace: true });
+    const result = await provider.compress({
+      inputPath,
+      quality: 55,
+      replace: true,
+    });
     const after = await readFile(inputPath);
 
     expect(result.outputPath).toBe(inputPath);
@@ -104,7 +113,9 @@ describe("SharpProvider", () => {
 
     expect(sameFormat.outputPath).toBe(sameFormatSource);
     expect(Buffer.compare(sameFormatBefore, sameFormatAfter)).not.toBe(0);
-    await expect(stat(join(directory, "same-format-converted.jpg"))).rejects.toThrow();
+    await expect(
+      stat(join(directory, "same-format-converted.jpg")),
+    ).rejects.toThrow();
   });
 
   test("resizes, crops, and rotates images", async () => {

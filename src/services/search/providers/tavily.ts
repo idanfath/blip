@@ -169,10 +169,7 @@ function readTavilyResult(
   };
 }
 
-function readNonEmptyString(
-  value: object,
-  key: string,
-): string | undefined {
+function readNonEmptyString(value: object, key: string): string | undefined {
   if (!(key in value)) {
     return undefined;
   }

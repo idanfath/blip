@@ -28,9 +28,7 @@ describe("parseQrCommand", () => {
   });
 
   test("rejects force without an output path", () => {
-    expect(() => parseQrCommand(["hello", "--force"])).toThrow(
-      CliUsageError,
-    );
+    expect(() => parseQrCommand(["hello", "--force"])).toThrow(CliUsageError);
   });
 
   test("rejects a missing content value", () => {

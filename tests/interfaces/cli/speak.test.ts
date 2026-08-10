@@ -126,13 +126,7 @@ describe("parseSpeakCommand", () => {
       parseSpeakCommand(["hello", "--model", "aura-2-thalia-en"]),
     ).toThrow("--model requires an explicit --provider");
     expect(() =>
-      parseSpeakCommand([
-        "hello",
-        "--format",
-        "mp3",
-        "--out",
-        "speech.wav",
-      ]),
+      parseSpeakCommand(["hello", "--format", "mp3", "--out", "speech.wav"]),
     ).toThrow("does not match output extension");
     expect(() => parseSpeakCommand(["hello", "--force"])).toThrow(
       "--force requires --out",
@@ -175,12 +169,7 @@ describe("parseSpeakCommand", () => {
       "requires --provider",
     );
     expect(() =>
-      parseSpeakCommand([
-        "hello",
-        "--list-models",
-        "--provider",
-        "deepgram",
-      ]),
+      parseSpeakCommand(["hello", "--list-models", "--provider", "deepgram"]),
     ).toThrow("does not accept synthesis text");
     expect(() => parseSpeakCommand(["hello", "--json"])).toThrow(
       "require --list-models",

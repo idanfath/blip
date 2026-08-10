@@ -177,9 +177,7 @@ export class FfmpegProvider {
     }
   }
 
-  async compress(
-    request: CompressMediaRequest,
-  ): Promise<MediaTransformResult> {
+  async compress(request: CompressMediaRequest): Promise<MediaTransformResult> {
     const startedAt = performance.now();
     const input = await validateInput(request.inputPath);
     const level = validateCompressionLevel(request.level ?? "balanced");
@@ -214,9 +212,7 @@ export class FfmpegProvider {
       }
 
       if (output.sizeBytes >= input.sizeBytes) {
-        throw new Error(
-          "FFmpeg compression did not produce a smaller file",
-        );
+        throw new Error("FFmpeg compression did not produce a smaller file");
       }
 
       await commitOutput(prepared, input.path, request.overwrite === true);
@@ -736,10 +732,7 @@ function buildTrimArgs(
   startSeconds: number,
   endSeconds: number,
 ): string[] {
-  const args = ffmpegPrefix(inputPath, [
-    "-ss",
-    formatSeconds(startSeconds),
-  ]);
+  const args = ffmpegPrefix(inputPath, ["-ss", formatSeconds(startSeconds)]);
   args.push("-t", formatSeconds(endSeconds - startSeconds));
   args.push(...(format === "mp4" ? mp4Args("23", "192k") : webmArgs()));
   args.push(outputPath);
@@ -901,16 +894,7 @@ function webmArgs(): string[] {
 }
 
 function audioArgs(codec: string, options: readonly string[] = []): string[] {
-  return [
-    "-map",
-    "0:a:0",
-    "-vn",
-    "-sn",
-    "-dn",
-    "-c:a",
-    codec,
-    ...options,
-  ];
+  return ["-map", "0:a:0", "-vn", "-sn", "-dn", "-c:a", codec, ...options];
 }
 
 async function validateInput(value: string): Promise<ValidatedInput> {
@@ -940,7 +924,9 @@ async function validateInput(value: string): Promise<ValidatedInput> {
   return { path, sizeBytes: metadata.size };
 }
 
-async function validateOutputFile(path: string): Promise<{ sizeBytes: number }> {
+async function validateOutputFile(
+  path: string,
+): Promise<{ sizeBytes: number }> {
   let metadata;
 
   try {
@@ -975,8 +961,7 @@ async function prepareOutput(
   }
 
   const replaceSamePath = outputPath === inputPath;
-  const removeSourceAfterWrite =
-    request.replace === true && !replaceSamePath;
+  const removeSourceAfterWrite = request.replace === true && !replaceSamePath;
 
   if (!replaceSamePath && request.overwrite !== true) {
     await ensureDestinationAvailable(outputPath);
@@ -1312,7 +1297,9 @@ function validateCropBounds(
     crop.height > stream.height ||
     crop.top > stream.height - crop.height
   ) {
-    throw new TypeError("media crop rectangle must fit within video dimensions");
+    throw new TypeError(
+      "media crop rectangle must fit within video dimensions",
+    );
   }
 }
 
@@ -1471,7 +1458,9 @@ function formatSeconds(value: number): string {
   return value.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 }
 
-function normalizeStreamType(value: string | undefined): MediaStreamInfo["type"] {
+function normalizeStreamType(
+  value: string | undefined,
+): MediaStreamInfo["type"] {
   switch (value) {
     case "video":
     case "audio":

@@ -21,7 +21,8 @@ describe("TelegramBotProvider", () => {
           input: input.toString(),
           method: init?.method,
           body: init?.body?.toString(),
-          contentType: new Headers(init?.headers).get("content-type") ?? undefined,
+          contentType:
+            new Headers(init?.headers).get("content-type") ?? undefined,
         };
         return Response.json({ ok: true, result: {} });
       },
@@ -52,9 +53,7 @@ describe("TelegramBotProvider", () => {
 
     await provider.send({ content: "hello", chatId: "override" });
 
-    expect(body).toBe(
-      JSON.stringify({ chat_id: "override", text: "hello" }),
-    );
+    expect(body).toBe(JSON.stringify({ chat_id: "override", text: "hello" }));
   });
 
   test("requires a configured bot token", async () => {

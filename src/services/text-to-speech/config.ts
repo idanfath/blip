@@ -4,9 +4,7 @@ import type {
   TextToSpeechFormat,
   TextToSpeechProvider,
 } from "./types.ts";
-import {
-  validateNineRouterEdgeTextToSpeechModel,
-} from "./providers/nine-router/edge-tts.ts";
+import { validateNineRouterEdgeTextToSpeechModel } from "./providers/nine-router/edge-tts.ts";
 import {
   nineRouterGoogleTextToSpeechLanguages,
   validateNineRouterGoogleTextToSpeechModel,
@@ -42,10 +40,11 @@ export const defaultDeepgramTextToSpeechConfig: DeepgramTextToSpeechConfig = {
   timeoutMs: 120_000,
 };
 
-export const defaultNineRouterTextToSpeechConfig: NineRouterTextToSpeechConfig = {
-  baseUrl: "http://127.0.0.1:20128/v1",
-  timeoutMs: 120_000,
-};
+export const defaultNineRouterTextToSpeechConfig: NineRouterTextToSpeechConfig =
+  {
+    baseUrl: "http://127.0.0.1:20128/v1",
+    timeoutMs: 120_000,
+  };
 
 export const defaultTextToSpeechConfig: TextToSpeechConfig = {
   outputDir: ".",

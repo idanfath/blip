@@ -107,7 +107,13 @@ describe("MediaProcessorService", () => {
     await service.convert({ inputPath: "phone.HEIC", format: "png" });
     await service.convert({ inputPath: "photo.png", format: "heic" });
     await service.resize({ inputPath: "c.jpg", width: 10 });
-    await service.crop({ inputPath: "d.jpg", left: 0, top: 0, width: 1, height: 1 });
+    await service.crop({
+      inputPath: "d.jpg",
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1,
+    });
     await service.rotate({ inputPath: "e.jpg", degrees: 90 });
     await service.inspect({ inputPath: "f.jpg" });
     await service.inspectMedia({ inputPath: "clip.mp4" });
@@ -219,13 +225,15 @@ describe("MediaProcessorService", () => {
           ok: false,
           configuredBinary: "rembg",
         }),
-        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
-          backgroundRemovalResult("rembg", request.inputPath),
+        removeBackground: async (
+          request: ProviderRemoveImageBackgroundRequest,
+        ) => backgroundRemovalResult("rembg", request.inputPath),
       },
       {
         config: {},
-        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
-          backgroundRemovalResult("removebg", request.inputPath),
+        removeBackground: async (
+          request: ProviderRemoveImageBackgroundRequest,
+        ) => backgroundRemovalResult("removebg", request.inputPath),
       },
       createFfmpegStub(),
     );
@@ -265,13 +273,15 @@ describe("MediaProcessorService", () => {
           ok: false,
           configuredBinary: "rembg",
         }),
-        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
-          backgroundRemovalResult("rembg", request.inputPath),
+        removeBackground: async (
+          request: ProviderRemoveImageBackgroundRequest,
+        ) => backgroundRemovalResult("rembg", request.inputPath),
       },
       {
         config: {},
-        removeBackground: async (request: ProviderRemoveImageBackgroundRequest) =>
-          backgroundRemovalResult("removebg", request.inputPath),
+        removeBackground: async (
+          request: ProviderRemoveImageBackgroundRequest,
+        ) => backgroundRemovalResult("removebg", request.inputPath),
       },
       createFfmpegStub(),
     );

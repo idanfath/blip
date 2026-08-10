@@ -23,7 +23,10 @@ describe("runProcess", () => {
   });
 
   test("returns a nonzero exit code", async () => {
-    const result = await runProcess(process.execPath, ["-e", "process.exit(7)"]);
+    const result = await runProcess(process.execPath, [
+      "-e",
+      "process.exit(7)",
+    ]);
 
     expect(result.exitCode).toBe(7);
     expect(result.timedOut).toBe(false);
@@ -43,10 +46,7 @@ describe("runProcess", () => {
   test("force-kills a timed-out process that ignores termination", async () => {
     const result = await runProcess(
       process.execPath,
-      [
-        "-e",
-        'process.on("SIGTERM", () => {}); setInterval(() => {}, 10_000)',
-      ],
+      ["-e", 'process.on("SIGTERM", () => {}); setInterval(() => {}, 10_000)'],
       { timeoutMs: 100 },
     );
 

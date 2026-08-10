@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  defaultGNewsConfig,
-  GNewsProvider,
-} from "@src/services/news/index.ts";
+import { defaultGNewsConfig, GNewsProvider } from "@src/services/news/index.ts";
 
 describe("GNewsProvider", () => {
   test("searches news with header authentication and normalizes articles", async () => {
@@ -175,7 +172,6 @@ describe("GNewsProvider", () => {
     );
   });
 });
-
 
 describe("GNews search filters", () => {
   test("maps normalized dates and selected search fields", async () => {

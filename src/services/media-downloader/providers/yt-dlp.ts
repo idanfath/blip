@@ -2,7 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types.ts";
+import type {
+  ProcessResult,
+  RunProcessOptions,
+} from "@src/shared/process/types.ts";
 import type { YtDlpConfig } from "../config.ts";
 import { defaultYtDlpConfig } from "../config.ts";
 import { YtDlpNotFoundError, YtDlpProcessError } from "../errors.ts";
@@ -48,7 +51,8 @@ export class YtDlpProvider {
     this.dependencies = {
       which: dependencies.which ?? ((binary) => Bun.which(binary)),
       runProcess: dependencies.runProcess ?? runProcess,
-      fileExists: dependencies.fileExists ?? ((path) => Bun.file(path).exists()),
+      fileExists:
+        dependencies.fileExists ?? ((path) => Bun.file(path).exists()),
     };
   }
 
@@ -67,7 +71,10 @@ export class YtDlpProvider {
     const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
     const cookiePath = await this.resolveCookiePath(request.cookiesFile);
     const fields = request.writeMetadata
-      ? resolveMetadataFields(request.metadataFields, request.includeComments === true)
+      ? resolveMetadataFields(
+          request.metadataFields,
+          request.includeComments === true,
+        )
       : undefined;
     const commentLimit = request.includeComments
       ? validatePositiveInteger(
@@ -110,7 +117,10 @@ export class YtDlpProvider {
     );
 
     const processResult = await this.execute(binary, args, cookiePath);
-    const parsed = parseDownloadOutput(processResult, request.writeMetadata === true);
+    const parsed = parseDownloadOutput(
+      processResult,
+      request.writeMetadata === true,
+    );
     const result: YtDlpDownloadResult = {
       provider: "yt-dlp",
       outputDir,
@@ -119,7 +129,11 @@ export class YtDlpProvider {
     };
 
     if (parsed.rawMetadata && fields) {
-      result.metadata = selectMetadata(parsed.rawMetadata, fields, commentLimit);
+      result.metadata = selectMetadata(
+        parsed.rawMetadata,
+        fields,
+        commentLimit,
+      );
       result.metadataFileWritten = true;
     }
 
@@ -324,7 +338,9 @@ export class YtDlpProvider {
     const warnings: string[] = [];
 
     if (!this.dependencies.which("ffmpeg")) {
-      warnings.push("ffmpeg not found; format merging and post-processing may be limited");
+      warnings.push(
+        "ffmpeg not found; format merging and post-processing may be limited",
+      );
     }
 
     if (!this.dependencies.which("ffprobe")) {
@@ -384,7 +400,10 @@ function validateMetadataOptions(
     throw new TypeError("comment limit requires comments");
   }
 
-  if (request.metadataFields?.includes("comments") && !request.includeComments) {
+  if (
+    request.metadataFields?.includes("comments") &&
+    !request.includeComments
+  ) {
     throw new TypeError("the comments metadata field requires comments");
   }
 }
@@ -582,17 +601,20 @@ function mapComments(value: unknown, limit: number): YtDlpComment[] {
     return [];
   }
 
-  return value.filter(isRecord).slice(0, limit).map((raw) => {
-    const comment: YtDlpComment = {};
-    assignString(comment, "id", raw.id);
-    assignString(comment, "text", raw.text);
-    assignString(comment, "author", raw.author);
-    assignString(comment, "authorId", raw.author_id);
-    assignNumber(comment, "timestamp", raw.timestamp);
-    assignNumber(comment, "likeCount", raw.like_count);
-    assignString(comment, "parent", raw.parent);
-    return comment;
-  });
+  return value
+    .filter(isRecord)
+    .slice(0, limit)
+    .map((raw) => {
+      const comment: YtDlpComment = {};
+      assignString(comment, "id", raw.id);
+      assignString(comment, "text", raw.text);
+      assignString(comment, "author", raw.author);
+      assignString(comment, "authorId", raw.author_id);
+      assignNumber(comment, "timestamp", raw.timestamp);
+      assignNumber(comment, "likeCount", raw.like_count);
+      assignString(comment, "parent", raw.parent);
+      return comment;
+    });
 }
 
 function assignString<T extends object, K extends keyof T>(
@@ -631,7 +653,9 @@ function assignStringArray<T extends object, K extends keyof T>(
   value: unknown,
 ): void {
   if (Array.isArray(value)) {
-    target[key] = value.filter((item): item is string => typeof item === "string") as T[K];
+    target[key] = value.filter(
+      (item): item is string => typeof item === "string",
+    ) as T[K];
   }
 }
 
@@ -761,7 +785,9 @@ function validateOutputTemplate(outputTemplate: string): string {
     basename(value) !== value ||
     value.includes("\\")
   ) {
-    throw new TypeError("output template must be a file name template without a path");
+    throw new TypeError(
+      "output template must be a file name template without a path",
+    );
   }
 
   return value;

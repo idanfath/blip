@@ -37,9 +37,9 @@ describe("parseTranslateCommand", () => {
   test("rejects missing and invalid arguments", () => {
     expect(() => parseTranslateCommand([])).toThrow(CliUsageError);
     expect(() => parseTranslateCommand(["hello"])).toThrow("--to is required");
-    expect(() =>
-      parseTranslateCommand(["hello", "--to", "auto"]),
-    ).toThrow("target language must not be auto");
+    expect(() => parseTranslateCommand(["hello", "--to", "auto"])).toThrow(
+      "target language must not be auto",
+    );
     expect(() =>
       parseTranslateCommand(["hello", "--to", "not_a_language"]),
     ).toThrow(CliUsageError);

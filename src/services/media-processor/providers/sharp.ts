@@ -83,7 +83,11 @@ export class SharpProvider
     await readInputFormat(inputPath, sharp);
     const format = validateFormat(request.format);
     const quality = validateQuality(request.quality);
-    const pipeline = applyOutputFormat(sharp(inputPath).autoOrient(), format, quality);
+    const pipeline = applyOutputFormat(
+      sharp(inputPath).autoOrient(),
+      format,
+      quality,
+    );
 
     return this.writeTransform(pipeline, {
       ...request,
@@ -98,8 +102,14 @@ export class SharpProvider
     const sharp = await loadSharp();
     const inputPath = await validateInputPath(request.inputPath);
     const format = await readInputFormat(inputPath, sharp);
-    const width = validateOptionalPositiveInteger(request.width, "image resize width");
-    const height = validateOptionalPositiveInteger(request.height, "image resize height");
+    const width = validateOptionalPositiveInteger(
+      request.width,
+      "image resize width",
+    );
+    const height = validateOptionalPositiveInteger(
+      request.height,
+      "image resize height",
+    );
 
     if (width === undefined && height === undefined) {
       throw new TypeError("image resize requires width or height");
@@ -108,7 +118,9 @@ export class SharpProvider
     const fit = request.fit ?? "cover";
 
     if (!(imageResizeFits as readonly string[]).includes(fit)) {
-      throw new TypeError(`image resize fit must be one of: ${imageResizeFits.join(", ")}`);
+      throw new TypeError(
+        `image resize fit must be one of: ${imageResizeFits.join(", ")}`,
+      );
     }
 
     const pipeline = sharp(inputPath)
@@ -179,10 +191,10 @@ export class SharpProvider
       inputPath,
       format: metadata.format,
       ...(metadata.mediaType ? { mediaType: metadata.mediaType } : {}),
-      ...(oriented?.width ?? metadata.width
+      ...((oriented?.width ?? metadata.width)
         ? { width: oriented?.width ?? metadata.width }
         : {}),
-      ...(oriented?.height ?? metadata.height
+      ...((oriented?.height ?? metadata.height)
         ? { height: oriented?.height ?? metadata.height }
         : {}),
       ...(metadata.channels ? { channels: metadata.channels } : {}),
@@ -190,7 +202,9 @@ export class SharpProvider
       ...(metadata.density ? { density: metadata.density } : {}),
       ...(metadata.pages ? { pages: metadata.pages } : {}),
       ...(metadata.orientation ? { orientation: metadata.orientation } : {}),
-      ...(metadata.hasAlpha !== undefined ? { hasAlpha: metadata.hasAlpha } : {}),
+      ...(metadata.hasAlpha !== undefined
+        ? { hasAlpha: metadata.hasAlpha }
+        : {}),
       sizeBytes: file.size,
     };
   }
@@ -206,11 +220,7 @@ export class SharpProvider
 
     try {
       if (destination.replaceSamePath) {
-        await replaceFileAtomically(
-          options.inputPath,
-          data,
-          this.outputWriter,
-        );
+        await replaceFileAtomically(options.inputPath, data, this.outputWriter);
       } else {
         await this.outputWriter(destination.outputPath, data, {
           overwrite: options.overwrite === true,
@@ -222,7 +232,9 @@ export class SharpProvider
       }
     } catch (error) {
       if (isFileExistsError(error)) {
-        throw new Error(`image output file already exists: ${destination.outputPath}`);
+        throw new Error(
+          `image output file already exists: ${destination.outputPath}`,
+        );
       }
 
       throw error;
@@ -355,7 +367,9 @@ function validateOptionalPositiveInteger(
   value: number | undefined,
   label: string,
 ): number | undefined {
-  return value === undefined ? undefined : validatePositiveInteger(value, label);
+  return value === undefined
+    ? undefined
+    : validatePositiveInteger(value, label);
 }
 
 function validatePositiveInteger(value: number, label: string): number {
@@ -408,7 +422,11 @@ function resolveTransformDestination(options: WriteTransformOptions): {
       throw new TypeError("use replace to replace the input image");
     }
 
-    return { outputPath, replaceSamePath: false, removeSourceAfterWrite: false };
+    return {
+      outputPath,
+      replaceSamePath: false,
+      removeSourceAfterWrite: false,
+    };
   }
 
   if (options.replace === true) {
@@ -417,7 +435,10 @@ function resolveTransformDestination(options: WriteTransformOptions): {
       formatForExtension(extname(options.inputPath)) !== options.format
     ) {
       return {
-        outputPath: createConvertedOutputPath(options.inputPath, options.format),
+        outputPath: createConvertedOutputPath(
+          options.inputPath,
+          options.format,
+        ),
         replaceSamePath: false,
         removeSourceAfterWrite: true,
       };
@@ -490,7 +511,11 @@ function formatForExtension(extension: string): SharpImageFormat | undefined {
 }
 
 function extensionForFormat(format: SharpImageFormat): string {
-  return format === "jpeg" ? ".jpg" : format === "tiff" ? ".tiff" : `.${format}`;
+  return format === "jpeg"
+    ? ".jpg"
+    : format === "tiff"
+      ? ".tiff"
+      : `.${format}`;
 }
 
 async function replaceFileAtomically(

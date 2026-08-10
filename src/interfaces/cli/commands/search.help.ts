@@ -49,7 +49,10 @@ export const searchHelp: CliCommandSpec = {
       flags: ["--country"],
       valueName: "code",
       description: "Bias Exa results toward a two-letter country code",
-      notes: ["Requires --provider exa", "This is a location bias, not a strict filter"],
+      notes: [
+        "Requires --provider exa",
+        "This is a location bias, not a strict filter",
+      ],
     },
     {
       flags: ["--json"],

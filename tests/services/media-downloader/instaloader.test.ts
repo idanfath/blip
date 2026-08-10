@@ -44,11 +44,7 @@ describe("InstaloaderProvider", () => {
       | undefined;
     const outputDir = resolve("storage/instagram");
     const provider = createProvider({
-      listDirectory: async () => [
-        "ABC123.jpg",
-        "ABC123_2.mp4",
-        "other.jpg",
-      ],
+      listDirectory: async () => ["ABC123.jpg", "ABC123_2.mp4", "other.jpg"],
       runProcess: async (command, args, options) => {
         invocation = { command, args, timeoutMs: options?.timeoutMs };
         return successfulResult();

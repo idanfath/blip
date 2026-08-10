@@ -135,7 +135,9 @@ describe("WeatherApiProvider", () => {
       .catch((value: unknown) => value);
 
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe("WeatherAPI monthly quota was exceeded");
+    expect((error as Error).message).toBe(
+      "WeatherAPI monthly quota was exceeded",
+    );
     expect((error as Error).message).not.toContain("secret-weather-key");
   });
 });

@@ -29,9 +29,7 @@ function createCapability(
   provider: NewsProvider,
   apiKey?: string,
   overrides: Partial<{
-    search: (
-      request: ProviderNewsSearchRequest,
-    ) => Promise<NewsSearchResult>;
+    search: (request: ProviderNewsSearchRequest) => Promise<NewsSearchResult>;
     headlines: (
       request: ProviderNewsHeadlinesRequest,
     ) => Promise<NewsHeadlinesResult>;
@@ -60,9 +58,7 @@ function createCapability(
 
 function createGNewsService(
   overrides: Partial<{
-    search: (
-      request: ProviderNewsSearchRequest,
-    ) => Promise<NewsSearchResult>;
+    search: (request: ProviderNewsSearchRequest) => Promise<NewsSearchResult>;
     headlines: (
       request: ProviderNewsHeadlinesRequest,
     ) => Promise<NewsHeadlinesResult>;
@@ -136,7 +132,10 @@ describe("NewsService", () => {
       | { path: string; contents: string; overwrite?: boolean }
       | undefined;
     const service = createGNewsService(
-      { search: async () => searchResult, headlines: async () => headlinesResult },
+      {
+        search: async () => searchResult,
+        headlines: async () => headlinesResult,
+      },
       async (path, contents, options) => {
         written = {
           path,
@@ -344,9 +343,9 @@ describe("selectNewsProvider", () => {
   });
 
   test("rejects missing or ambiguous configuration", () => {
-    expect(() =>
-      selectNewsProvider("newsdata", undefined, none),
-    ).toThrow("news provider is not configured: newsdata");
+    expect(() => selectNewsProvider("newsdata", undefined, none)).toThrow(
+      "news provider is not configured: newsdata",
+    );
     expect(() => selectNewsProvider(undefined, undefined, none)).toThrow(
       "no news providers are configured",
     );
@@ -359,7 +358,6 @@ describe("selectNewsProvider", () => {
     ).toThrow("multiple news providers are configured");
   });
 });
-
 
 test("forwards search date ranges and search fields", async () => {
   let received: ProviderNewsSearchRequest | undefined;

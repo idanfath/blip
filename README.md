@@ -1290,6 +1290,8 @@ const instagramInfo = await blip.mediaDownloader.instaloader.getMetadata({
 ## Development
 
 ```bash
+bun run format
+bun run format:check
 bun run typecheck
 bun test
 ```

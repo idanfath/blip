@@ -21,7 +21,8 @@ describe("DiscordWebhookProvider", () => {
           input: input.toString(),
           method: init?.method,
           body: init?.body?.toString(),
-          contentType: new Headers(init?.headers).get("content-type") ?? undefined,
+          contentType:
+            new Headers(init?.headers).get("content-type") ?? undefined,
         };
         return new Response(null, { status: 204 });
       },

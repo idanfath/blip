@@ -7,10 +7,7 @@ import {
   backgroundRemovalProviders,
   type BackgroundRemovalProvider,
 } from "@src/services/media-processor/index.ts";
-import {
-  newsProviders,
-  type NewsProvider,
-} from "@src/services/news/index.ts";
+import { newsProviders, type NewsProvider } from "@src/services/news/index.ts";
 import {
   searchProviders,
   type SearchProvider,
@@ -126,9 +123,7 @@ export function readEnvironment(
       environment.BLIP_BTCH_TIMEOUT_MS,
       "BLIP_BTCH_TIMEOUT_MS",
     ),
-    audioPlayerBinary: readOptionalString(
-      environment.BLIP_AUDIO_PLAYER_BINARY,
-    ),
+    audioPlayerBinary: readOptionalString(environment.BLIP_AUDIO_PLAYER_BINARY),
     audioPlayerTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_AUDIO_PLAYER_TIMEOUT_MS,
       "BLIP_AUDIO_PLAYER_TIMEOUT_MS",
@@ -162,9 +157,7 @@ export function readEnvironment(
       environment.BLIP_DISCORD_TIMEOUT_MS,
       "BLIP_DISCORD_TIMEOUT_MS",
     ),
-    discordWebhookUrl: readOptionalString(
-      environment.BLIP_DISCORD_WEBHOOK_URL,
-    ),
+    discordWebhookUrl: readOptionalString(environment.BLIP_DISCORD_WEBHOOK_URL),
     downloadDir: readOptionalString(environment.BLIP_DOWNLOAD_DIR),
     exaApiKey: readOptionalString(environment.BLIP_EXA_API_KEY),
     exaTimeoutMs: readOptionalPositiveInteger(
@@ -177,9 +170,7 @@ export function readEnvironment(
       "BLIP_FFMPEG_TIMEOUT_MS",
     ),
     ffprobeBinary: readOptionalString(environment.BLIP_FFPROBE_BINARY),
-    instaloaderBinary: readOptionalString(
-      environment.BLIP_INSTALOADER_BINARY,
-    ),
+    instaloaderBinary: readOptionalString(environment.BLIP_INSTALOADER_BINARY),
     instaloaderSessionFile: readOptionalString(
       environment.BLIP_INSTALOADER_SESSION_FILE,
     ),
@@ -271,17 +262,13 @@ export function readEnvironment(
       environment.BLIP_TAVILY_TIMEOUT_MS,
       "BLIP_TAVILY_TIMEOUT_MS",
     ),
-    telegramBotToken: readOptionalString(
-      environment.BLIP_TELEGRAM_BOT_TOKEN,
-    ),
+    telegramBotToken: readOptionalString(environment.BLIP_TELEGRAM_BOT_TOKEN),
     telegramChatId: readOptionalString(environment.BLIP_TELEGRAM_CHAT_ID),
     telegramTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_TELEGRAM_TIMEOUT_MS,
       "BLIP_TELEGRAM_TIMEOUT_MS",
     ),
-    textToSpeechOutputDir: readOptionalString(
-      environment.BLIP_TTS_OUTPUT_DIR,
-    ),
+    textToSpeechOutputDir: readOptionalString(environment.BLIP_TTS_OUTPUT_DIR),
     textToSpeechProvider: readOptionalTextToSpeechProvider(
       environment.BLIP_TTS_PROVIDER,
     ),
@@ -307,9 +294,7 @@ export function readEnvironment(
       "BLIP_WEATHERAPI_TIMEOUT_MS",
     ),
     ytDlpBinary: readOptionalString(environment.BLIP_YTDLP_BINARY),
-    ytDlpCookiesFile: readOptionalString(
-      environment.BLIP_YTDLP_COOKIES_FILE,
-    ),
+    ytDlpCookiesFile: readOptionalString(environment.BLIP_YTDLP_COOKIES_FILE),
     ytDlpTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_YTDLP_TIMEOUT_MS,
       "BLIP_YTDLP_TIMEOUT_MS",

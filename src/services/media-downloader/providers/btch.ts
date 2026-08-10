@@ -151,7 +151,9 @@ export class BtchProvider {
     }
 
     if (!response.ok) {
-      throw new Error(`BTCH metadata request failed with status ${response.status}`);
+      throw new Error(
+        `BTCH metadata request failed with status ${response.status}`,
+      );
     }
 
     let payload: unknown;
@@ -338,7 +340,9 @@ export class BtchProvider {
     }
 
     if (!response.ok) {
-      throw new Error(`BTCH media download failed with status ${response.status}`);
+      throw new Error(
+        `BTCH media download failed with status ${response.status}`,
+      );
     }
 
     return writeUniqueFile(
@@ -401,7 +405,10 @@ export function detectBtchPlatform(value: string): BtchPlatform | undefined {
 }
 
 function parseXiaohongshu(payload: unknown): BtchXiaohongshuMetadata {
-  const root = requireRecord(payload, "BTCH returned invalid Xiaohongshu metadata");
+  const root = requireRecord(
+    payload,
+    "BTCH returned invalid Xiaohongshu metadata",
+  );
   const raw = isRecord(root.result) ? root.result : root;
   const images = readUrlArray(raw.images);
   const downloads = readXiaohongshuDownloads(raw.downloads);
@@ -498,7 +505,9 @@ function readThreadsEmbedMedia(html: string): BtchThreadsMediaItem[] {
   }
 
   return deduplicateThreadsMedia(
-    matches.sort((left, right) => left.index - right.index).map(({ item }) => item),
+    matches
+      .sort((left, right) => left.index - right.index)
+      .map(({ item }) => item),
   );
 }
 
@@ -575,10 +584,7 @@ function isThreadsResolvableUrl(url: URL): boolean {
   }
   const segments = url.pathname.split("/").filter(Boolean);
   const first = segments[0]?.toLowerCase();
-  return (
-    (first === "t" && Boolean(segments[1])) ||
-    first === "share"
-  );
+  return (first === "t" && Boolean(segments[1])) || first === "share";
 }
 
 function threadsPostId(url: URL): string | undefined {
@@ -621,7 +627,9 @@ function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
     case "threads": {
       const media = resolved.metadata.media;
       if (media.length === 0) {
-        throw new Error("BTCH Threads response did not include downloadable media");
+        throw new Error(
+          "BTCH Threads response did not include downloadable media",
+        );
       }
 
       return media.map((item, index) => {
@@ -635,7 +643,9 @@ function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
     }
     case "xiaohongshu": {
       if (resolved.metadata.downloads.length > 0) {
-        const selected = selectBestXiaohongshuDownload(resolved.metadata.downloads);
+        const selected = selectBestXiaohongshuDownload(
+          resolved.metadata.downloads,
+        );
         return [
           {
             url: selected.url,
@@ -645,7 +655,9 @@ function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
       }
 
       if (resolved.metadata.images.length === 0) {
-        throw new Error("BTCH Xiaohongshu response did not include downloadable media");
+        throw new Error(
+          "BTCH Xiaohongshu response did not include downloadable media",
+        );
       }
 
       return resolved.metadata.images.map((url, index) => ({
@@ -703,7 +715,10 @@ function readSpotifyFormats(value: unknown): BtchSpotifyFormat[] {
     }
 
     const format: BtchSpotifyFormat = { url };
-    if (typeof item.filesize === "string" || typeof item.filesize === "number") {
+    if (
+      typeof item.filesize === "string" ||
+      typeof item.filesize === "number"
+    ) {
       format.fileSize = item.filesize;
     }
     assignString(format, "quality", item.quality);
@@ -804,7 +819,9 @@ function normalizeExtension(value: string | undefined): string | undefined {
     return undefined;
   }
 
-  const normalized = value.startsWith(".") ? value.toLowerCase() : `.${value.toLowerCase()}`;
+  const normalized = value.startsWith(".")
+    ? value.toLowerCase()
+    : `.${value.toLowerCase()}`;
   return /^\.[a-z0-9]{1,8}$/.test(normalized) ? normalized : undefined;
 }
 
@@ -899,7 +916,10 @@ function isHost(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
-function requireRecord(value: unknown, message: string): Record<string, unknown> {
+function requireRecord(
+  value: unknown,
+  message: string,
+): Record<string, unknown> {
   if (!isRecord(value)) {
     throw new Error(message);
   }

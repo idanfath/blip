@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  mkdtemp,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -22,9 +16,9 @@ const png = Uint8Array.from(
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -101,7 +95,10 @@ describe("RembgProvider", () => {
     await writeFile(inputPath, "old png");
     const provider = createProvider([]);
 
-    const result = await provider.removeBackground({ inputPath, replace: true });
+    const result = await provider.removeBackground({
+      inputPath,
+      replace: true,
+    });
 
     expect(result.outputPath).toBe(resolve(inputPath));
     expect(new Uint8Array(await readFile(inputPath))).toEqual(png);
@@ -114,7 +111,10 @@ describe("RembgProvider", () => {
     await writeFile(inputPath, "jpeg fixture");
     const provider = createProvider([]);
 
-    const result = await provider.removeBackground({ inputPath, replace: true });
+    const result = await provider.removeBackground({
+      inputPath,
+      replace: true,
+    });
 
     expect(result.outputPath).toBe(resolve(outputPath));
     expect(await exists(inputPath)).toBe(false);

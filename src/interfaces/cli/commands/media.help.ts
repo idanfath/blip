@@ -183,12 +183,10 @@ const trimHelp: CliCommandSpec = {
   ],
   examples: [
     {
-      command:
-        "blip video trim recording.mp4 --start 00:01:20 --end 00:02:10",
+      command: "blip video trim recording.mp4 --start 00:01:20 --end 00:02:10",
     },
     {
-      command:
-        "blip video trim recording.mkv --start 15.5 --end 45 --to webm",
+      command: "blip video trim recording.mkv --start 15.5 --end 45 --to webm",
     },
   ],
 };
@@ -220,8 +218,7 @@ const thumbnailHelp: CliCommandSpec = {
   examples: [
     { command: "blip video thumbnail recording.mp4 --at 30" },
     {
-      command:
-        "blip video thumbnail recording.mp4 --at 00:01:15.5 --to png",
+      command: "blip video thumbnail recording.mp4 --at 00:01:15.5 --to png",
     },
   ],
 };
@@ -229,9 +226,7 @@ const thumbnailHelp: CliCommandSpec = {
 const resizeHelp: CliCommandSpec = {
   name: "resize",
   summary: "Resize video while preserving its aspect ratio",
-  usage: [
-    "blip video resize <file> [--width <px>] [--height <px>] [options]",
-  ],
+  usage: ["blip video resize <file> [--width <px>] [--height <px>] [options]"],
   arguments: [{ name: "file", description: "Source video path" }],
   options: [
     {

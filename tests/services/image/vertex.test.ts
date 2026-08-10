@@ -105,7 +105,9 @@ describe("VertexImageProvider", () => {
           method?: string;
           authorization?: string;
           contentType?: string;
-          fields: Array<[string, string | { name: string; type: string; size: number }]>;
+          fields: Array<
+            [string, string | { name: string; type: string; size: number }]
+          >;
         }
       | undefined;
     const provider = new VertexImageProvider(

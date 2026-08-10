@@ -48,9 +48,7 @@ export function validateVertexImageModel(value: unknown): VertexImageModel {
   return value as VertexImageModel;
 }
 
-export function validateImageAspectRatio(
-  value: unknown,
-): ImageAspectRatio {
+export function validateImageAspectRatio(value: unknown): ImageAspectRatio {
   if (
     typeof value !== "string" ||
     !(imageAspectRatios as readonly string[]).includes(value)
@@ -113,7 +111,9 @@ function validateImageGenerationInput(
     fileName.includes("/") ||
     fileName.includes("\\")
   ) {
-    throw new TypeError("image generation input filename must not contain a path");
+    throw new TypeError(
+      "image generation input filename must not contain a path",
+    );
   }
 
   const extension = extname(fileName).toLowerCase();

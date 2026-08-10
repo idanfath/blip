@@ -34,8 +34,12 @@ export class GroqSpeechToTextProvider {
       throw new Error("Groq API key is not configured");
     }
 
-    if (!(groqSpeechToTextModels as readonly string[]).includes(request.model)) {
-      throw new TypeError(`unknown Groq speech-to-text model: ${request.model}`);
+    if (
+      !(groqSpeechToTextModels as readonly string[]).includes(request.model)
+    ) {
+      throw new TypeError(
+        `unknown Groq speech-to-text model: ${request.model}`,
+      );
     }
 
     const validated = validateProviderSpeechTranscriptionRequest(request);

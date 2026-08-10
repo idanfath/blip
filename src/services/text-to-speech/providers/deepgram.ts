@@ -286,7 +286,9 @@ function readDeepgramAuraModels(
     }
 
     const languages = Array.isArray(entry.languages)
-      ? entry.languages.filter((value): value is string => typeof value === "string")
+      ? entry.languages.filter(
+          (value): value is string => typeof value === "string",
+        )
       : [];
     const metadata = isRecord(entry.metadata) ? entry.metadata : {};
     const name =
@@ -296,7 +298,9 @@ function readDeepgramAuraModels(
           ? capitalize(entry.name)
           : model;
     const tags = Array.isArray(metadata.tags)
-      ? metadata.tags.filter((value): value is string => typeof value === "string")
+      ? metadata.tags.filter(
+          (value): value is string => typeof value === "string",
+        )
       : [];
     const gender = tags.includes("feminine")
       ? "female"
@@ -340,7 +344,10 @@ function formatArchitecture(value: string): string {
 
 function readLanguageName(language: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language;
+    return (
+      new Intl.DisplayNames(["en"], { type: "language" }).of(language) ??
+      language
+    );
   } catch {
     return language;
   }
@@ -404,7 +411,10 @@ function readFormatSettings(format: TextToSpeechFormat) {
   return settings;
 }
 
-function validateSpeed(value: number | undefined, model: string): number | undefined {
+function validateSpeed(
+  value: number | undefined,
+  model: string,
+): number | undefined {
   if (value === undefined) {
     return undefined;
   }

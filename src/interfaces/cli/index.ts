@@ -15,10 +15,7 @@ import { runUninstall } from "./commands/uninstall.ts";
 import { runWeather } from "./commands/weather.ts";
 import { CliUsageError, handleCliError } from "./errors.ts";
 import { renderHelp } from "./help/render.ts";
-import {
-  resolveCommandContext,
-  resolveHelpRequest,
-} from "./help/resolve.ts";
+import { resolveCommandContext, resolveHelpRequest } from "./help/resolve.ts";
 import { rootCommandSpec } from "./help/spec.ts";
 
 export async function main(args: readonly string[] = Bun.argv.slice(2)) {

@@ -79,7 +79,11 @@ describe("NewsDataProvider", () => {
       { apiKey: "x", timeoutMs: 1_000 },
       async (input) => {
         requestUrl = new URL(input.toString());
-        return Response.json({ status: "success", totalResults: 0, results: [] });
+        return Response.json({
+          status: "success",
+          totalResults: 0,
+          results: [],
+        });
       },
     );
 
@@ -118,7 +122,6 @@ describe("NewsDataProvider", () => {
     expect(called).toBe(false);
   });
 });
-
 
 test("rejects date ranges and search fields before fetching", async () => {
   let called = false;

@@ -96,8 +96,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
   return {
     audioPlayer: {
       ...defaultAudioPlayerConfig,
-      binary:
-        parsed.audioPlayerBinary ?? defaultAudioPlayerConfig.binary,
+      binary: parsed.audioPlayerBinary ?? defaultAudioPlayerConfig.binary,
       timeoutMs:
         parsed.audioPlayerTimeoutMs ?? defaultAudioPlayerConfig.timeoutMs,
     },
@@ -112,8 +111,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
       vertex: {
         ...defaultImageConfig.vertex,
         apiKey: parsed.bifrostApiKey,
-        baseUrl:
-          parsed.bifrostBaseUrl ?? defaultImageConfig.vertex.baseUrl,
+        baseUrl: parsed.bifrostBaseUrl ?? defaultImageConfig.vertex.baseUrl,
         defaultModel:
           parsed.vertexImageModel ?? defaultImageConfig.vertex.defaultModel,
         timeoutMs:
@@ -134,10 +132,8 @@ export function createAppConfig(environment?: Environment): AppConfig {
       },
       instaloader: {
         ...defaultInstaloaderConfig,
-        binary:
-          parsed.instaloaderBinary ?? defaultInstaloaderConfig.binary,
-        downloadDir:
-          parsed.downloadDir ?? defaultInstaloaderConfig.downloadDir,
+        binary: parsed.instaloaderBinary ?? defaultInstaloaderConfig.binary,
+        downloadDir: parsed.downloadDir ?? defaultInstaloaderConfig.downloadDir,
         sessionFile: parsed.instaloaderSessionFile,
         timeoutMs:
           parsed.instaloaderTimeoutMs ?? defaultInstaloaderConfig.timeoutMs,
@@ -152,28 +148,23 @@ export function createAppConfig(environment?: Environment): AppConfig {
       },
     },
     mediaProcessor: {
-      defaultBackgroundRemovalProvider:
-        parsed.backgroundRemovalProvider,
+      defaultBackgroundRemovalProvider: parsed.backgroundRemovalProvider,
       ffmpeg: {
         binary: parsed.ffmpegBinary ?? defaultFfmpegConfig.binary,
-        probeBinary:
-          parsed.ffprobeBinary ?? defaultFfmpegConfig.probeBinary,
-        timeoutMs:
-          parsed.ffmpegTimeoutMs ?? defaultFfmpegConfig.timeoutMs,
+        probeBinary: parsed.ffprobeBinary ?? defaultFfmpegConfig.probeBinary,
+        timeoutMs: parsed.ffmpegTimeoutMs ?? defaultFfmpegConfig.timeoutMs,
       },
       libheif: {
         decoderBinary:
           parsed.libheifDecoderBinary ?? defaultLibheifConfig.decoderBinary,
         encoderBinary:
           parsed.libheifEncoderBinary ?? defaultLibheifConfig.encoderBinary,
-        timeoutMs:
-          parsed.libheifTimeoutMs ?? defaultLibheifConfig.timeoutMs,
+        timeoutMs: parsed.libheifTimeoutMs ?? defaultLibheifConfig.timeoutMs,
       },
       removebg: {
         ...defaultRemoveBgConfig,
         apiKey: parsed.removeBgApiKey,
-        timeoutMs:
-          parsed.removeBgTimeoutMs ?? defaultRemoveBgConfig.timeoutMs,
+        timeoutMs: parsed.removeBgTimeoutMs ?? defaultRemoveBgConfig.timeoutMs,
       },
     },
     news: {
@@ -183,20 +174,17 @@ export function createAppConfig(environment?: Environment): AppConfig {
       gnews: {
         ...defaultGNewsConfig,
         apiKey: parsed.gnewsApiKey,
-        timeoutMs:
-          parsed.gnewsTimeoutMs ?? defaultGNewsConfig.timeoutMs,
+        timeoutMs: parsed.gnewsTimeoutMs ?? defaultGNewsConfig.timeoutMs,
       },
       currents: {
         ...defaultCurrentsConfig,
         apiKey: parsed.currentsApiKey,
-        timeoutMs:
-          parsed.currentsTimeoutMs ?? defaultCurrentsConfig.timeoutMs,
+        timeoutMs: parsed.currentsTimeoutMs ?? defaultCurrentsConfig.timeoutMs,
       },
       newsdata: {
         ...defaultNewsDataConfig,
         apiKey: parsed.newsDataApiKey,
-        timeoutMs:
-          parsed.newsDataTimeoutMs ?? defaultNewsDataConfig.timeoutMs,
+        timeoutMs: parsed.newsDataTimeoutMs ?? defaultNewsDataConfig.timeoutMs,
       },
     },
     notifier: {
@@ -224,14 +212,12 @@ export function createAppConfig(environment?: Environment): AppConfig {
       serper: {
         ...defaultSerperConfig,
         apiKey: parsed.serperApiKey,
-        timeoutMs:
-          parsed.serperTimeoutMs ?? defaultSerperConfig.timeoutMs,
+        timeoutMs: parsed.serperTimeoutMs ?? defaultSerperConfig.timeoutMs,
       },
       tavily: {
         ...defaultTavilyConfig,
         apiKey: parsed.tavilyApiKey,
-        timeoutMs:
-          parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
+        timeoutMs: parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
       },
     },
     speechToText: {

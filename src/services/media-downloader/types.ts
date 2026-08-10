@@ -78,28 +78,29 @@ export const instaloaderMetadataFields = [
 export type InstaloaderMetadataField =
   (typeof instaloaderMetadataFields)[number];
 
-export const defaultInstaloaderMetadataFields: readonly InstaloaderMetadataField[] = [
-  "shortcode",
-  "mediaId",
-  "caption",
-  "title",
-  "ownerUsername",
-  "ownerId",
-  "takenAt",
-  "likeCount",
-  "commentCount",
-  "type",
-  "isVideo",
-  "mediaCount",
-  "thumbnail",
-  "videoUrl",
-  "videoViewCount",
-  "videoDuration",
-  "hashtags",
-  "mentions",
-  "taggedUsers",
-  "location",
-];
+export const defaultInstaloaderMetadataFields: readonly InstaloaderMetadataField[] =
+  [
+    "shortcode",
+    "mediaId",
+    "caption",
+    "title",
+    "ownerUsername",
+    "ownerId",
+    "takenAt",
+    "likeCount",
+    "commentCount",
+    "type",
+    "isVideo",
+    "mediaCount",
+    "thumbnail",
+    "videoUrl",
+    "videoViewCount",
+    "videoDuration",
+    "hashtags",
+    "mentions",
+    "taggedUsers",
+    "location",
+  ];
 
 export type BaseDownloadRequest = {
   url: string;
@@ -137,8 +138,8 @@ export type InstaloaderDownloadRequest = BaseDownloadRequest &
     writeMetadata?: boolean;
   };
 
-export type InstaloaderMetadataRequest =
-  InstaloaderMetadataOptions & BaseDownloadRequest;
+export type InstaloaderMetadataRequest = InstaloaderMetadataOptions &
+  BaseDownloadRequest;
 
 export const btchPlatforms = ["xiaohongshu", "threads", "spotify"] as const;
 export type BtchPlatform = (typeof btchPlatforms)[number];

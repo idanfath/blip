@@ -33,12 +33,12 @@ test.skipIf(!ffmpeg || !ffprobe)(
     });
     const inputInspection = await provider.inspect({ inputPath });
 
-    expect(inputInspection.streams.some((stream) => stream.type === "video")).toBe(
-      true,
-    );
-    expect(inputInspection.streams.some((stream) => stream.type === "audio")).toBe(
-      true,
-    );
+    expect(
+      inputInspection.streams.some((stream) => stream.type === "video"),
+    ).toBe(true);
+    expect(
+      inputInspection.streams.some((stream) => stream.type === "audio"),
+    ).toBe(true);
 
     let webmPath: string | undefined;
     for (const format of mediaConvertFormats) {
@@ -97,10 +97,9 @@ test.skipIf(!ffmpeg || !ffprobe)(
     const rotatedArbitraryVideo = videoStreamOf(
       await provider.inspect({ inputPath: rotatedArbitrary.outputPath }),
     );
-    expect([
-      rotatedArbitraryVideo.width,
-      rotatedArbitraryVideo.height,
-    ]).toEqual([354, 354]);
+    expect([rotatedArbitraryVideo.width, rotatedArbitraryVideo.height]).toEqual(
+      [354, 354],
+    );
 
     for (const format of mediaRemuxFormats) {
       const remuxInput = format === "webm" ? webmPath! : inputPath;
@@ -121,8 +120,9 @@ test.skipIf(!ffmpeg || !ffprobe)(
       const thumbnailInspection = await provider.inspect({
         inputPath: thumbnail.outputPath,
       });
-      expect(thumbnailInspection.streams.some((stream) => stream.type === "video"))
-        .toBe(true);
+      expect(
+        thumbnailInspection.streams.some((stream) => stream.type === "video"),
+      ).toBe(true);
     }
 
     const compressed = await provider.compress({
@@ -188,6 +188,8 @@ async function generateFixture(outputPath: string): Promise<void> {
   const exitCode = await process.exited;
 
   if (exitCode !== 0) {
-    throw new Error(`FFmpeg fixture generation failed with exit code ${exitCode}`);
+    throw new Error(
+      `FFmpeg fixture generation failed with exit code ${exitCode}`,
+    );
   }
 }

@@ -19,9 +19,9 @@ const png = Uint8Array.from(
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((path) =>
-      rm(path, { recursive: true, force: true }),
-    ),
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
@@ -69,9 +69,9 @@ describe("RemoveBgProvider", () => {
     await writeFile(inputPath, "jpeg fixture");
     const unconfigured = new RemoveBgProvider(defaultRemoveBgConfig);
 
-    await expect(
-      unconfigured.removeBackground({ inputPath }),
-    ).rejects.toThrow("remove.bg API key is not configured");
+    await expect(unconfigured.removeBackground({ inputPath })).rejects.toThrow(
+      "remove.bg API key is not configured",
+    );
     await expect(
       createProvider(async () => new Response(png)).removeBackground({
         inputPath,

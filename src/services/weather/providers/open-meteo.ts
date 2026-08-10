@@ -91,24 +91,25 @@ export class OpenMeteoProvider {
     request: ProviderWeatherCurrentRequest,
   ): Promise<WeatherCurrentResult> {
     const validated = validateWeatherCurrentRequest(request);
-    const location = await this.resolveLocation(validated.target, validated.signal);
+    const location = await this.resolveLocation(
+      validated.target,
+      validated.signal,
+    );
     const url = this.createForecastUrl(location, validated.units);
     url.searchParams.set("current", currentVariables);
     const payload = await this.request(url, "current", validated.signal);
 
-    return this.createBaseResult(
-      "current",
-      payload,
-      location,
-      validated.units,
-    );
+    return this.createBaseResult("current", payload, location, validated.units);
   }
 
   async hourly(
     request: ProviderWeatherHourlyRequest,
   ): Promise<WeatherHourlyResult> {
     const validated = validateWeatherHourlyRequest(request);
-    const location = await this.resolveLocation(validated.target, validated.signal);
+    const location = await this.resolveLocation(
+      validated.target,
+      validated.signal,
+    );
     const url = this.createForecastUrl(location, validated.units);
     url.searchParams.set("current", currentVariables);
     url.searchParams.set("hourly", hourlyVariables);
@@ -116,7 +117,11 @@ export class OpenMeteoProvider {
       "forecast_days",
       String(Math.min(8, Math.ceil((validated.hours + 23) / 24))),
     );
-    const payload = await this.request(url, "hourly forecast", validated.signal);
+    const payload = await this.request(
+      url,
+      "hourly forecast",
+      validated.signal,
+    );
     const base = this.createBaseResult(
       "hourly",
       payload,
@@ -134,7 +139,10 @@ export class OpenMeteoProvider {
     request: ProviderWeatherForecastRequest,
   ): Promise<WeatherForecastResult> {
     const validated = validateWeatherForecastRequest(request);
-    const location = await this.resolveLocation(validated.target, validated.signal);
+    const location = await this.resolveLocation(
+      validated.target,
+      validated.signal,
+    );
     const url = this.createForecastUrl(location, validated.units);
     url.searchParams.set("current", currentVariables);
     url.searchParams.set("daily", dailyVariables);
@@ -177,7 +185,10 @@ export class OpenMeteoProvider {
     location: WeatherLocation,
     units: WeatherUnitSystem,
   ): OpenMeteoBaseResult {
-    const record = readRecord(payload, "Open-Meteo returned an invalid response");
+    const record = readRecord(
+      payload,
+      "Open-Meteo returned an invalid response",
+    );
     const timezone = readRequiredString(record, "timezone");
 
     return {
@@ -209,16 +220,17 @@ export class OpenMeteoProvider {
     }
 
     const url = new URL(
-      this.config.apiKey?.trim()
-        ? CUSTOMER_GEOCODING_URL
-        : OPEN_GEOCODING_URL,
+      this.config.apiKey?.trim() ? CUSTOMER_GEOCODING_URL : OPEN_GEOCODING_URL,
     );
     url.searchParams.set("name", target.query);
     url.searchParams.set("count", "1");
     url.searchParams.set("language", "en");
     this.setApiKey(url);
     const payload = await this.request(url, "location lookup", signal);
-    const record = readRecord(payload, "Open-Meteo returned an invalid location response");
+    const record = readRecord(
+      payload,
+      "Open-Meteo returned an invalid location response",
+    );
     const results = record.results;
 
     if (!Array.isArray(results) || results.length === 0) {
@@ -261,10 +273,7 @@ export class OpenMeteoProvider {
       "temperature_unit",
       units === "metric" ? "celsius" : "fahrenheit",
     );
-    url.searchParams.set(
-      "wind_speed_unit",
-      units === "metric" ? "kmh" : "mph",
-    );
+    url.searchParams.set("wind_speed_unit", units === "metric" ? "kmh" : "mph");
     url.searchParams.set(
       "precipitation_unit",
       units === "metric" ? "mm" : "inch",
@@ -312,7 +321,9 @@ export class OpenMeteoProvider {
         throw new Error("Open-Meteo API key is invalid or unauthorized");
       }
 
-      throw new Error(`Open-Meteo ${label} failed with status ${response.status}`);
+      throw new Error(
+        `Open-Meteo ${label} failed with status ${response.status}`,
+      );
     }
 
     try {
@@ -323,7 +334,10 @@ export class OpenMeteoProvider {
   }
 }
 
-function readCurrent(payload: Record<string, unknown>, units: WeatherUnitSystem): WeatherCurrent {
+function readCurrent(
+  payload: Record<string, unknown>,
+  units: WeatherUnitSystem,
+): WeatherCurrent {
   const current = readRecord(
     payload.current,
     "Open-Meteo returned invalid current weather",
@@ -360,14 +374,27 @@ function readHourly(
   maxHours: number,
   units: WeatherUnitSystem,
 ): WeatherHour[] {
-  const record = readRecord(payload, "Open-Meteo returned an invalid hourly response");
-  const current = readRecord(record.current, "Open-Meteo returned invalid current weather");
-  const hourly = readRecord(record.hourly, "Open-Meteo returned invalid hourly weather");
+  const record = readRecord(
+    payload,
+    "Open-Meteo returned an invalid hourly response",
+  );
+  const current = readRecord(
+    record.current,
+    "Open-Meteo returned invalid current weather",
+  );
+  const hourly = readRecord(
+    record.hourly,
+    "Open-Meteo returned invalid hourly weather",
+  );
   const times = readArray(hourly, "time");
   const start = readRequiredString(current, "time").slice(0, 13) + ":00";
   const result: WeatherHour[] = [];
 
-  for (let index = 0; index < times.length && result.length < maxHours; index += 1) {
+  for (
+    let index = 0;
+    index < times.length && result.length < maxHours;
+    index += 1
+  ) {
     const validAt = times[index];
 
     if (typeof validAt !== "string" || validAt < start) {
@@ -376,9 +403,15 @@ function readHourly(
 
     result.push({
       validAt,
-      condition: readWmoCondition(readArrayNumber(hourly, "weather_code", index)),
+      condition: readWmoCondition(
+        readArrayNumber(hourly, "weather_code", index),
+      ),
       temperature: readArrayNumber(hourly, "temperature_2m", index),
-      apparentTemperature: readArrayNumber(hourly, "apparent_temperature", index),
+      apparentTemperature: readArrayNumber(
+        hourly,
+        "apparent_temperature",
+        index,
+      ),
       humidityPercent: readArrayNumber(hourly, "relative_humidity_2m", index),
       precipitation: readArrayNumber(hourly, "precipitation", index),
       ...(readOptionalArrayNumber(
@@ -396,15 +429,14 @@ function readHourly(
         : {}),
       cloudCoverPercent: readArrayNumber(hourly, "cloud_cover", index),
       windSpeed: readArrayNumber(hourly, "wind_speed_10m", index),
-      windDirectionDegrees: readArrayNumber(hourly, "wind_direction_10m", index),
-      ...(readOptionalArrayNumber(hourly, "wind_gusts_10m", index) !==
-      undefined
+      windDirectionDegrees: readArrayNumber(
+        hourly,
+        "wind_direction_10m",
+        index,
+      ),
+      ...(readOptionalArrayNumber(hourly, "wind_gusts_10m", index) !== undefined
         ? {
-            windGust: readOptionalArrayNumber(
-              hourly,
-              "wind_gusts_10m",
-              index,
-            ),
+            windGust: readOptionalArrayNumber(hourly, "wind_gusts_10m", index),
           }
         : {}),
       ...(convertVisibility(
@@ -426,12 +458,22 @@ function readHourly(
 }
 
 function readDaily(payload: unknown, maxDays: number): WeatherDay[] {
-  const record = readRecord(payload, "Open-Meteo returned an invalid daily response");
-  const daily = readRecord(record.daily, "Open-Meteo returned invalid daily weather");
+  const record = readRecord(
+    payload,
+    "Open-Meteo returned an invalid daily response",
+  );
+  const daily = readRecord(
+    record.daily,
+    "Open-Meteo returned invalid daily weather",
+  );
   const dates = readArray(daily, "time");
   const result: WeatherDay[] = [];
 
-  for (let index = 0; index < dates.length && result.length < maxDays; index += 1) {
+  for (
+    let index = 0;
+    index < dates.length && result.length < maxDays;
+    index += 1
+  ) {
     const date = dates[index];
 
     if (typeof date !== "string") {
@@ -440,14 +482,13 @@ function readDaily(payload: unknown, maxDays: number): WeatherDay[] {
 
     result.push({
       date,
-      condition: readWmoCondition(readArrayNumber(daily, "weather_code", index)),
+      condition: readWmoCondition(
+        readArrayNumber(daily, "weather_code", index),
+      ),
       temperatureMin: readArrayNumber(daily, "temperature_2m_min", index),
       temperatureMax: readArrayNumber(daily, "temperature_2m_max", index),
-      ...(readOptionalArrayNumber(
-        daily,
-        "apparent_temperature_min",
-        index,
-      ) !== undefined
+      ...(readOptionalArrayNumber(daily, "apparent_temperature_min", index) !==
+      undefined
         ? {
             apparentTemperatureMin: readOptionalArrayNumber(
               daily,
@@ -456,11 +497,8 @@ function readDaily(payload: unknown, maxDays: number): WeatherDay[] {
             ),
           }
         : {}),
-      ...(readOptionalArrayNumber(
-        daily,
-        "apparent_temperature_max",
-        index,
-      ) !== undefined
+      ...(readOptionalArrayNumber(daily, "apparent_temperature_max", index) !==
+      undefined
         ? {
             apparentTemperatureMax: readOptionalArrayNumber(
               daily,
@@ -538,7 +576,10 @@ function readRecord(value: unknown, message: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function readRequiredString(record: Record<string, unknown>, key: string): string {
+function readRequiredString(
+  record: Record<string, unknown>,
+  key: string,
+): string {
   const value = record[key];
 
   if (typeof value !== "string" || !value.trim()) {
@@ -556,7 +597,10 @@ function readOptionalString(
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-function readRequiredNumber(record: Record<string, unknown>, key: string): number {
+function readRequiredNumber(
+  record: Record<string, unknown>,
+  key: string,
+): number {
   const value = record[key];
 
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -571,7 +615,9 @@ function readOptionalNumber(
   key: string,
 ): number | undefined {
   const value = record[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
 }
 
 function readArray(record: Record<string, unknown>, key: string): unknown[] {

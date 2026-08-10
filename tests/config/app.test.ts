@@ -166,9 +166,9 @@ describe("createAppConfig", () => {
   });
 
   test("rejects invalid FFmpeg timeout configuration", () => {
-    expect(() =>
-      createAppConfig({ BLIP_FFMPEG_TIMEOUT_MS: "0" }),
-    ).toThrow("BLIP_FFMPEG_TIMEOUT_MS must be a positive integer");
+    expect(() => createAppConfig({ BLIP_FFMPEG_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_FFMPEG_TIMEOUT_MS must be a positive integer",
+    );
   });
 
   test("loads libheif configuration from the environment", () => {
@@ -343,28 +343,24 @@ describe("createAppConfig", () => {
   });
 
   test("rejects an unknown default weather provider", () => {
-    expect(() =>
-      createAppConfig({ BLIP_WEATHER_PROVIDER: "other" }),
-    ).toThrow(
+    expect(() => createAppConfig({ BLIP_WEATHER_PROVIDER: "other" })).toThrow(
       "BLIP_WEATHER_PROVIDER must be one of: open-meteo, weatherapi",
     );
   });
 
   test("rejects an unknown default news provider", () => {
-    expect(() =>
-      createAppConfig({ BLIP_NEWS_PROVIDER: "other" }),
-    ).toThrow(
+    expect(() => createAppConfig({ BLIP_NEWS_PROVIDER: "other" })).toThrow(
       "BLIP_NEWS_PROVIDER must be one of: gnews, currents, newsdata",
     );
   });
 
   test("rejects invalid default news language and country codes", () => {
-    expect(() =>
-      createAppConfig({ BLIP_NEWS_LANGUAGE: "english" }),
-    ).toThrow("BLIP_NEWS_LANGUAGE must be a two-letter code");
-    expect(() =>
-      createAppConfig({ BLIP_NEWS_COUNTRY: "1d" }),
-    ).toThrow("BLIP_NEWS_COUNTRY must be a two-letter code");
+    expect(() => createAppConfig({ BLIP_NEWS_LANGUAGE: "english" })).toThrow(
+      "BLIP_NEWS_LANGUAGE must be a two-letter code",
+    );
+    expect(() => createAppConfig({ BLIP_NEWS_COUNTRY: "1d" })).toThrow(
+      "BLIP_NEWS_COUNTRY must be a two-letter code",
+    );
   });
 
   test("rejects invalid speech-to-text provider and configuration", () => {
@@ -379,8 +375,7 @@ describe("createAppConfig", () => {
     ).toThrow("BLIP_9ROUTER_STT_MODEL must be a non-empty model ID");
     expect(() =>
       createAppConfig({
-        BLIP_9ROUTER_BASE_URL:
-          "https://router.example/v1/audio/transcriptions",
+        BLIP_9ROUTER_BASE_URL: "https://router.example/v1/audio/transcriptions",
       }),
     ).toThrow("BLIP_9ROUTER_BASE_URL must be an HTTP or HTTPS API root");
     expect(() =>
@@ -413,9 +408,9 @@ describe("createAppConfig", () => {
   });
 
   test("rejects an unknown default search provider", () => {
-    expect(() =>
-      createAppConfig({ BLIP_SEARCH_PROVIDER: "other" }),
-    ).toThrow("BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa");
+    expect(() => createAppConfig({ BLIP_SEARCH_PROVIDER: "other" })).toThrow(
+      "BLIP_SEARCH_PROVIDER must be one of: serper, tavily, exa",
+    );
   });
 
   test("rejects invalid background removal configuration", () => {
@@ -424,11 +419,11 @@ describe("createAppConfig", () => {
     ).toThrow(
       "BLIP_BACKGROUND_REMOVAL_PROVIDER must be one of: rembg, removebg",
     );
-    expect(() =>
-      createAppConfig({ BLIP_REMOVEBG_TIMEOUT_MS: "0" }),
-    ).toThrow("BLIP_REMOVEBG_TIMEOUT_MS must be a positive integer");
-    expect(() =>
-      createAppConfig({ BLIP_LIBHEIF_TIMEOUT_MS: "0" }),
-    ).toThrow("BLIP_LIBHEIF_TIMEOUT_MS must be a positive integer");
+    expect(() => createAppConfig({ BLIP_REMOVEBG_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_REMOVEBG_TIMEOUT_MS must be a positive integer",
+    );
+    expect(() => createAppConfig({ BLIP_LIBHEIF_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_LIBHEIF_TIMEOUT_MS must be a positive integer",
+    );
   });
 });

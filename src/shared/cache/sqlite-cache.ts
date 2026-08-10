@@ -89,12 +89,7 @@ export class SqliteCache {
     }
   }
 
-  set(
-    namespace: string,
-    key: string,
-    value: unknown,
-    ttlMs: number,
-  ): void {
+  set(namespace: string, key: string, value: unknown, ttlMs: number): void {
     const validated = validateKey(namespace, key);
     const expiresAtMs = createExpiration(readNow(this.clock), ttlMs);
     const valueJson = serialize(value);

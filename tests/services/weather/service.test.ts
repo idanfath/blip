@@ -156,8 +156,8 @@ describe("selectWeatherProvider", () => {
     expect(selectWeatherProvider("weatherapi", undefined, true)).toBe(
       "weatherapi",
     );
-    expect(() =>
-      selectWeatherProvider("weatherapi", undefined, false),
-    ).toThrow("weather provider is not configured: weatherapi");
+    expect(() => selectWeatherProvider("weatherapi", undefined, false)).toThrow(
+      "weather provider is not configured: weatherapi",
+    );
   });
 });

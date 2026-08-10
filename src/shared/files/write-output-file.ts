@@ -19,9 +19,5 @@ export async function writeOutputFile(
 export function isFileExistsError(
   error: unknown,
 ): error is NodeJS.ErrnoException {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "EEXIST"
-  );
+  return error instanceof Error && "code" in error && error.code === "EEXIST";
 }

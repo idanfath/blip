@@ -75,7 +75,9 @@ export function selectNotificationProviders(
 
   if (selections.includes("auto")) {
     if (selections.length !== 1) {
-      throw new TypeError("auto cannot be combined with notification providers");
+      throw new TypeError(
+        "auto cannot be combined with notification providers",
+      );
     }
 
     const configured: NotificationProvider[] = [];

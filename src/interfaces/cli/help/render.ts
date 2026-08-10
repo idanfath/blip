@@ -1,7 +1,4 @@
-import type {
-  CliCommandSpec,
-  CliOptionSpec,
-} from "./types.ts";
+import type { CliCommandSpec, CliOptionSpec } from "./types.ts";
 
 const lineWidth = 88;
 const helpOption: CliOptionSpec = {
@@ -23,7 +20,10 @@ export function renderHelp(command: CliCommandSpec): string {
       lines,
       "Arguments",
       command.arguments.map((argument) => ({
-        label: argument.required === false ? `[${argument.name}]` : `<${argument.name}>`,
+        label:
+          argument.required === false
+            ? `[${argument.name}]`
+            : `<${argument.name}>`,
         details: [argument.description],
       })),
     );

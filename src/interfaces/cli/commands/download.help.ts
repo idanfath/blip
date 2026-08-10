@@ -212,7 +212,9 @@ export const downloadHelp: CliCommandSpec = {
       flags: ["--meta"],
       valueName: "fields",
       description: "Select provider-specific metadata fields",
-      notes: ["See blip help download yt-dlp or instaloader; BTCH does not support --meta"],
+      notes: [
+        "See blip help download yt-dlp or instaloader; BTCH does not support --meta",
+      ],
     },
     {
       flags: ["--comments"],

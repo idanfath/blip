@@ -119,7 +119,9 @@ export class GNewsProvider {
     try {
       return await response.json();
     } catch {
-      throw new Error(`GNews ${operationLabel(operation)} returned invalid JSON`);
+      throw new Error(
+        `GNews ${operationLabel(operation)} returned invalid JSON`,
+      );
     }
   }
 }
@@ -261,10 +263,7 @@ function readArticle(
   };
 }
 
-function readNonEmptyString(
-  value: object,
-  key: string,
-): string | undefined {
+function readNonEmptyString(value: object, key: string): string | undefined {
   if (!(key in value)) {
     return undefined;
   }

@@ -1,7 +1,4 @@
-import type {
-  GroqSpeechToTextModel,
-  SpeechToTextProvider,
-} from "./types.ts";
+import type { GroqSpeechToTextModel, SpeechToTextProvider } from "./types.ts";
 
 export { normalizeNineRouterBaseUrl } from "@src/shared/nine-router/client.ts";
 
@@ -29,10 +26,11 @@ export const defaultGroqSpeechToTextConfig: GroqSpeechToTextConfig = {
   defaultModel: "whisper-large-v3-turbo",
 };
 
-export const defaultNineRouterSpeechToTextConfig: NineRouterSpeechToTextConfig = {
-  baseUrl: "http://127.0.0.1:20128/v1",
-  timeoutMs: 120_000,
-};
+export const defaultNineRouterSpeechToTextConfig: NineRouterSpeechToTextConfig =
+  {
+    baseUrl: "http://127.0.0.1:20128/v1",
+    timeoutMs: 120_000,
+  };
 
 export const knownNineRouterGroqSpeechToTextModels = [
   "groq/whisper-large-v3",

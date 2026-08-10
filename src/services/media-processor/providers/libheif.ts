@@ -1,9 +1,20 @@
-import { constants, copyFile, mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import {
+  constants,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types.ts";
+import type {
+  ProcessResult,
+  RunProcessOptions,
+} from "@src/shared/process/types.ts";
 
 import { defaultLibheifConfig, type LibheifConfig } from "../config.ts";
 import type {
@@ -71,9 +82,7 @@ export class LibheifHeicProvider implements HeicConverter {
       decoding ? this.config.decoderBinary : this.config.encoderBinary,
       decoding ? "decoder" : "encoder",
     );
-    const temporaryDirectory = await mkdtemp(
-      join(tmpdir(), "blip-libheif-"),
-    );
+    const temporaryDirectory = await mkdtemp(join(tmpdir(), "blip-libheif-"));
     const requestedTemporaryPath = join(
       temporaryDirectory,
       `output${extensionForFormat(request.format)}`,
@@ -88,7 +97,11 @@ export class LibheifHeicProvider implements HeicConverter {
             quality,
           )
         : buildEncoderArgs(inputPath, requestedTemporaryPath, quality);
-      const result = await this.execute(binary, args, decoding ? "decoder" : "encoder");
+      const result = await this.execute(
+        binary,
+        args,
+        decoding ? "decoder" : "encoder",
+      );
       const outputPath = await findSingleOutput(
         temporaryDirectory,
         request.format,
@@ -324,8 +337,14 @@ function validateConversion(
     );
   }
 
-  if (inputFormat === "heic" && outputFormat === "png" && quality !== undefined) {
-    throw new TypeError("image quality is not supported for HEIC to PNG conversion");
+  if (
+    inputFormat === "heic" &&
+    outputFormat === "png" &&
+    quality !== undefined
+  ) {
+    throw new TypeError(
+      "image quality is not supported for HEIC to PNG conversion",
+    );
   }
 }
 
@@ -445,7 +464,9 @@ async function findSingleOutput(
   }
 
   if (outputs.length > 1) {
-    throw new Error("libheif produced multiple images; multi-image HEIC is not supported");
+    throw new Error(
+      "libheif produced multiple images; multi-image HEIC is not supported",
+    );
   }
 
   return outputs[0]!;
@@ -464,7 +485,9 @@ async function commitOutput(
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new Error(`image output file already exists: ${prepared.outputPath}`);
+      throw new Error(
+        `image output file already exists: ${prepared.outputPath}`,
+      );
     }
 
     throw error;
@@ -575,9 +598,7 @@ function validateOutputExtension(
   }
 }
 
-function formatForExtension(
-  extension: string,
-): ImageConvertFormat | undefined {
+function formatForExtension(extension: string): ImageConvertFormat | undefined {
   switch (extension.toLowerCase()) {
     case ".jpg":
     case ".jpeg":
@@ -599,7 +620,11 @@ function formatForExtension(
 }
 
 function extensionForFormat(format: ImageConvertFormat): string {
-  return format === "jpeg" ? ".jpg" : format === "tiff" ? ".tiff" : `.${format}`;
+  return format === "jpeg"
+    ? ".jpg"
+    : format === "tiff"
+      ? ".tiff"
+      : `.${format}`;
 }
 
 function diagnosticFailure(

@@ -80,9 +80,9 @@ describe("parseWeatherCommand", () => {
     expect(() =>
       parseWeatherCommand(["current", "Makassar", "--latitude", "-5"]),
     ).toThrow("cannot be used together");
-    expect(() =>
-      parseWeatherCommand(["current", "--latitude", "-5"]),
-    ).toThrow("both --latitude and --longitude");
+    expect(() => parseWeatherCommand(["current", "--latitude", "-5"])).toThrow(
+      "both --latitude and --longitude",
+    );
   });
 });
 
@@ -106,7 +106,11 @@ describe("formatWeatherResult", () => {
       },
       current: {
         validAt: "2026-08-04T08:00",
-        condition: { category: "cloudy", providerCode: 2, text: "Partly cloudy" },
+        condition: {
+          category: "cloudy",
+          providerCode: 2,
+          text: "Partly cloudy",
+        },
         temperature: 28,
         apparentTemperature: 32,
         humidityPercent: 78,

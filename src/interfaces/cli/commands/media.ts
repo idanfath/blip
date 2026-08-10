@@ -56,10 +56,7 @@ export type ParsedRemuxMediaCommand = ParsedDestination & {
   format: MediaRemuxFormat;
 };
 
-export type ParsedThumbnailMediaCommand = Omit<
-  ParsedDestination,
-  "replace"
-> & {
+export type ParsedThumbnailMediaCommand = Omit<ParsedDestination, "replace"> & {
   operation: "thumbnail";
   inputPath: string;
   timestampSeconds: number;
@@ -633,9 +630,7 @@ function readFormat(
     return format as MediaConvertFormat;
   }
 
-  throw new CliUsageError(
-    `--to must be one of: ${allowedFormats.join(", ")}`,
-  );
+  throw new CliUsageError(`--to must be one of: ${allowedFormats.join(", ")}`);
 }
 
 function operationsForDomain(domain: MediaCommandDomain): readonly string[] {
@@ -733,7 +728,10 @@ function readThumbnailFormat(value: string): MediaThumbnailFormat {
   );
 }
 
-export function parseMediaTimestamp(value: string, option = "timestamp"): number {
+export function parseMediaTimestamp(
+  value: string,
+  option = "timestamp",
+): number {
   if (/^\d+(?:\.\d+)?$/.test(value)) {
     const seconds = Number(value);
     if (Number.isFinite(seconds)) {
@@ -759,9 +757,7 @@ export function parseMediaTimestamp(value: string, option = "timestamp"): number
     }
   }
 
-  throw new CliUsageError(
-    `${option} must use seconds or [HH:]MM:SS[.sss]`,
-  );
+  throw new CliUsageError(`${option} must use seconds or [HH:]MM:SS[.sss]`);
 }
 
 function formatStream(stream: MediaStreamInfo): string {

@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  constants,
-  copyFile,
-  mkdir,
-  rename,
-  rm,
-  stat,
-} from "node:fs/promises";
+import { constants, copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, parse, resolve } from "node:path";
 
 import type { ProviderRemoveImageBackgroundRequest } from "../types.ts";
@@ -88,7 +81,9 @@ export async function commitBackgroundRemovalOutput(
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new Error(`image output file already exists: ${prepared.outputPath}`);
+      throw new Error(
+        `image output file already exists: ${prepared.outputPath}`,
+      );
     }
 
     throw error;
@@ -105,7 +100,9 @@ export async function removeTemporaryBackgroundOutput(
   await rm(prepared.temporaryPath, { force: true });
 }
 
-function validateDestination(request: ProviderRemoveImageBackgroundRequest): void {
+function validateDestination(
+  request: ProviderRemoveImageBackgroundRequest,
+): void {
   if (request.outputPath !== undefined && request.replace === true) {
     throw new TypeError("image output path cannot be combined with replace");
   }
@@ -189,7 +186,9 @@ function resolveDestination(
 
 function validatePngOutputPath(outputPath: string): void {
   if (extname(outputPath).toLowerCase() !== ".png") {
-    throw new TypeError("background removal output path must use .png extension");
+    throw new TypeError(
+      "background removal output path must use .png extension",
+    );
   }
 }
 
@@ -214,5 +213,7 @@ async function validateDestinationAvailability(
     throw error;
   }
 
-  throw new Error(`image output file already exists: ${destination.outputPath}`);
+  throw new Error(
+    `image output file already exists: ${destination.outputPath}`,
+  );
 }

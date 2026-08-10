@@ -45,7 +45,9 @@ export class CurrentsProvider {
     }
 
     if (validated.searchFields !== undefined) {
-      throw new TypeError("Currents news search does not support search fields");
+      throw new TypeError(
+        "Currents news search does not support search fields",
+      );
     }
 
     const url = new URL("search", CURRENTS_BASE_URL);
@@ -127,7 +129,9 @@ export class CurrentsProvider {
       );
     } catch (error) {
       if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error(`Currents ${operationLabel(operation)} request timed out`);
+        throw new Error(
+          `Currents ${operationLabel(operation)} request timed out`,
+        );
       }
 
       throw new Error(`Currents ${operationLabel(operation)} request failed`);
@@ -142,7 +146,9 @@ export class CurrentsProvider {
     try {
       payload = await response.json();
     } catch {
-      throw new Error(`Currents ${operationLabel(operation)} returned invalid JSON`);
+      throw new Error(
+        `Currents ${operationLabel(operation)} returned invalid JSON`,
+      );
     }
 
     if (
@@ -151,7 +157,9 @@ export class CurrentsProvider {
       !("status" in payload) ||
       payload.status !== "ok"
     ) {
-      throw new Error(`Currents rejected the ${operationLabel(operation)} request`);
+      throw new Error(
+        `Currents rejected the ${operationLabel(operation)} request`,
+      );
     }
 
     return payload;
@@ -172,7 +180,10 @@ function operationLabel(operation: CurrentsOperation): string {
   return operation === "search" ? "news search" : "headlines";
 }
 
-function createStatusError(status: number, operation: CurrentsOperation): Error {
+function createStatusError(
+  status: number,
+  operation: CurrentsOperation,
+): Error {
   const label = operationLabel(operation);
 
   if (status === 400 || status === 422) {
@@ -224,7 +235,10 @@ function readCurrentsArticles(
   return articles;
 }
 
-function readArticle(value: unknown, position: number): NewsArticle | undefined {
+function readArticle(
+  value: unknown,
+  position: number,
+): NewsArticle | undefined {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
@@ -243,7 +257,9 @@ function readArticle(value: unknown, position: number): NewsArticle | undefined 
   const publishedAt = normalizeDate(readNonEmptyString(value, "published"));
   const language = readNonEmptyString(value, "language");
   const author = readNonEmptyString(value, "author");
-  const categories = readStringArray("category" in value ? value.category : undefined);
+  const categories = readStringArray(
+    "category" in value ? value.category : undefined,
+  );
 
   return {
     ...(providerArticleId ? { providerArticleId } : {}),
@@ -263,10 +279,7 @@ function readArticle(value: unknown, position: number): NewsArticle | undefined 
   };
 }
 
-function readNonEmptyString(
-  value: object,
-  key: string,
-): string | undefined {
+function readNonEmptyString(value: object, key: string): string | undefined {
   if (!(key in value)) {
     return undefined;
   }

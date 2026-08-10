@@ -25,9 +25,13 @@ import type {
 
 type WeatherCapability = {
   readonly config: { readonly apiKey?: string };
-  current(request: ProviderWeatherCurrentRequest): Promise<WeatherCurrentResult>;
+  current(
+    request: ProviderWeatherCurrentRequest,
+  ): Promise<WeatherCurrentResult>;
   hourly(request: ProviderWeatherHourlyRequest): Promise<WeatherHourlyResult>;
-  forecast(request: ProviderWeatherForecastRequest): Promise<WeatherForecastResult>;
+  forecast(
+    request: ProviderWeatherForecastRequest,
+  ): Promise<WeatherForecastResult>;
 };
 
 type OutputWriter = (

@@ -81,7 +81,9 @@ function validateSpeechAudioInput(
   const fileName = audio.fileName.trim();
 
   if (!fileName) {
-    throw new TypeError("speech transcription audio filename must not be empty");
+    throw new TypeError(
+      "speech transcription audio filename must not be empty",
+    );
   }
 
   if (
@@ -89,7 +91,9 @@ function validateSpeechAudioInput(
     fileName.includes("/") ||
     fileName.includes("\\")
   ) {
-    throw new TypeError("speech transcription audio filename must not contain a path");
+    throw new TypeError(
+      "speech transcription audio filename must not contain a path",
+    );
   }
 
   const extension = extname(fileName).toLowerCase();

@@ -42,7 +42,9 @@ export function getDefaultEnvironmentFilePath(
   return resolve(configHome, "blip", ".env");
 }
 
-function readExplicitEnvironmentFile(value: string | undefined): string | undefined {
+function readExplicitEnvironmentFile(
+  value: string | undefined,
+): string | undefined {
   if (value === undefined) {
     return undefined;
   }
@@ -58,8 +60,8 @@ function readExplicitEnvironmentFile(value: string | undefined): string | undefi
 
 function copyDefinedEnvironment(environment: Environment): Environment {
   return Object.fromEntries(
-    Object.entries(environment).filter((entry): entry is [string, string] =>
-      entry[1] !== undefined,
+    Object.entries(environment).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
 }

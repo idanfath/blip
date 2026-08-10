@@ -178,9 +178,9 @@ describe("NineRouterTextToSpeechProvider", () => {
       contentType: "audio/mp3",
       characterCount: text.length,
     });
-    expect(Array.from(new Uint8Array(await result.audio.arrayBuffer()))).toEqual([
-      1, 2, 3,
-    ]);
+    expect(
+      Array.from(new Uint8Array(await result.audio.arrayBuffer())),
+    ).toEqual([1, 2, 3]);
   });
 
   test("accepts audio/mpeg responses", async () => {
@@ -292,13 +292,11 @@ describe("NineRouterTextToSpeechProvider", () => {
       "google-tts/zh-CN",
     );
     expect(
-      validateNineRouterTextToSpeechModel(
-        "inworld/inworld-tts-1.5-max/Shaun",
-      ),
+      validateNineRouterTextToSpeechModel("inworld/inworld-tts-1.5-max/Shaun"),
     ).toBe("inworld/inworld-tts-1.5-max/Shaun");
-    expect(() =>
-      validateNineRouterTextToSpeechModel("google-tts/xx"),
-    ).toThrow("supported codes");
+    expect(() => validateNineRouterTextToSpeechModel("google-tts/xx")).toThrow(
+      "supported codes",
+    );
     expect(() =>
       validateNineRouterTextToSpeechModel("inworld/inworld-tts-1.5-mini"),
     ).toThrow("<model-id>/<voice-id>");

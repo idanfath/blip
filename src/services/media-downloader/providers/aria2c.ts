@@ -2,7 +2,10 @@ import { mkdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types.ts";
+import type {
+  ProcessResult,
+  RunProcessOptions,
+} from "@src/shared/process/types.ts";
 import type { Aria2cConfig } from "../config.ts";
 import { defaultAria2cConfig } from "../config.ts";
 import { Aria2cNotFoundError, Aria2cProcessError } from "../errors.ts";
@@ -40,7 +43,9 @@ export class Aria2cProvider {
     };
   }
 
-  async download(request: Aria2cDownloadRequest): Promise<Aria2cDownloadResult> {
+  async download(
+    request: Aria2cDownloadRequest,
+  ): Promise<Aria2cDownloadResult> {
     const url = validateUrl(request.url);
 
     const fileName = request.fileName

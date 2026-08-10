@@ -140,9 +140,9 @@ describe("DeepgramTextToSpeechProvider", () => {
       characterCount: 5,
     });
     expect(result.audio.type).toBe("audio/wav");
-    expect(Array.from(new Uint8Array(await result.audio.arrayBuffer()))).toEqual([
-      1, 2, 3,
-    ]);
+    expect(
+      Array.from(new Uint8Array(await result.audio.arrayBuffer())),
+    ).toEqual([1, 2, 3]);
   });
 
   test("routes Flux models to v2 and returns MP3 audio", async () => {
@@ -179,30 +179,33 @@ describe("DeepgramTextToSpeechProvider", () => {
     ["ogg", "encoding=opus&container=ogg", "audio/ogg"],
     ["flac", "encoding=flac", "audio/flac"],
     ["aac", "encoding=aac", "audio/aac"],
-  ] as const)("maps %s output deterministically", async (format, query, contentType) => {
-    let url = "";
-    const provider = new DeepgramTextToSpeechProvider(
-      {
-        ...defaultDeepgramTextToSpeechConfig,
-        apiKey: "fixture",
-      },
-      async (input) => {
-        url = input.toString();
-        return new Response(new Uint8Array([1]), {
-          headers: { "content-type": `${contentType}; charset=binary` },
-        });
-      },
-    );
+  ] as const)(
+    "maps %s output deterministically",
+    async (format, query, contentType) => {
+      let url = "";
+      const provider = new DeepgramTextToSpeechProvider(
+        {
+          ...defaultDeepgramTextToSpeechConfig,
+          apiKey: "fixture",
+        },
+        async (input) => {
+          url = input.toString();
+          return new Response(new Uint8Array([1]), {
+            headers: { "content-type": `${contentType}; charset=binary` },
+          });
+        },
+      );
 
-    const result = await provider.synthesize({
-      text: "hello",
-      model: "aura-2-thalia-en",
-      format,
-    });
+      const result = await provider.synthesize({
+        text: "hello",
+        model: "aura-2-thalia-en",
+        format,
+      });
 
-    expect(url).toContain(query);
-    expect(result.contentType).toBe(contentType);
-  });
+      expect(url).toContain(query);
+      expect(result.contentType).toBe(contentType);
+    },
+  );
 
   test("rejects unsupported route options before fetching", async () => {
     let calls = 0;

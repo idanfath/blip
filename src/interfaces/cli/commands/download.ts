@@ -345,9 +345,7 @@ export function parseDownloadCommand(
     commentLimit !== undefined ||
     cookiesFile
   ) {
-    throw new CliUsageError(
-      "yt-dlp options require --provider yt-dlp",
-    );
+    throw new CliUsageError("yt-dlp options require --provider yt-dlp");
   }
 
   if (provider === "btch") {
@@ -447,9 +445,7 @@ function readInstaloaderMetadataFields(
 
   for (const value of values) {
     if (!(instaloaderMetadataFields as readonly string[]).includes(value)) {
-      throw new CliUsageError(
-        `unknown Instaloader metadata field: ${value}`,
-      );
+      throw new CliUsageError(`unknown Instaloader metadata field: ${value}`);
     }
 
     fields.push(value as InstaloaderMetadataField);

@@ -86,7 +86,10 @@ export class ExaProvider {
   }
 }
 
-function readExaResults(payload: unknown, maxResults: number): SearchResultItem[] {
+function readExaResults(
+  payload: unknown,
+  maxResults: number,
+): SearchResultItem[] {
   if (
     typeof payload !== "object" ||
     payload === null ||
@@ -153,10 +156,7 @@ function readHighlights(value: object): string | undefined {
   return highlights.length > 0 ? highlights.join("\n\n") : undefined;
 }
 
-function readNonEmptyString(
-  value: object,
-  key: string,
-): string | undefined {
+function readNonEmptyString(value: object, key: string): string | undefined {
   if (!(key in value)) {
     return undefined;
   }

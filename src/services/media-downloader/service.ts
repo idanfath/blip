@@ -12,7 +12,10 @@ import type {
   YtDlpDownloadRequest,
 } from "./types.ts";
 
-type Aria2cCapability = Pick<Aria2cProvider, "config" | "diagnose" | "download">;
+type Aria2cCapability = Pick<
+  Aria2cProvider,
+  "config" | "diagnose" | "download"
+>;
 type BtchCapability = Pick<BtchProvider, "config" | "download" | "getMetadata">;
 type YtDlpCapability = Pick<
   YtDlpProvider,
@@ -50,9 +53,13 @@ export class MediaDownloaderService {
       const instaloaderRequest: InstaloaderDownloadRequest = {
         ...common,
         writeMetadata:
-          request.provider === "instaloader" ? request.writeMetadata : undefined,
+          request.provider === "instaloader"
+            ? request.writeMetadata
+            : undefined,
         metadataFields:
-          request.provider === "instaloader" ? request.metadataFields : undefined,
+          request.provider === "instaloader"
+            ? request.metadataFields
+            : undefined,
         username:
           request.provider === "instaloader" ? request.username : undefined,
         sessionFile:

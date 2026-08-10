@@ -10,10 +10,7 @@ import {
 import { extname, resolve } from "node:path";
 
 import type { VertexImageConfig } from "../config.ts";
-import type {
-  GenerateImageRequest,
-  GenerateImageResult,
-} from "../types.ts";
+import type { GenerateImageRequest, GenerateImageResult } from "../types.ts";
 import {
   validateImageAspectRatio,
   validateImageGenerationInputs,
@@ -73,7 +70,14 @@ export class VertexImageProvider {
     try {
       response = await fetchWithTimeout(
         `${this.config.baseUrl}/images/${images.length > 0 ? "edits" : "generations"}`,
-        createRequestInit(apiKey, prompt, model, aspectRatio, images, request.signal),
+        createRequestInit(
+          apiKey,
+          prompt,
+          model,
+          aspectRatio,
+          images,
+          request.signal,
+        ),
         this.config.timeoutMs,
         this.fetchFn,
       );
@@ -185,17 +189,12 @@ function readImageBytes(payload: unknown): Uint8Array {
 
   const record = payload as Record<string, unknown>;
 
-  if (
-    record.output_format !== undefined &&
-    record.output_format !== "png"
-  ) {
+  if (record.output_format !== undefined && record.output_format !== "png") {
     throw new Error("Vertex image generation returned an unsupported format");
   }
 
   if (!Array.isArray(record.data) || record.data.length !== 1) {
-    throw new Error(
-      "Vertex image generation must return exactly one image",
-    );
+    throw new Error("Vertex image generation must return exactly one image");
   }
 
   const first = record.data[0];

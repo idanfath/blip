@@ -86,18 +86,10 @@ describe("parseTranscribeCommand", () => {
 
   test("rejects model ambiguity and text timestamps", () => {
     expect(() =>
-      parseTranscribeCommand([
-        "recording.wav",
-        "--model",
-        "whisper-large-v3",
-      ]),
+      parseTranscribeCommand(["recording.wav", "--model", "whisper-large-v3"]),
     ).toThrow(CliUsageError);
     expect(() =>
-      parseTranscribeCommand([
-        "recording.wav",
-        "--timestamps",
-        "word",
-      ]),
+      parseTranscribeCommand(["recording.wav", "--timestamps", "word"]),
     ).toThrow("--timestamps requires --format json");
     expect(() =>
       parseTranscribeCommand([

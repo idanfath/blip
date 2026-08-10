@@ -26,7 +26,8 @@ export class QrService {
     this.dependencies = {
       renderTerminal:
         dependencies.renderTerminal ??
-        ((content) => QRCode.toString(content, { type: "terminal", small: true })),
+        ((content) =>
+          QRCode.toString(content, { type: "terminal", small: true })),
       renderPng:
         dependencies.renderPng ??
         ((content) => QRCode.toBuffer(content, { type: "png" })),

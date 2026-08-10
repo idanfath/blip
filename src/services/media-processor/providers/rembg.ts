@@ -1,5 +1,8 @@
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type { ProcessResult, RunProcessOptions } from "@src/shared/process/types.ts";
+import type {
+  ProcessResult,
+  RunProcessOptions,
+} from "@src/shared/process/types.ts";
 
 import {
   rembgModels,
@@ -80,11 +83,11 @@ export class RembgProvider implements ImageBackgroundRemover {
         throw new Error(`rembg failed with exit code ${result.exitCode}`);
       }
 
-      const sizeBytes = await validatePngOutput(prepared.temporaryPath, "rembg");
-      await commitBackgroundRemovalOutput(
-        prepared,
-        request.overwrite === true,
+      const sizeBytes = await validatePngOutput(
+        prepared.temporaryPath,
+        "rembg",
       );
+      await commitBackgroundRemovalOutput(prepared, request.overwrite === true);
 
       return {
         provider: "rembg",
@@ -179,7 +182,9 @@ function validateModel(value: RembgModel | undefined): RembgModel | undefined {
   }
 
   if (!(rembgModels as readonly string[]).includes(value)) {
-    throw new TypeError(`rembg model must be one of: ${rembgModels.join(", ")}`);
+    throw new TypeError(
+      `rembg model must be one of: ${rembgModels.join(", ")}`,
+    );
   }
 
   return value;
