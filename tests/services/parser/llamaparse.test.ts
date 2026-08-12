@@ -289,7 +289,7 @@ describe("LlamaParseProvider", () => {
           return new Response(imageBytes, {
             headers: {
               "content-length": String(imageBytes.byteLength),
-              "content-type": "image/png",
+              "content-type": "application/octet-stream",
             },
           });
         },

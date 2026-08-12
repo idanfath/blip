@@ -300,17 +300,6 @@ export class LlamaParseProvider {
       );
     }
 
-    const responseContentType = normalizeContentType(
-      response.headers.get("content-type"),
-    );
-
-    if (
-      responseContentType !== undefined &&
-      responseContentType !== download.contentType
-    ) {
-      throw new Error("LlamaParse embedded image content type did not match");
-    }
-
     const bytes = await readBoundedImageBytes(response, maxParsedImageBytes);
 
     if (
