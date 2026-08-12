@@ -1,3 +1,4 @@
+import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -5,6 +6,7 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
+import { defaultWeatherCacheTtlMs } from "./config.ts";
 import type {
   ProviderWeatherCurrentRequest,
   ProviderWeatherForecastRequest,
@@ -22,6 +24,11 @@ import type {
   WeatherResult,
   WeatherTarget,
 } from "./types.ts";
+import {
+  validateWeatherCurrentRequest,
+  validateWeatherForecastRequest,
+  validateWeatherHourlyRequest,
+} from "./validation.ts";
 
 type WeatherCapability = {
   readonly config: { readonly apiKey?: string };
@@ -40,14 +47,36 @@ type OutputWriter = (
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
 
+type ResultCache = Pick<SqliteCache, "get" | "set">;
+
+type WeatherServiceOptions = {
+  cache?: ResultCache;
+  cacheTtlMs?: number;
+};
+
+const WEATHER_CURRENT_CACHE_NAMESPACE = "weather-current:v1";
+const WEATHER_HOURLY_CACHE_NAMESPACE = "weather-hourly:v1";
+const WEATHER_FORECAST_CACHE_NAMESPACE = "weather-forecast:v1";
+
 export class WeatherService {
+  private readonly cache?: ResultCache;
+  private readonly cacheTtlMs: number;
+
   constructor(
     readonly openMeteo: WeatherCapability,
     readonly weatherApi: WeatherCapability,
     readonly defaultProvider?: WeatherProvider,
     readonly defaultLocation?: string,
     private readonly outputWriter: OutputWriter = writeOutputFile,
-  ) {}
+    options: WeatherServiceOptions = {},
+  ) {
+    this.cache = options.cache;
+    this.cacheTtlMs = options.cacheTtlMs ?? defaultWeatherCacheTtlMs;
+
+    if (!Number.isSafeInteger(this.cacheTtlMs) || this.cacheTtlMs < 1) {
+      throw new TypeError("weather cache TTL must be a positive integer");
+    }
+  }
 
   async current(
     request: WeatherCurrentRequest,
@@ -58,11 +87,17 @@ export class WeatherService {
       this.defaultProvider,
       Boolean(this.weatherApi.config.apiKey?.trim()),
     );
-    const result = await this.capability(provider).current({
+    const providerRequest = validateWeatherCurrentRequest({
       target: resolveWeatherTarget(request.target, this.defaultLocation),
       units: request.units,
       signal: request.signal,
     });
+    const result = await this.readThroughCache(
+      WEATHER_CURRENT_CACHE_NAMESPACE,
+      createWeatherCacheKey(provider, providerRequest),
+      request.fresh,
+      () => this.capability(provider).current(providerRequest),
+    );
     return await this.finish(result, outputPath, request.overwrite === true);
   }
 
@@ -75,12 +110,18 @@ export class WeatherService {
       this.defaultProvider,
       Boolean(this.weatherApi.config.apiKey?.trim()),
     );
-    const result = await this.capability(provider).hourly({
+    const providerRequest = validateWeatherHourlyRequest({
       target: resolveWeatherTarget(request.target, this.defaultLocation),
       units: request.units,
       hours: request.hours,
       signal: request.signal,
     });
+    const result = await this.readThroughCache(
+      WEATHER_HOURLY_CACHE_NAMESPACE,
+      createWeatherCacheKey(provider, providerRequest),
+      request.fresh,
+      () => this.capability(provider).hourly(providerRequest),
+    );
     return await this.finish(result, outputPath, request.overwrite === true);
   }
 
@@ -93,17 +134,42 @@ export class WeatherService {
       this.defaultProvider,
       Boolean(this.weatherApi.config.apiKey?.trim()),
     );
-    const result = await this.capability(provider).forecast({
+    const providerRequest = validateWeatherForecastRequest({
       target: resolveWeatherTarget(request.target, this.defaultLocation),
       units: request.units,
       days: request.days,
       signal: request.signal,
     });
+    const result = await this.readThroughCache(
+      WEATHER_FORECAST_CACHE_NAMESPACE,
+      createWeatherCacheKey(provider, providerRequest),
+      request.fresh,
+      () => this.capability(provider).forecast(providerRequest),
+    );
     return await this.finish(result, outputPath, request.overwrite === true);
   }
 
   private capability(provider: WeatherProvider): WeatherCapability {
     return provider === "open-meteo" ? this.openMeteo : this.weatherApi;
+  }
+
+  private async readThroughCache<T extends WeatherResult>(
+    namespace: string,
+    key: string,
+    fresh: boolean | undefined,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    if (!fresh) {
+      const cached = this.cache?.get<T>(namespace, key);
+
+      if (cached !== undefined) {
+        return cached;
+      }
+    }
+
+    const result = await load();
+    this.cache?.set(namespace, key, result, this.cacheTtlMs);
+    return result;
   }
 
   private async finish<T extends WeatherResult>(
@@ -129,6 +195,27 @@ export class WeatherService {
 
     return { ...result, outputPath };
   }
+}
+
+function createWeatherCacheKey(
+  provider: WeatherProvider,
+  request:
+    | ProviderWeatherCurrentRequest
+    | ProviderWeatherHourlyRequest
+    | ProviderWeatherForecastRequest,
+): string {
+  const target =
+    request.target.type === "place"
+      ? ["place", request.target.query]
+      : ["coordinates", request.target.latitude, request.target.longitude];
+  const range =
+    "hours" in request
+      ? request.hours
+      : "days" in request
+        ? request.days
+        : null;
+
+  return JSON.stringify([provider, target, request.units, range]);
 }
 
 export function selectWeatherProvider(

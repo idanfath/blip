@@ -398,6 +398,7 @@ describe("createAppConfig", () => {
     const config = createAppConfig({
       BLIP_WEATHER_PROVIDER: " weatherapi ",
       BLIP_WEATHER_LOCATION: " Makassar, Indonesia ",
+      BLIP_WEATHER_CACHE_TTL_MS: "600000",
       BLIP_OPEN_METEO_API_KEY: " open-key ",
       BLIP_OPEN_METEO_TIMEOUT_MS: "14000",
       BLIP_WEATHERAPI_API_KEY: " weather-key ",
@@ -407,6 +408,7 @@ describe("createAppConfig", () => {
     expect(config.weather).toEqual({
       defaultLocation: "Makassar, Indonesia",
       defaultProvider: "weatherapi",
+      cacheTtlMs: 600000,
       openMeteo: {
         apiKey: "open-key",
         timeoutMs: 14000,
@@ -421,6 +423,12 @@ describe("createAppConfig", () => {
   test("rejects an unknown default weather provider", () => {
     expect(() => createAppConfig({ BLIP_WEATHER_PROVIDER: "other" })).toThrow(
       "BLIP_WEATHER_PROVIDER must be one of: open-meteo, weatherapi",
+    );
+  });
+
+  test("rejects invalid weather cache configuration", () => {
+    expect(() => createAppConfig({ BLIP_WEATHER_CACHE_TTL_MS: "0" })).toThrow(
+      "BLIP_WEATHER_CACHE_TTL_MS must be a positive integer",
     );
   });
 

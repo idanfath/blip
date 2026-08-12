@@ -163,6 +163,17 @@ describe("renderHelp", () => {
     expect(output).toContain("location bias, not a strict filter");
   });
 
+  test("renders weather cache controls", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "weather",
+      "current",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("--fresh");
+  });
+
   test("renders separate audio and video command surfaces", () => {
     const videoConvert = resolveHelpRequest(rootCommandSpec, [
       "help",

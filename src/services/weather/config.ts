@@ -13,6 +13,7 @@ export type WeatherApiConfig = {
 export type WeatherConfig = {
   defaultLocation?: string;
   defaultProvider?: WeatherProvider;
+  cacheTtlMs: number;
   openMeteo: OpenMeteoConfig;
   weatherApi: WeatherApiConfig;
 };
@@ -24,3 +25,5 @@ export const defaultOpenMeteoConfig: OpenMeteoConfig = {
 export const defaultWeatherApiConfig: WeatherApiConfig = {
   timeoutMs: 30_000,
 };
+
+export const defaultWeatherCacheTtlMs = 15 * 60_000;

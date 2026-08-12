@@ -78,6 +78,7 @@ import {
 } from "@src/services/translation/index.ts";
 import {
   defaultOpenMeteoConfig,
+  defaultWeatherCacheTtlMs,
   defaultWeatherApiConfig,
   type WeatherConfig,
 } from "@src/services/weather/index.ts";
@@ -336,6 +337,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
     weather: {
       defaultLocation: parsed.weatherLocation,
       defaultProvider: parsed.weatherProvider,
+      cacheTtlMs: parsed.weatherCacheTtlMs ?? defaultWeatherCacheTtlMs,
       openMeteo: {
         ...defaultOpenMeteoConfig,
         apiKey: parsed.openMeteoApiKey,

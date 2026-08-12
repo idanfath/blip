@@ -34,6 +34,7 @@ export type ProviderWeatherForecastRequest = ProviderWeatherRequest & {
 export type WeatherRequest = {
   target?: WeatherTarget;
   units?: WeatherUnitSystem;
+  fresh?: boolean;
   signal?: AbortSignal;
   provider?: WeatherProvider;
   outputPath?: string;

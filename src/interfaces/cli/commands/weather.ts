@@ -68,6 +68,7 @@ export function parseWeatherCommand(
   let days: number | undefined;
   let outputPath: string | undefined;
   let overwrite = false;
+  let fresh = false;
   const startIndex = place === undefined ? 0 : 1;
 
   for (let index = startIndex; index < values.length; index += 1) {
@@ -133,6 +134,11 @@ export function parseWeatherCommand(
       continue;
     }
 
+    if (option === "--fresh") {
+      fresh = true;
+      continue;
+    }
+
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
@@ -148,6 +154,7 @@ export function parseWeatherCommand(
     units,
     outputPath,
     overwrite,
+    fresh,
   };
 
   if (operation === "current") {

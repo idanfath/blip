@@ -123,6 +123,7 @@ export type ParsedEnvironment = {
   ytDlpTimeoutMs?: number;
   weatherLocation?: string;
   weatherProvider?: WeatherProvider;
+  weatherCacheTtlMs?: number;
   openMeteoApiKey?: string;
   openMeteoTimeoutMs?: number;
   weatherApiKey?: string;
@@ -332,6 +333,10 @@ export function readEnvironment(
     weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
     weatherProvider: readOptionalWeatherProvider(
       environment.BLIP_WEATHER_PROVIDER,
+    ),
+    weatherCacheTtlMs: readOptionalPositiveInteger(
+      environment.BLIP_WEATHER_CACHE_TTL_MS,
+      "BLIP_WEATHER_CACHE_TTL_MS",
     ),
     openMeteoApiKey: readOptionalString(environment.BLIP_OPEN_METEO_API_KEY),
     openMeteoTimeoutMs: readOptionalPositiveInteger(

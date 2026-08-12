@@ -1,5 +1,6 @@
 export {
   defaultOpenMeteoConfig,
+  defaultWeatherCacheTtlMs,
   defaultWeatherApiConfig,
 } from "./config.ts";
 export type {

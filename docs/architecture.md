@@ -261,6 +261,12 @@ headline results. Search and headline operations use separate namespaces, and ca
 identity contains the selected provider plus normalized provider inputs. Output
 paths, overwrite controls, and caller cancellation remain outside cache identity.
 
+`WeatherService` caches successful current, hourly, and forecast results in separate
+namespaces. Cache identity contains the selected provider plus the validated target,
+unit system, and operation range. Output paths, overwrite controls, and caller
+cancellation remain outside cache identity; `fresh` bypasses reads and replaces the
+successful stored result.
+
 `TextToSpeechService` caches model and voice catalogs only. Catalog identity contains
 the provider and normalized route; language filtering happens after cache retrieval
 so filtered views reuse one provider catalog. Warning-bearing catalogs are not
@@ -359,8 +365,9 @@ SQLite setup is infrastructure, not a public capability. It uses Bun's native
 a bounded busy timeout, and disabled trusted schema behavior.
 
 `createBlip()` opens one SQLite connection and constructs one shared `SqliteCache`
-for `FetchService`, `SearchService`, `NewsService`, and text-to-speech model catalog
-discovery. Each service owns its namespace, TTL, key semantics, and refresh policy;
+for `FetchService`, `SearchService`, `NewsService`, `WeatherService`, and
+text-to-speech model catalog discovery. Each service owns its namespace, TTL,
+key semantics, and refresh policy;
 providers never read or write the cache. No repository layer, domain tables,
 connection manager, or separate resource lifecycle framework is needed for these
 cache use cases.

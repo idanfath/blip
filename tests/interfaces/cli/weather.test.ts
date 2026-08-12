@@ -21,6 +21,7 @@ describe("parseWeatherCommand", () => {
         "--out",
         "storage/weather/hourly.json",
         "--force",
+        "--fresh",
       ]),
     ).toEqual({
       operation: "hourly",
@@ -31,6 +32,7 @@ describe("parseWeatherCommand", () => {
         hours: 12,
         outputPath: "storage/weather/hourly.json",
         overwrite: true,
+        fresh: true,
       },
     });
   });
@@ -59,6 +61,7 @@ describe("parseWeatherCommand", () => {
         days: 7,
         outputPath: undefined,
         overwrite: false,
+        fresh: false,
       },
     });
   });
@@ -72,6 +75,7 @@ describe("parseWeatherCommand", () => {
         units: undefined,
         outputPath: undefined,
         overwrite: false,
+        fresh: false,
       },
     });
   });

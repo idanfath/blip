@@ -181,6 +181,8 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       weatherApi,
       config.weather.defaultProvider,
       config.weather.defaultLocation,
+      undefined,
+      { cache, cacheTtlMs: config.weather.cacheTtlMs },
     ),
     workflows: {
       speakAndPlay: new SpeakAndPlayWorkflow(textToSpeech, audioPlayer),

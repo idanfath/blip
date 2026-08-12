@@ -61,6 +61,71 @@ function capability(provider: WeatherProvider, apiKey?: string) {
 }
 
 describe("WeatherService", () => {
+  test("caches canonical operation inputs and refreshes explicitly", async () => {
+    const entries = new Map<string, unknown>();
+    const ttls: number[] = [];
+    const cache = {
+      get<T>(namespace: string, key: string): T | undefined {
+        return entries.get(`${namespace}:${key}`) as T | undefined;
+      },
+      set(namespace: string, key: string, value: unknown, ttlMs: number) {
+        entries.set(`${namespace}:${key}`, value);
+        ttls.push(ttlMs);
+      },
+    };
+    const calls = { current: 0, hourly: 0, forecast: 0 };
+    const current = currentResult("open-meteo");
+    const openMeteo = {
+      config: { apiKey: undefined, timeoutMs: 1_000 },
+      current: async () => {
+        calls.current += 1;
+        return current;
+      },
+      hourly: async () => {
+        calls.hourly += 1;
+        return { ...current, operation: "hourly" as const, hours: [] };
+      },
+      forecast: async () => {
+        calls.forecast += 1;
+        return { ...current, operation: "forecast" as const, days: [] };
+      },
+    };
+    const service = new WeatherService(
+      openMeteo,
+      capability("weatherapi"),
+      undefined,
+      undefined,
+      async () => {},
+      { cache, cacheTtlMs: 1_234 },
+    );
+
+    await service.current({ target: { type: "place", query: " Makassar " } });
+    await service.current({
+      target: { type: "place", query: "Makassar" },
+      units: "metric",
+      outputPath: "storage/weather/cached.json",
+    });
+    await service.hourly({ target: { type: "place", query: "Makassar" } });
+    await service.hourly({
+      target: { type: "place", query: "Makassar" },
+      hours: 24,
+    });
+    await service.forecast({
+      target: { type: "coordinates", latitude: -5.15, longitude: 119.43 },
+    });
+    await service.forecast({
+      target: { type: "coordinates", latitude: -5.15, longitude: 119.43 },
+      days: 3,
+    });
+    await service.current({
+      target: { type: "place", query: "Makassar" },
+      fresh: true,
+    });
+
+    expect(calls).toEqual({ current: 2, hourly: 1, forecast: 1 });
+    expect(ttls).toEqual([1_234, 1_234, 1_234, 1_234]);
+  });
+
   test("defaults to Open-Meteo and supports explicit WeatherAPI", async () => {
     const service = new WeatherService(
       capability("open-meteo"),

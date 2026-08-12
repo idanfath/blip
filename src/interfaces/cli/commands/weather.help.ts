@@ -32,6 +32,10 @@ const commonOptions: readonly CliOptionSpec[] = [
     description:
       "Target longitude; requires --latitude and no location argument",
   },
+  {
+    flags: ["--fresh"],
+    description: "Bypass the cache and refresh the stored result",
+  },
   ...outputOptions,
 ];
 

@@ -1116,13 +1116,14 @@ Direct Deepgram supports MP3, WAV, Ogg Opus, FLAC, and AAC and limits each synth
 
 ## Weather
 
-Blip supports Open-Meteo and WeatherAPI.com for current conditions, upcoming hourly forecasts, and daily forecasts. Open-Meteo is the deterministic default and works without a credential through its non-commercial open-access endpoint. Select WeatherAPI explicitly or set `BLIP_WEATHER_PROVIDER=weatherapi` after configuring `BLIP_WEATHERAPI_API_KEY`.
+Blip supports Open-Meteo and WeatherAPI.com for current conditions, upcoming hourly forecasts, and daily forecasts. Open-Meteo is the deterministic default and works without a credential through its non-commercial open-access endpoint. Select WeatherAPI explicitly or set `BLIP_WEATHER_PROVIDER=weatherapi` after configuring `BLIP_WEATHERAPI_API_KEY`. Successful normalized results are cached in Blip's SQLite database for 15 minutes by default; configure the TTL with `BLIP_WEATHER_CACHE_TTL_MS`.
 
 Set `BLIP_WEATHER_LOCATION` to a default place query such as `Makassar, Indonesia`. Commands and library calls may then omit the target. An explicit place or coordinate target always overrides the configured location.
 
 ```bash
 bun run blip weather current
 bun run blip weather current "Makassar, Indonesia"
+bun run blip weather current "Makassar, Indonesia" --fresh
 
 bun run blip weather hourly "Makassar, Indonesia" \
   --hours 12
@@ -1141,7 +1142,7 @@ bun run blip weather hourly \
   --hours 24
 ```
 
-Use `--units metric|imperial` to choose the normalized unit system. Hourly requests support 1–168 upcoming hours and default to 24. Daily forecasts support 1–14 days and default to 3. Either operation can write normalized JSON with `--out`; existing files are preserved unless `--force` is supplied.
+Use `--units metric|imperial` to choose the normalized unit system. Hourly requests support 1–168 upcoming hours and default to 24. Daily forecasts support 1–14 days and default to 3. `--fresh` bypasses a cached result, calls the selected provider, and replaces the stored result. Any operation can write normalized JSON with `--out`; existing files are preserved unless `--force` is supplied.
 
 ```ts
 const current = await blip.weather.current({
@@ -1168,7 +1169,7 @@ const forecast = await blip.weather.forecast({
 
 Open-Meteo place queries perform a geocoding request followed by a weather request; coordinate targets skip geocoding. Its open-access service is for non-commercial use and normalized results retain Open-Meteo and GeoNames attribution. Supplying `BLIP_OPEN_METEO_API_KEY` switches to Open-Meteo customer endpoints. WeatherAPI uses its location-aware current and forecast endpoints and requires a key.
 
-Results normalize the resolved location, timezone, units, condition category and provider code, current values, hourly values, daily summaries, source attribution, and a safety disclaimer. Weather data is not cached or persisted. Provider failures do not trigger fallback or cross-provider merging.
+Results normalize the resolved location, timezone, units, condition category and provider code, current values, hourly values, daily summaries, source attribution, and a safety disclaimer. Provider failures do not populate the cache or trigger fallback or cross-provider merging.
 
 ## QR
 
@@ -1573,6 +1574,7 @@ BLIP_AUDIO_PLAYER_BINARY         playback executable name or path, default: ffpl
 BLIP_AUDIO_PLAYER_TIMEOUT_MS     positive integer, default: 600000
 BLIP_WEATHER_PROVIDER            optional default: open-meteo or weatherapi
 BLIP_WEATHER_LOCATION            optional default place query
+BLIP_WEATHER_CACHE_TTL_MS        positive integer, default: 900000
 BLIP_OPEN_METEO_API_KEY          optional Open-Meteo customer credential
 BLIP_OPEN_METEO_TIMEOUT_MS       positive integer, default: 30000
 BLIP_WEATHERAPI_API_KEY          optional WeatherAPI credential
