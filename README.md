@@ -1477,8 +1477,8 @@ BLIP_INSTALOADER_USERNAME        optional Instagram username
 BLIP_INSTALOADER_SESSION_FILE    optional existing Instaloader session file
 BLIP_ENV_FILE                    optional explicit Blip environment file
 BLIP_DOWNLOAD_DIR                shared download directory, default: current working directory
-BLIP_DATABASE_PATH               reserved SQLite path, currently unwired; default: XDG data directory
-BLIP_DATABASE_BUSY_TIMEOUT_MS    reserved SQLite timeout, currently unwired; default: 5000
+BLIP_DATABASE_PATH               SQLite cache database path, default: XDG data directory
+BLIP_DATABASE_BUSY_TIMEOUT_MS    SQLite busy timeout, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_BTCH_TIMEOUT_MS             positive integer, default: 30000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
