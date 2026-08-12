@@ -171,6 +171,29 @@ describe("createAppConfig", () => {
     );
   });
 
+  test("loads document processor configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_GHOSTSCRIPT_BINARY: " custom-gs ",
+      BLIP_GHOSTSCRIPT_TIMEOUT_MS: "45000",
+      BLIP_PDFCPU_BINARY: " custom-pdfcpu ",
+      BLIP_PDFCPU_TIMEOUT_MS: "46000",
+    });
+
+    expect(config.documentProcessor).toEqual({
+      ghostscript: { binary: "custom-gs", timeoutMs: 45000 },
+      pdfcpu: { binary: "custom-pdfcpu", timeoutMs: 46000 },
+    });
+  });
+
+  test("rejects invalid document processor timeout configuration", () => {
+    expect(() => createAppConfig({ BLIP_GHOSTSCRIPT_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_GHOSTSCRIPT_TIMEOUT_MS must be a positive integer",
+    );
+    expect(() => createAppConfig({ BLIP_PDFCPU_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_PDFCPU_TIMEOUT_MS must be a positive integer",
+    );
+  });
+
   test("loads libheif configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_LIBHEIF_DECODER_BINARY: " custom-heif-dec ",

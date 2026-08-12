@@ -3,6 +3,11 @@ import { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import { openSqliteDatabase } from "@src/shared/database/sqlite.ts";
 import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import {
+  DocumentProcessorService,
+  GhostscriptProvider,
+  PdfcpuProvider,
+} from "@src/services/document-processor/index.ts";
+import {
   ExaFetchProvider,
   FetchService,
   TavilyFetchProvider,
@@ -63,6 +68,11 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const database = openSqliteDatabase(config.database);
   const cache = new SqliteCache(database);
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
+  const ghostscript = new GhostscriptProvider(
+    config.documentProcessor.ghostscript,
+  );
+  const pdfcpu = new PdfcpuProvider(config.documentProcessor.pdfcpu);
+  const documentProcessor = new DocumentProcessorService(ghostscript, pdfcpu);
   const exaFetch = new ExaFetchProvider(config.fetch.exa);
   const tavilyFetch = new TavilyFetchProvider(config.fetch.tavily);
   const image = new VertexImageProvider(config.image.vertex);
@@ -117,6 +127,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
 
   return {
     audioPlayer,
+    documentProcessor,
     fetch: new FetchService(
       exaFetch,
       tavilyFetch,

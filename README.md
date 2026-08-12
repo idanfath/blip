@@ -15,6 +15,8 @@ rules, and contributor design guidance, read
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, editing, and yt-dlp post-processing
+- Ghostscript (`gs`) for PDF compression
+- [`pdfcpu`](https://pdfcpu.io/) for PDF merge, split, and rotation
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
 - [`libheif`](https://github.com/strukturag/libheif) 1.21.2 or newer is optional for HEIC conversion; install `heif-dec` and `heif-enc` with HEVC codec support
@@ -82,7 +84,7 @@ Check external dependencies:
 bun run blip doctor
 ```
 
-The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
+The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, Ghostscript, pdfcpu, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, Ghostscript, pdfcpu, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
 Doctor also reports local configuration status for image generation, background removal, web fetch and crawl, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
@@ -355,6 +357,74 @@ await blip.mediaProcessor.rotateMedia({
   degrees: 90,
 });
 ```
+
+## PDF processing
+
+PDF operations live under the dedicated document-processing capability rather than the image/audio/video media processor. Ghostscript handles PDF compression; pdfcpu handles structural PDF edits. Both are external executables and are selected deterministically by operation, with no provider flag or fallback.
+
+Compress a PDF with Ghostscript:
+
+```bash
+bun run blip pdf compress report.pdf
+bun run blip pdf compress scan.pdf --level strong
+bun run blip pdf compress report.pdf --out smaller.pdf
+bun run blip pdf compress report.pdf --replace
+```
+
+Compression levels are `light`, `balanced`, and `strong`; `balanced` is the default. Blip uses its own explicit image downsampling settings instead of Ghostscript's broad `PDFSETTINGS` presets. Color and grayscale image limits are 200 DPI for `light`, 150 DPI for `balanced`, and 96 DPI for `strong`; monochrome limits are 600, 300, and 200 DPI respectively. Compression writes to `<source>-compressed.pdf` by default and commits the result only when Ghostscript produces a valid PDF smaller than the input.
+
+Merge two or more PDFs in argument order:
+
+```bash
+bun run blip pdf merge cover.pdf chapter-1.pdf chapter-2.pdf \
+  --out book.pdf
+```
+
+Split into fixed page spans. A span of one page is the default:
+
+```bash
+bun run blip pdf split report.pdf
+bun run blip pdf split report.pdf --span 5 --dir report-parts
+```
+
+Without `--dir`, split output is written to a new `<source>-split` sibling directory. The destination directory must not already exist; pdfcpu writes into a temporary sibling directory first and Blip commits it only after every produced PDF is validated.
+
+Rotate all pages or a pdfcpu page selection by a non-zero multiple of 90 degrees:
+
+```bash
+bun run blip pdf rotate scan.pdf --degrees 90
+bun run blip pdf rotate scan.pdf --degrees 180 --pages odd --replace
+bun run blip pdf rotate scan.pdf --degrees -90 --pages 1-3,5
+```
+
+Compression and rotation use the same destination rules as media transforms: `--out` selects an explicit `.pdf` path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source after successful processing. Merge requires `--out`. pdfcpu runs with its configuration directory disabled and network access disabled so Blip behavior does not depend on a user's pdfcpu configuration or remote resources.
+
+The same capability is available through TypeScript:
+
+```ts
+await blip.documentProcessor.compress({
+  inputPath: "report.pdf",
+  level: "balanced",
+});
+
+await blip.documentProcessor.merge({
+  inputPaths: ["cover.pdf", "chapter.pdf"],
+  outputPath: "book.pdf",
+});
+
+await blip.documentProcessor.split({
+  inputPath: "book.pdf",
+  span: 10,
+});
+
+await blip.documentProcessor.rotate({
+  inputPath: "scan.pdf",
+  degrees: 90,
+  pages: "odd",
+});
+```
+
+Office-document conversion, PDF creation from other formats, OCR, forms, annotations, encryption, signing, watermarking, and the rest of pdfcpu's command surface are intentionally outside this first capability.
 
 ## Search
 
@@ -1243,6 +1313,10 @@ BLIP_LIBHEIF_TIMEOUT_MS          positive integer, default: 120000
 BLIP_FFMPEG_BINARY               executable name or path, default: ffmpeg
 BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
 BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
+BLIP_GHOSTSCRIPT_BINARY          executable name or path, default: gs
+BLIP_GHOSTSCRIPT_TIMEOUT_MS      positive integer, default: 1800000
+BLIP_PDFCPU_BINARY               executable name or path, default: pdfcpu
+BLIP_PDFCPU_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
 BLIP_FETCH_CACHE_TTL_MS          positive integer, default: 3600000
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa

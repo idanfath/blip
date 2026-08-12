@@ -8,6 +8,11 @@ import {
   type AudioPlayerConfig,
 } from "@src/services/audio-player/index.ts";
 import {
+  defaultGhostscriptConfig,
+  defaultPdfcpuConfig,
+  type DocumentProcessorConfig,
+} from "@src/services/document-processor/index.ts";
+import {
   defaultExaFetchConfig,
   defaultFetchCacheTtlMs,
   defaultTavilyFetchConfig,
@@ -78,6 +83,7 @@ import { readRuntimeEnvironment } from "./runtime-env.ts";
 export type AppConfig = {
   audioPlayer: AudioPlayerConfig;
   database: SqliteDatabaseConfig;
+  documentProcessor: DocumentProcessorConfig;
   fetch: FetchConfig;
   image: ImageConfig;
   mediaDownloader: {
@@ -115,6 +121,17 @@ export function createAppConfig(environment?: Environment): AppConfig {
       busyTimeoutMs:
         parsed.databaseBusyTimeoutMs ??
         defaultSqliteDatabaseConfig.busyTimeoutMs,
+    },
+    documentProcessor: {
+      ghostscript: {
+        binary: parsed.ghostscriptBinary ?? defaultGhostscriptConfig.binary,
+        timeoutMs:
+          parsed.ghostscriptTimeoutMs ?? defaultGhostscriptConfig.timeoutMs,
+      },
+      pdfcpu: {
+        binary: parsed.pdfcpuBinary ?? defaultPdfcpuConfig.binary,
+        timeoutMs: parsed.pdfcpuTimeoutMs ?? defaultPdfcpuConfig.timeoutMs,
+      },
     },
     fetch: {
       defaultProvider: parsed.fetchProvider,

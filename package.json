@@ -10,6 +10,7 @@
     "format": "biome format --write",
     "format:check": "biome format",
     "typecheck": "bunx tsc --noEmit",
+    "check": "bun run format:check && bun run typecheck",
     "build": "bun run scripts/build.ts",
     "install-cli": "bun run build && bun run scripts/install.ts",
     "uninstall-cli": "bun run src/interfaces/cli/index.ts uninstall"

@@ -65,6 +65,8 @@ export type ParsedEnvironment = {
   ffmpegBinary?: string;
   ffmpegTimeoutMs?: number;
   ffprobeBinary?: string;
+  ghostscriptBinary?: string;
+  ghostscriptTimeoutMs?: number;
   instaloaderBinary?: string;
   instaloaderSessionFile?: string;
   instaloaderTimeoutMs?: number;
@@ -89,6 +91,8 @@ export type ParsedEnvironment = {
   newsCacheTtlMs?: number;
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
+  pdfcpuBinary?: string;
+  pdfcpuTimeoutMs?: number;
   removeBgApiKey?: string;
   removeBgTimeoutMs?: number;
   gnewsApiKey?: string;
@@ -184,6 +188,11 @@ export function readEnvironment(
       "BLIP_FFMPEG_TIMEOUT_MS",
     ),
     ffprobeBinary: readOptionalString(environment.BLIP_FFPROBE_BINARY),
+    ghostscriptBinary: readOptionalString(environment.BLIP_GHOSTSCRIPT_BINARY),
+    ghostscriptTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_GHOSTSCRIPT_TIMEOUT_MS,
+      "BLIP_GHOSTSCRIPT_TIMEOUT_MS",
+    ),
     instaloaderBinary: readOptionalString(environment.BLIP_INSTALOADER_BINARY),
     instaloaderSessionFile: readOptionalString(
       environment.BLIP_INSTALOADER_SESSION_FILE,
@@ -253,6 +262,11 @@ export function readEnvironment(
     newsDataTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_NEWSDATA_TIMEOUT_MS,
       "BLIP_NEWSDATA_TIMEOUT_MS",
+    ),
+    pdfcpuBinary: readOptionalString(environment.BLIP_PDFCPU_BINARY),
+    pdfcpuTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_PDFCPU_TIMEOUT_MS,
+      "BLIP_PDFCPU_TIMEOUT_MS",
     ),
     removeBgApiKey: readOptionalString(environment.BLIP_REMOVEBG_API_KEY),
     removeBgTimeoutMs: readOptionalPositiveInteger(

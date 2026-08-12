@@ -1,6 +1,7 @@
 import { createBlip } from "@src/bootstrap.ts";
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
 import type { AudioPlayerDiagnostic } from "@src/services/audio-player/index.ts";
+import type { DocumentToolDiagnostic } from "@src/services/document-processor/index.ts";
 import type {
   Aria2cDiagnostic,
   InstaloaderDiagnostic,
@@ -32,16 +33,27 @@ export type CredentialDiagnostic = {
 export async function runDoctor(): Promise<number> {
   const config = createAppConfig();
   const blip = createBlip(config);
-  const [aria2c, ytDlp, instaloader, audioPlayer, rembg, libheif, ffmpeg] =
-    await Promise.all([
-      blip.mediaDownloader.aria2c.diagnose(),
-      blip.mediaDownloader.ytDlp.diagnose(),
-      blip.mediaDownloader.instaloader.diagnose(),
-      blip.audioPlayer.diagnose(),
-      blip.mediaProcessor.rembg.diagnose(),
-      blip.mediaProcessor.libheif.diagnose(),
-      blip.mediaProcessor.ffmpeg.diagnose(),
-    ]);
+  const [
+    aria2c,
+    ytDlp,
+    instaloader,
+    audioPlayer,
+    ghostscript,
+    pdfcpu,
+    rembg,
+    libheif,
+    ffmpeg,
+  ] = await Promise.all([
+    blip.mediaDownloader.aria2c.diagnose(),
+    blip.mediaDownloader.ytDlp.diagnose(),
+    blip.mediaDownloader.instaloader.diagnose(),
+    blip.audioPlayer.diagnose(),
+    blip.documentProcessor.ghostscript.diagnose(),
+    blip.documentProcessor.pdfcpu.diagnose(),
+    blip.mediaProcessor.rembg.diagnose(),
+    blip.mediaProcessor.libheif.diagnose(),
+    blip.mediaProcessor.ffmpeg.diagnose(),
+  ]);
   const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
   const credentialDiagnostics = diagnoseCredentials(config);
 
@@ -50,6 +62,8 @@ export async function runDoctor(): Promise<number> {
   }
 
   printDependencyDiagnostic(audioPlayer, true);
+  printDependencyDiagnostic(ghostscript, true);
+  printDependencyDiagnostic(pdfcpu, true);
   printDependencyDiagnostic(rembg, true);
   for (const diagnostic of libheif) {
     printDependencyDiagnostic(diagnostic, true);
@@ -556,6 +570,7 @@ function printDependencyDiagnostic(
     | FfmpegDiagnostic
     | LibheifDiagnostic
     | AudioPlayerDiagnostic
+    | DocumentToolDiagnostic
     | RembgDiagnostic,
   optional = false,
 ): void {
