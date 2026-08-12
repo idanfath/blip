@@ -233,11 +233,14 @@ owns parser-provider selection while `LlamaParseProvider` owns Llama Cloud uploa
 asynchronous V2 parse job creation and polling, provider error mapping, and response
 normalization. The normalized result keeps page-level Markdown and text as projections
 alongside structured items such as headings, tables, images, nested content, and
-layout metadata. The interface does not expose raw provider JSON as the application
-contract. Explicit provider selection, a configured default, or the sole configured
-provider determines routing; provider failure never triggers fallback. Local files are
-uploaded remotely only when parsing is invoked, and credential values remain inside
-provider transport.
+layout metadata. Optional embedded-image extraction remains provider-owned through
+validated `Blob` assets; CLI output owns filesystem writes, metadata-only JSON
+serialization, and relative Markdown reference rewriting. Screenshots and layout crops
+are not part of this contract. The interface does not expose raw provider JSON as the
+application contract. Explicit provider selection, a configured default, or the sole
+configured provider determines routing; provider failure never triggers fallback.
+Local files are uploaded remotely only when parsing is invoked, and credential values
+remain inside provider transport.
 
 Web search is provider-neutral across Serper, Tavily, and Exa. `SearchService`
 owns persistent read-through caching of successful normalized search results through

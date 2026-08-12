@@ -219,7 +219,101 @@ describe("LlamaParseProvider", () => {
     await expect(
       provider.parse({ inputPath, tier: "fast", prompt: "custom" }),
     ).rejects.toThrow("requires a non-fast tier");
+    await expect(
+      provider.parse({ inputPath, tier: "fast", extractImages: true }),
+    ).rejects.toThrow("image extraction requires a non-fast tier");
     expect(calls).toBe(0);
+  });
+
+  test("requests, validates, and downloads embedded images", async () => {
+    const directory = await createTempDirectory();
+    const inputPath = join(directory, "report.pdf");
+    await Bun.write(inputPath, "%PDF-1.7\nfixture\n%%EOF\n");
+    const imageBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const requests: string[] = [];
+    let call = 0;
+    const provider = new LlamaParseProvider(
+      {
+        apiKey: "secret-key",
+        requestTimeoutMs: 1000,
+        jobTimeoutMs: 5000,
+      },
+      {
+        fetchFn: async (input, init) => {
+          requests.push(String(input));
+          const current = call++;
+
+          if (current === 0) {
+            return jsonResponse({ id: "dfl-file" });
+          }
+
+          if (current === 1) {
+            expect(JSON.parse(String(init?.body))).toMatchObject({
+              tier: "cost_effective",
+              output_options: { images_to_save: ["embedded"] },
+            });
+            return jsonResponse({ id: "pjb-job" });
+          }
+
+          if (current === 2) {
+            return jsonResponse({
+              job: {
+                id: "pjb-job",
+                status: "COMPLETED",
+                tier: "cost_effective",
+                version: "latest",
+              },
+              markdown: {
+                pages: [
+                  {
+                    page_number: 1,
+                    success: true,
+                    markdown: "![chart](chart.png)",
+                  },
+                ],
+              },
+              images_content_metadata: {
+                images: [
+                  {
+                    index: 0,
+                    filename: "chart.png",
+                    content_type: "image/png",
+                    size_bytes: imageBytes.byteLength,
+                    presigned_url: "https://files.example/chart.png",
+                  },
+                ],
+              },
+            });
+          }
+
+          return new Response(imageBytes, {
+            headers: {
+              "content-length": String(imageBytes.byteLength),
+              "content-type": "image/png",
+            },
+          });
+        },
+      },
+    );
+
+    const result = await provider.parse({ inputPath, extractImages: true });
+
+    expect(requests[2]).toContain("expand=images_content_metadata");
+    expect(requests[3]).toBe("https://files.example/chart.png");
+    expect(result.images).toHaveLength(1);
+    const image = result.images?.[0];
+    expect(image).toMatchObject({
+      index: 0,
+      filename: "chart.png",
+      contentType: "image/png",
+      sizeBytes: imageBytes.byteLength,
+    });
+
+    if (!image) {
+      throw new Error("expected one parsed image");
+    }
+
+    expect(new Uint8Array(await image.image.arrayBuffer())).toEqual(imageBytes);
   });
 
   test("does not expose provider response bodies in errors", async () => {

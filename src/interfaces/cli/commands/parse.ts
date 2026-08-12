@@ -1,4 +1,6 @@
 import { createBlip } from "@src/bootstrap.ts";
+import { lstat } from "node:fs/promises";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -8,9 +10,9 @@ import {
   parserProviders,
   type LlamaParseTier,
   type ParsedDocument,
+  type ParsedImageAsset,
   type ParserProvider,
 } from "@src/services/parser/index.ts";
-import { extname, resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
 
@@ -26,11 +28,26 @@ export type ParsedParseCommand = {
   version?: string;
   prompt?: string;
   outputPath?: string;
+  imageOutputDir?: string;
   overwrite: boolean;
+};
+
+type FormatParseResultOptions = {
+  outputPath?: string;
+  imageOutputDir?: string;
 };
 
 export async function runParse(args: readonly string[]): Promise<number> {
   const parsed = parseParseCommand(args);
+  const outputPath = parsed.outputPath
+    ? validateOutputPath(parsed.outputPath, parsed.format)
+    : undefined;
+  const imageOutputDir = parsed.imageOutputDir
+    ? validateImageOutputDir(parsed.imageOutputDir)
+    : undefined;
+
+  await validateOutputTargets(outputPath, imageOutputDir, parsed.overwrite);
+
   const result = await createBlip().parser.parse({
     inputPath: parsed.inputPath,
     provider: parsed.provider,
@@ -38,15 +55,25 @@ export async function runParse(args: readonly string[]): Promise<number> {
     tier: parsed.tier,
     version: parsed.version,
     prompt: parsed.prompt,
+    extractImages: imageOutputDir !== undefined,
   });
-  const output = formatParseResult(result, parsed.format);
+  const output = formatParseResult(result, parsed.format, {
+    outputPath,
+    imageOutputDir,
+  });
 
-  if (!parsed.outputPath) {
+  if (!outputPath) {
     process.stdout.write(output);
     return 0;
   }
 
-  const outputPath = validateOutputPath(parsed.outputPath, parsed.format);
+  if (imageOutputDir) {
+    await writeParsedImages(
+      result.images ?? [],
+      imageOutputDir,
+      parsed.overwrite,
+    );
+  }
 
   try {
     await writeOutputFile(outputPath, output, { overwrite: parsed.overwrite });
@@ -75,6 +102,7 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
   let version: string | undefined;
   let prompt: string | undefined;
   let outputPath: string | undefined;
+  let imageOutputDir: string | undefined;
   let overwrite = false;
 
   for (let index = 1; index < args.length; index += 1) {
@@ -124,6 +152,11 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
       continue;
     }
 
+    if (option === "--images") {
+      imageOutputDir = readOptionValue(args, ++index, option);
+      continue;
+    }
+
     if (option === "--force") {
       overwrite = true;
       continue;
@@ -136,12 +169,32 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
     throw new CliUsageError("--force requires --out");
   }
 
+  if (imageOutputDir !== undefined && !outputPath) {
+    throw new CliUsageError("--images requires --out");
+  }
+
+  if (imageOutputDir !== undefined && format === "text") {
+    throw new CliUsageError("--images requires markdown or json output");
+  }
+
   if (prompt && tier === "fast") {
     throw new CliUsageError("--prompt requires a non-fast --tier");
   }
 
+  if (tier === "fast" && format === "markdown") {
+    throw new CliUsageError("--tier fast requires text or json output");
+  }
+
+  if (imageOutputDir !== undefined && tier === "fast") {
+    throw new CliUsageError("--images requires a non-fast --tier");
+  }
+
   if (outputPath) {
     validateOutputPath(outputPath, format);
+  }
+
+  if (imageOutputDir !== undefined) {
+    validateImageOutputDir(imageOutputDir);
   }
 
   return {
@@ -153,6 +206,7 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
     version,
     prompt,
     outputPath,
+    imageOutputDir,
     overwrite,
   };
 }
@@ -160,18 +214,178 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
 export function formatParseResult(
   result: ParsedDocument,
   format: ParseOutputFormat,
+  options: FormatParseResultOptions = {},
 ): string {
   if (format === "json") {
-    return `${JSON.stringify(result, null, 2)}\n`;
+    return `${JSON.stringify(toSerializableResult(result, options.imageOutputDir), null, 2)}\n`;
   }
 
-  const content = format === "markdown" ? result.markdown : result.text;
+  let content = format === "markdown" ? result.markdown : result.text;
 
   if (!content) {
     throw new Error(`parser returned no ${format} content`);
   }
 
+  if (
+    format === "markdown" &&
+    options.outputPath &&
+    options.imageOutputDir &&
+    result.images
+  ) {
+    content = rewriteMarkdownImagePaths(
+      content,
+      result.images,
+      options.outputPath,
+      options.imageOutputDir,
+    );
+  }
+
   return content.endsWith("\n") ? content : `${content}\n`;
+}
+
+function toSerializableResult(
+  result: ParsedDocument,
+  imageOutputDir: string | undefined,
+): Omit<ParsedDocument, "images"> & {
+  images?: Array<Omit<ParsedImageAsset, "image"> & { outputPath?: string }>;
+} {
+  const { images, ...document } = result;
+
+  return {
+    ...document,
+    ...(images
+      ? {
+          images: images.map(({ image: _image, ...metadata }) => ({
+            ...metadata,
+            ...(imageOutputDir
+              ? { outputPath: join(imageOutputDir, metadata.filename) }
+              : {}),
+          })),
+        }
+      : {}),
+  };
+}
+
+function rewriteMarkdownImagePaths(
+  markdown: string,
+  images: readonly ParsedImageAsset[],
+  outputPath: string,
+  imageOutputDir: string,
+): string {
+  const filenames = new Set(images.map((image) => image.filename));
+  const directory = relative(dirname(outputPath), imageOutputDir) || ".";
+
+  return markdown.replace(
+    /(!\[[^\]\n]*\]\()(<[^>\n]+>|[^\s)]+)([^)\n]*\))/g,
+    (match, prefix: string, destination: string, suffix: string) => {
+      const unwrapped = destination.startsWith("<")
+        ? destination.slice(1, -1)
+        : destination;
+      const filename = readMarkdownFilename(unwrapped);
+
+      if (!filename || !filenames.has(filename)) {
+        return match;
+      }
+
+      const localPath = join(directory, filename).replaceAll("\\", "/");
+      return `${prefix}${localPath}${suffix}`;
+    },
+  );
+}
+
+function readMarkdownFilename(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    return basename(decodeURIComponent(url.pathname));
+  } catch {
+    return basename(value);
+  }
+}
+
+async function validateOutputTargets(
+  outputPath: string | undefined,
+  imageOutputDir: string | undefined,
+  overwrite: boolean,
+): Promise<void> {
+  if (!overwrite && outputPath && (await pathExists(outputPath))) {
+    throw new Error(`parse output file already exists: ${outputPath}`);
+  }
+
+  if (!imageOutputDir) {
+    return;
+  }
+
+  const metadata = await readPathMetadata(imageOutputDir);
+
+  if (metadata && !metadata.isDirectory()) {
+    throw new Error(
+      `parse image output must be a directory: ${imageOutputDir}`,
+    );
+  }
+
+  if (metadata && !overwrite) {
+    throw new Error(
+      `parse image output directory already exists: ${imageOutputDir}`,
+    );
+  }
+}
+
+async function writeParsedImages(
+  images: readonly ParsedImageAsset[],
+  imageOutputDir: string,
+  overwrite: boolean,
+): Promise<void> {
+  for (const asset of images) {
+    validateImageFilename(asset.filename);
+    const imagePath = join(imageOutputDir, asset.filename);
+
+    try {
+      await writeOutputFile(
+        imagePath,
+        new Uint8Array(await asset.image.arrayBuffer()),
+        { overwrite },
+      );
+    } catch (error) {
+      if (isFileExistsError(error)) {
+        throw new Error(`parse image file already exists: ${imagePath}`);
+      }
+      throw error;
+    }
+  }
+}
+
+function validateImageFilename(filename: string): void {
+  if (
+    filename !== basename(filename) ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(filename)
+  ) {
+    throw new Error("parser returned an unsafe image filename");
+  }
+}
+
+function validateImageOutputDir(value: string): string {
+  const normalized = value.trim();
+
+  if (!normalized) {
+    throw new CliUsageError("--images must not be empty");
+  }
+
+  return resolve(normalized);
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  return (await readPathMetadata(path)) !== undefined;
+}
+
+async function readPathMetadata(path: string) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 function readProvider(value: string): ParserProvider {

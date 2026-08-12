@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { basename, extname, resolve } from "node:path";
 
 import {
   fetchWithTimeout,
@@ -13,13 +13,23 @@ import {
   type ParseDocumentRequest,
   type ParsedBoundingBox,
   type ParsedDocument,
+  type ParsedImageAsset,
   type ParsedItem,
   type ParsedItemType,
   type ParsedPage,
   type ParsedTableCell,
 } from "../types.ts";
 
-const parseExpansions = ["markdown", "text", "items", "metadata"] as const;
+const fastParseExpansions = ["text", "metadata"] as const;
+const richParseExpansions = ["markdown", "text", "items", "metadata"] as const;
+const maxParsedImageBytes = 25 * 1024 * 1024;
+const maxParsedImagesBytes = 250 * 1024 * 1024;
+const parsedImageExtensions = new Map<string, ReadonlySet<string>>([
+  ["image/gif", new Set([".gif"])],
+  ["image/jpeg", new Set([".jpeg", ".jpg"])],
+  ["image/png", new Set([".png"])],
+  ["image/webp", new Set([".webp"])],
+]);
 const knownItemTypes = new Set<ParsedItemType>([
   "code",
   "footer",
@@ -35,6 +45,10 @@ const knownItemTypes = new Set<ParsedItemType>([
 type LlamaParseDependencies = {
   fetchFn: FetchFunction;
   sleep: (milliseconds: number) => Promise<void>;
+};
+
+type ParsedImageDownload = Omit<ParsedImageAsset, "image"> & {
+  url: URL;
 };
 
 export class LlamaParseProvider {
@@ -74,6 +88,14 @@ export class LlamaParseProvider {
     );
     const pages = validatePageSelection(request.pages);
     const prompt = validatePrompt(request.prompt, tier);
+    const extractImages = request.extractImages === true;
+
+    if (extractImages && tier === "fast") {
+      throw new TypeError(
+        "LlamaParse embedded image extraction requires a non-fast tier",
+      );
+    }
+
     request.signal?.throwIfAborted();
 
     const fileId = await this.uploadFile(inputPath, apiKey, request.signal);
@@ -83,10 +105,20 @@ export class LlamaParseProvider {
       version,
       pages,
       prompt,
+      extractImages,
       apiKey,
       request.signal,
     );
-    const payload = await this.waitForResult(jobId, apiKey, request.signal);
+    const payload = await this.waitForResult(
+      jobId,
+      tier,
+      extractImages,
+      apiKey,
+      request.signal,
+    );
+    const images = extractImages
+      ? await this.downloadImages(payload, request.signal)
+      : undefined;
 
     return normalizeParseResult(
       payload,
@@ -94,6 +126,7 @@ export class LlamaParseProvider {
       jobId,
       tier,
       version,
+      images,
       Math.round(performance.now() - startedAt),
     );
   }
@@ -126,6 +159,7 @@ export class LlamaParseProvider {
     version: string,
     pages: string | undefined,
     prompt: string | undefined,
+    extractImages: boolean,
     apiKey: string,
     signal?: AbortSignal,
   ): Promise<string> {
@@ -136,6 +170,9 @@ export class LlamaParseProvider {
       client_name: "blip",
       ...(pages ? { page_ranges: { target_pages: pages } } : {}),
       ...(prompt ? { agentic_options: { custom_prompt: prompt } } : {}),
+      ...(extractImages
+        ? { output_options: { images_to_save: ["embedded"] } }
+        : {}),
     };
     const payload = await this.requestJson(
       `${this.config.baseUrl}/api/v2/parse`,
@@ -156,14 +193,23 @@ export class LlamaParseProvider {
 
   private async waitForResult(
     jobId: string,
+    tier: LlamaParseTier,
+    extractImages: boolean,
     apiKey: string,
     signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
     const startedAt = performance.now();
     const url = new URL(`${this.config.baseUrl}/api/v2/parse/${jobId}`);
 
-    for (const expand of parseExpansions) {
+    const expansions =
+      tier === "fast" ? fastParseExpansions : richParseExpansions;
+
+    for (const expand of expansions) {
       url.searchParams.append("expand", expand);
+    }
+
+    if (extractImages) {
+      url.searchParams.append("expand", "images_content_metadata");
     }
 
     while (performance.now() - startedAt < this.config.jobTimeoutMs) {
@@ -196,6 +242,90 @@ export class LlamaParseProvider {
     }
 
     throw new Error("LlamaParse parse job timed out");
+  }
+
+  private async downloadImages(
+    payload: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+  ): Promise<ParsedImageAsset[]> {
+    const downloads = readImageDownloads(payload);
+    const images: ParsedImageAsset[] = [];
+    let totalBytes = 0;
+
+    for (const download of downloads) {
+      totalBytes += download.sizeBytes;
+
+      if (totalBytes > maxParsedImagesBytes) {
+        throw new Error(
+          "LlamaParse embedded images exceed the total size limit",
+        );
+      }
+
+      images.push(await this.downloadImage(download, signal));
+    }
+
+    return images;
+  }
+
+  private async downloadImage(
+    download: ParsedImageDownload,
+    signal: AbortSignal | undefined,
+  ): Promise<ParsedImageAsset> {
+    let response: Response;
+
+    try {
+      response = await fetchWithTimeout(
+        download.url,
+        { signal },
+        this.config.requestTimeoutMs,
+        this.dependencies.fetchFn,
+      );
+    } catch (error) {
+      if (signal?.aborted) {
+        throw new Error("LlamaParse embedded image download was cancelled");
+      }
+
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new Error("LlamaParse embedded image download timed out");
+      }
+
+      throw new Error("LlamaParse embedded image download failed");
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        `LlamaParse embedded image download failed with status ${response.status}`,
+      );
+    }
+
+    const responseContentType = normalizeContentType(
+      response.headers.get("content-type"),
+    );
+
+    if (
+      responseContentType !== undefined &&
+      responseContentType !== download.contentType
+    ) {
+      throw new Error("LlamaParse embedded image content type did not match");
+    }
+
+    const bytes = await readBoundedImageBytes(response, maxParsedImageBytes);
+
+    if (bytes.byteLength !== download.sizeBytes) {
+      throw new Error("LlamaParse embedded image size did not match");
+    }
+
+    if (!hasImageSignature(bytes, download.contentType)) {
+      throw new Error("LlamaParse embedded image content was invalid");
+    }
+
+    return {
+      index: download.index,
+      filename: download.filename,
+      contentType: download.contentType,
+      sizeBytes: download.sizeBytes,
+      image: new Blob([bytes], { type: download.contentType }),
+    };
   }
 
   private async requestJson(
@@ -355,6 +485,7 @@ function normalizeParseResult(
   jobId: string,
   requestedTier: LlamaParseTier,
   requestedVersion: string,
+  images: ParsedImageAsset[] | undefined,
   durationMs: number,
 ): ParsedDocument {
   const job = readRecord(payload, "job", "LlamaParse parse result");
@@ -390,8 +521,172 @@ function normalizeParseResult(
       .map((page) => page.text)
       .filter((value): value is string => value !== undefined)
       .join("\n\n"),
+    ...(images !== undefined ? { images } : {}),
     durationMs,
   };
+}
+
+function readImageDownloads(
+  payload: Record<string, unknown>,
+): ParsedImageDownload[] {
+  const metadata = payload.images_content_metadata;
+
+  if (metadata === undefined) {
+    return [];
+  }
+
+  if (!isRecord(metadata) || !Array.isArray(metadata.images)) {
+    throw new Error("LlamaParse returned invalid embedded image metadata");
+  }
+
+  const indexes = new Set<number>();
+  const filenames = new Set<string>();
+
+  return metadata.images.map((value) => {
+    if (!isRecord(value)) {
+      throw new Error("LlamaParse returned invalid embedded image metadata");
+    }
+
+    const index = readNonNegativeInteger(value.index);
+    const filename = readOptionalString(value.filename);
+    const contentType = normalizeContentType(value.content_type);
+    const sizeBytes = readPositiveInteger(value.size_bytes);
+    const presignedUrl = readOptionalString(value.presigned_url);
+
+    if (
+      index === undefined ||
+      filename === undefined ||
+      contentType === undefined ||
+      sizeBytes === undefined ||
+      presignedUrl === undefined
+    ) {
+      throw new Error("LlamaParse returned invalid embedded image metadata");
+    }
+
+    if (
+      filename !== basename(filename) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(filename)
+    ) {
+      throw new Error("LlamaParse returned an unsafe embedded image filename");
+    }
+
+    const extensions = parsedImageExtensions.get(contentType);
+    if (!extensions?.has(extname(filename).toLowerCase())) {
+      throw new Error("LlamaParse returned an unsupported embedded image type");
+    }
+
+    if (sizeBytes > maxParsedImageBytes) {
+      throw new Error("LlamaParse embedded image exceeds the size limit");
+    }
+
+    if (indexes.has(index) || filenames.has(filename)) {
+      throw new Error("LlamaParse returned duplicate embedded image metadata");
+    }
+
+    let url: URL;
+    try {
+      url = new URL(presignedUrl);
+    } catch {
+      throw new Error("LlamaParse returned an invalid embedded image URL");
+    }
+
+    if (url.protocol !== "https:") {
+      throw new Error("LlamaParse embedded image URL must use HTTPS");
+    }
+
+    indexes.add(index);
+    filenames.add(filename);
+
+    return { index, filename, contentType, sizeBytes, url };
+  });
+}
+
+function normalizeContentType(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const normalized = value.split(";", 1)[0]?.trim().toLowerCase();
+  return normalized || undefined;
+}
+
+async function readBoundedImageBytes(
+  response: Response,
+  limit: number,
+): Promise<Uint8Array> {
+  const declaredLength = Number(response.headers.get("content-length"));
+
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
+    throw new Error("LlamaParse embedded image exceeds the size limit");
+  }
+
+  if (!response.body) {
+    throw new Error("LlamaParse embedded image response was empty");
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const result = await reader.read();
+
+    if (result.done) {
+      break;
+    }
+
+    totalBytes += result.value.byteLength;
+
+    if (totalBytes > limit) {
+      await reader.cancel();
+      throw new Error("LlamaParse embedded image exceeds the size limit");
+    }
+
+    chunks.push(result.value);
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return bytes;
+}
+
+function hasImageSignature(bytes: Uint8Array, contentType: string): boolean {
+  if (contentType === "image/png") {
+    return startsWithBytes(bytes, [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+
+  if (contentType === "image/jpeg") {
+    return startsWithBytes(bytes, [255, 216, 255]);
+  }
+
+  if (contentType === "image/gif") {
+    return (
+      startsWithBytes(bytes, [71, 73, 70, 56, 55, 97]) ||
+      startsWithBytes(bytes, [71, 73, 70, 56, 57, 97])
+    );
+  }
+
+  return (
+    contentType === "image/webp" &&
+    startsWithBytes(bytes, [82, 73, 70, 70]) &&
+    bytes[8] === 87 &&
+    bytes[9] === 69 &&
+    bytes[10] === 66 &&
+    bytes[11] === 80
+  );
+}
+
+function startsWithBytes(bytes: Uint8Array, signature: number[]): boolean {
+  return (
+    bytes.byteLength >= signature.length &&
+    signature.every((byte, index) => bytes[index] === byte)
+  );
 }
 
 function readMarkdownPages(
@@ -705,6 +1000,12 @@ function readOptionalString(
 
 function readPositiveInteger(value: unknown): number | undefined {
   return Number.isSafeInteger(value) && (value as number) > 0
+    ? (value as number)
+    : undefined;
+}
+
+function readNonNegativeInteger(value: unknown): number | undefined {
+  return Number.isSafeInteger(value) && (value as number) >= 0
     ? (value as number)
     : undefined;
 }

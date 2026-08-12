@@ -13,6 +13,7 @@ export {
   type ParseDocumentRequest,
   type ParsedBoundingBox,
   type ParsedDocument,
+  type ParsedImageAsset,
   type ParsedItem,
   type ParsedItemType,
   type ParsedPage,

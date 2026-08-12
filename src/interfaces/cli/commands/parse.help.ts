@@ -35,7 +35,7 @@ export const parseHelp: CliCommandSpec = {
       valueName: "tier",
       description: "Select the LlamaParse processing tier",
       choices: llamaParseTiers,
-      defaultValue: "fast",
+      defaultValue: "cost_effective",
     },
     {
       flags: ["--version"],
@@ -55,19 +55,29 @@ export const parseHelp: CliCommandSpec = {
       description: "Write output to .md, .txt, or .json based on --format",
     },
     {
+      flags: ["--images"],
+      valueName: "directory",
+      description: "Save embedded raster images to a directory",
+      notes: ["Requires --out, non-fast tier, and Markdown or JSON output"],
+    },
+    {
       flags: ["--force"],
-      description: "Replace an existing explicit output file",
+      description: "Replace explicit output and extracted image files",
       notes: ["Requires --out"],
     },
   ],
   notes: [
     "Markdown is the default CLI projection, but JSON contains normalized page and item structure.",
-    "The fast tier is the default to avoid unexpected AI parsing cost.",
+    "The cost_effective tier is the default because Markdown requires a non-fast tier.",
+    "The fast tier supports text and JSON output without embedded image extraction.",
     "Files are uploaded to the selected remote parser provider.",
   ],
   examples: [
     { command: "blip parse report.pdf" },
     { command: "blip parse report.pdf --format json --pages 1-5" },
+    {
+      command: "blip parse report.pdf --out report.md --images report-images",
+    },
     {
       command:
         'blip parse contract.pdf --tier agentic --prompt "Preserve clause numbering" --out contract.md',

@@ -16,7 +16,16 @@ export type ParseDocumentRequest = {
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
+  extractImages?: boolean;
   signal?: AbortSignal;
+};
+
+export type ParsedImageAsset = {
+  index: number;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  image: Blob;
 };
 
 export type ParsedBoundingBox = {
@@ -81,6 +90,7 @@ export type ParsedDocument = {
   pages: ParsedPage[];
   markdown: string;
   text: string;
+  images?: ParsedImageAsset[];
   durationMs: number;
 };
 

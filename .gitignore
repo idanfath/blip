@@ -40,3 +40,4 @@ storage/*
 .tokensave/
 .chatgpt/
 .agents/
+.ua

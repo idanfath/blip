@@ -219,7 +219,7 @@ describe("createAppConfig", () => {
       llamaparse: {
         apiKey: "llama-secret",
         baseUrl: "https://api.cloud.llamaindex.ai",
-        defaultTier: "fast",
+        defaultTier: "cost_effective",
         defaultVersion: "latest",
       },
     });

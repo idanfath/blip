@@ -25,6 +25,8 @@ describe("parse command", () => {
         "json",
         "--out",
         "report.json",
+        "--images",
+        "report-images",
         "--force",
       ]),
     ).toEqual({
@@ -36,6 +38,7 @@ describe("parse command", () => {
       prompt: "Preserve headings",
       format: "json",
       outputPath: "report.json",
+      imageOutputDir: "report-images",
       overwrite: true,
     });
   });
@@ -50,6 +53,7 @@ describe("parse command", () => {
       version: undefined,
       prompt: undefined,
       outputPath: undefined,
+      imageOutputDir: undefined,
       overwrite: false,
     });
   });
@@ -77,6 +81,23 @@ describe("parse command", () => {
     expect(() => parseParseCommand(["report.pdf", "--force"])).toThrow(
       "--force requires --out",
     );
+    expect(() =>
+      parseParseCommand(["report.pdf", "--images", "images"]),
+    ).toThrow("--images requires --out");
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--format",
+        "text",
+        "--out",
+        "report.txt",
+        "--images",
+        "images",
+      ]),
+    ).toThrow("requires markdown or json");
+    expect(() => parseParseCommand(["report.pdf", "--tier", "fast"])).toThrow(
+      "requires text or json",
+    );
   });
 
   test("formats markdown, text, and normalized JSON", () => {
@@ -98,5 +119,53 @@ describe("parse command", () => {
       provider: "llamaparse",
       pages: [{ pageNumber: 1 }],
     });
+  });
+
+  test("rewrites extracted image references and omits image bytes from JSON", () => {
+    const result: ParsedDocument = {
+      provider: "llamaparse",
+      inputPath: "/tmp/report.pdf",
+      jobId: "job",
+      tier: "cost_effective",
+      version: "latest",
+      pages: [{ pageNumber: 1 }],
+      markdown:
+        "![embedded](original/chart.png)\n![external](https://example.com/other.png)",
+      text: "",
+      images: [
+        {
+          index: 0,
+          filename: "chart.png",
+          contentType: "image/png",
+          sizeBytes: 8,
+          image: new Blob([new Uint8Array(8)], { type: "image/png" }),
+        },
+      ],
+      durationMs: 10,
+    };
+
+    expect(
+      formatParseResult(result, "markdown", {
+        outputPath: "/tmp/output/report.md",
+        imageOutputDir: "/tmp/output/assets",
+      }),
+    ).toBe(
+      "![embedded](assets/chart.png)\n![external](https://example.com/other.png)\n",
+    );
+
+    const json = JSON.parse(
+      formatParseResult(result, "json", {
+        imageOutputDir: "/tmp/output/assets",
+      }),
+    );
+    expect(json.images).toEqual([
+      {
+        index: 0,
+        filename: "chart.png",
+        contentType: "image/png",
+        sizeBytes: 8,
+        outputPath: "/tmp/output/assets/chart.png",
+      },
+    ]);
   });
 });

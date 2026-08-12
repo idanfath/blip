@@ -574,13 +574,28 @@ bun run blip parse report.pdf --format json --out report.json
 
 JSON is not raw LlamaParse output. Blip normalizes pages and structured items such as headings, text, lists, tables, images, links, code, headers, and footers. Where returned by LlamaParse, the normalized representation also preserves page dimensions, printed page numbers, confidence/orientation metadata, item bounding boxes, heading levels, table rows/CSV/HTML, image captions/URLs, and nested items. Markdown and plain text remain projections of that document result rather than the canonical internal representation.
 
+Save embedded raster images beside Markdown or JSON output with `--images`. Blip requests embedded images only, downloads them before their provider URLs expire, validates their metadata and content, and rewrites matching Markdown image references relative to the output file:
+
+```bash
+bun run blip parse report.pdf \
+  --out report.md \
+  --images report-images
+
+bun run blip parse report.pdf \
+  --format json \
+  --out report.json \
+  --images report-images
+```
+
+JSON contains image metadata and local output paths, not encoded image bytes. `--images` requires `--out`, a non-fast tier, and Markdown or JSON output. An existing image directory is preserved unless `--force` is supplied; with `--force`, Blip overwrites only returned image filenames and does not remove unrelated files.
+
 Limit parsing to selected 1-based pages:
 
 ```bash
 bun run blip parse report.pdf --pages 1,3,5-8
 ```
 
-LlamaParse tiers are exposed directly. Blip defaults to `fast` to avoid unexpected AI parsing cost; `cost_effective`, `agentic`, and `agentic_plus` opt into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
+LlamaParse tiers are exposed directly. Blip defaults to `cost_effective` because the default Markdown output requires a non-fast tier. `fast` remains available for text and JSON output without embedded image extraction, while `agentic` and `agentic_plus` opt into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
 
 ```bash
 bun run blip parse contract.pdf \
@@ -600,15 +615,17 @@ The same normalized capability is available through TypeScript:
 ```ts
 const parsed = await blip.parser.parse({
   inputPath: "report.pdf",
-  tier: "fast",
+  tier: "cost_effective",
   pages: "1-5",
+  extractImages: true,
 });
 
 console.log(parsed.markdown);
 console.log(parsed.pages[0]?.items);
+console.log(parsed.images?.[0]?.image); // Blob
 ```
 
-Parsing currently accepts local files only. Blip uploads the file to Llama Cloud with the `parse` purpose and polls the asynchronous parse job until completion; it does not currently issue a remote file-delete request after parsing. LlamaParse-specific sidecar outputs such as saved images, word-level grounding files, forms enrichment, and table XLSX artifacts are not exposed yet. Schema extraction and document classification remain separate future capabilities rather than parse output modes.
+Parsing currently accepts local files only. Blip uploads the file to Llama Cloud with the `parse` purpose and polls the asynchronous parse job until completion; it does not currently issue a remote file-delete request after parsing. The library returns requested embedded images as validated `Blob` assets, while the CLI owns local image writes and Markdown path rewriting. Screenshots, layout crops, word-level grounding files, forms enrichment, and table XLSX artifacts are not exposed. Schema extraction and document classification remain separate future capabilities rather than parse output modes.
 
 ## Search
 
