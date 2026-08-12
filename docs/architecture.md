@@ -328,6 +328,21 @@ Shared output helpers create parent directories and preserve existing files
 unless overwrite is explicit. Services retain their own extension, format,
 and path semantics.
 
+### File input cardinality
+
+Choose file inputs from operation semantics:
+
+- Single-artifact operations accept one explicit `inputPath`.
+- Aggregate operations that combine several artifacts accept ordered
+  `inputPaths`.
+- One-to-many operations accept one input and an output directory.
+- Directory inputs are supported only when their members form one aggregate
+  result. Scanning is non-recursive unless explicitly documented.
+- CLI globs are expanded by the caller's shell. Library APIs accept resolved
+  paths and do not interpret glob syntax.
+- Do not infer batch processing from a directory passed to a single-artifact
+  operation. Add explicit batch behavior only for a concrete use case.
+
 ### Database and cache
 
 SQLite setup is infrastructure, not a public capability. It uses Bun's native

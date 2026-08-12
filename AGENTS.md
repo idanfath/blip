@@ -30,6 +30,7 @@ interfaces -> workflows/services -> providers/shared
 - Keep `index.ts` files focused on public exports.
 - Use `@src/*` for imports that cross folders or architecture layers.
 - Keep relative imports for files within the same feature or directory.
+- Follow the file input cardinality rules in `docs/architecture.md`.
 
 ## Configuration and construction
 
