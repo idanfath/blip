@@ -47,7 +47,8 @@ type LlamaParseDependencies = {
   sleep: (milliseconds: number) => Promise<void>;
 };
 
-type ParsedImageDownload = Omit<ParsedImageAsset, "image"> & {
+type ParsedImageDownload = Omit<ParsedImageAsset, "image" | "sizeBytes"> & {
+  expectedSizeBytes?: number;
   url: URL;
 };
 
@@ -253,7 +254,8 @@ export class LlamaParseProvider {
     let totalBytes = 0;
 
     for (const download of downloads) {
-      totalBytes += download.sizeBytes;
+      const image = await this.downloadImage(download, signal);
+      totalBytes += image.sizeBytes;
 
       if (totalBytes > maxParsedImagesBytes) {
         throw new Error(
@@ -261,7 +263,7 @@ export class LlamaParseProvider {
         );
       }
 
-      images.push(await this.downloadImage(download, signal));
+      images.push(image);
     }
 
     return images;
@@ -311,7 +313,10 @@ export class LlamaParseProvider {
 
     const bytes = await readBoundedImageBytes(response, maxParsedImageBytes);
 
-    if (bytes.byteLength !== download.sizeBytes) {
+    if (
+      download.expectedSizeBytes !== undefined &&
+      bytes.byteLength !== download.expectedSizeBytes
+    ) {
       throw new Error("LlamaParse embedded image size did not match");
     }
 
@@ -323,7 +328,7 @@ export class LlamaParseProvider {
       index: download.index,
       filename: download.filename,
       contentType: download.contentType,
-      sizeBytes: download.sizeBytes,
+      sizeBytes: bytes.byteLength,
       image: new Blob([bytes], { type: download.contentType }),
     };
   }
@@ -550,7 +555,10 @@ function readImageDownloads(
     const index = readNonNegativeInteger(value.index);
     const filename = readOptionalString(value.filename);
     const contentType = normalizeContentType(value.content_type);
-    const sizeBytes = readPositiveInteger(value.size_bytes);
+    const sizeBytes =
+      value.size_bytes === undefined || value.size_bytes === null
+        ? 0
+        : readNonNegativeInteger(value.size_bytes);
     const presignedUrl = readOptionalString(value.presigned_url);
 
     if (
@@ -597,7 +605,13 @@ function readImageDownloads(
     indexes.add(index);
     filenames.add(filename);
 
-    return { index, filename, contentType, sizeBytes, url };
+    return {
+      index,
+      filename,
+      contentType,
+      ...(sizeBytes > 0 ? { expectedSizeBytes: sizeBytes } : {}),
+      url,
+    };
   });
 }
 

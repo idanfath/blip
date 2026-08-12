@@ -278,7 +278,7 @@ describe("LlamaParseProvider", () => {
                     index: 0,
                     filename: "chart.png",
                     content_type: "image/png",
-                    size_bytes: imageBytes.byteLength,
+                    size_bytes: null,
                     presigned_url: "https://files.example/chart.png",
                   },
                 ],
