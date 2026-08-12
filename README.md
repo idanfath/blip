@@ -15,8 +15,8 @@ rules, and contributor design guidance, read
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) for supported media sites
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, editing, and yt-dlp post-processing
-- Ghostscript (`gs`) for PDF compression
-- [`pdfcpu`](https://pdfcpu.io/) for PDF merge, split, and rotation
+- Ghostscript (`gs`) for PDF compression and page rendering
+- [`pdfcpu`](https://pdfcpu.io/) for PDF inspection, validation, metadata, page editing, image-to-PDF creation, merge, split, and rotation
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
 - [`libheif`](https://github.com/strukturag/libheif) 1.21.2 or newer is optional for HEIC conversion; install `heif-dec` and `heif-enc` with HEVC codec support
@@ -360,7 +360,7 @@ await blip.mediaProcessor.rotateMedia({
 
 ## PDF processing
 
-PDF operations live under the dedicated document-processing capability rather than the image/audio/video media processor. Ghostscript handles PDF compression; pdfcpu handles structural PDF edits. Both are external executables and are selected deterministically by operation, with no provider flag or fallback.
+PDF operations live under the dedicated document-processing capability rather than the image/audio/video media processor. Ghostscript handles PDF compression and page rendering; pdfcpu handles inspection, validation, metadata, image-to-PDF creation, and structural PDF edits. Both are external executables and are selected deterministically by operation, with no provider flag or fallback.
 
 Compress a PDF with Ghostscript:
 
@@ -372,6 +372,73 @@ bun run blip pdf compress report.pdf --replace
 ```
 
 Compression levels are `light`, `balanced`, and `strong`; `balanced` is the default. Blip uses its own explicit image downsampling settings instead of Ghostscript's broad `PDFSETTINGS` presets. Color and grayscale image limits are 200 DPI for `light`, 150 DPI for `balanced`, and 96 DPI for `strong`; monochrome limits are 600, 300, and 200 DPI respectively. Compression writes to `<source>-compressed.pdf` by default and commits the result only when Ghostscript produces a valid PDF smaller than the input.
+
+Render PDF pages to PNG or JPEG with Ghostscript:
+
+```bash
+bun run blip pdf render report.pdf
+bun run blip pdf render report.pdf --pages 1-3 --dpi 200
+bun run blip pdf render photos.pdf --format jpeg --quality 90 --dir rendered-pages
+```
+
+Rendering defaults to PNG at 150 DPI. JPEG defaults to quality 90 and is lossy, so PNG is usually preferable for text-heavy pages. `--pages` uses Ghostscript page-list syntax. Without `--dir`, output goes to a new `<source>-rendered` sibling directory. Rendered images are named `page-001.png`, `page-002.png`, and so on by output order; when a page subset is selected, those numbers are not the original PDF page numbers. The output directory must not already exist, and every image is signature-validated before the temporary directory is committed.
+
+Inspect normalized PDF structure and metadata:
+
+```bash
+bun run blip pdf inspect report.pdf
+bun run blip pdf inspect report.pdf --json
+```
+
+Inspection reports the PDF version, page count and page sizes, file size, common metadata, keywords, custom properties, encryption, linearization, bookmarks, forms, and signatures.
+
+Validate a PDF with pdfcpu. Relaxed validation is the default; strict mode checks specification compliance more aggressively:
+
+```bash
+bun run blip pdf validate report.pdf
+bun run blip pdf validate report.pdf --strict
+```
+
+Validation is read-only. A rejected document exits through the normal CLI error path rather than returning a false success value.
+
+Read or edit metadata:
+
+```bash
+bun run blip pdf metadata report.pdf
+bun run blip pdf metadata report.pdf --json
+
+bun run blip pdf metadata set report.pdf \
+  --title "Quarterly report" \
+  --author "Acme" \
+  --keyword finance \
+  --keyword internal \
+  --property dept=ops
+
+bun run blip pdf metadata remove report.pdf --author --keywords
+bun run blip pdf metadata remove report.pdf --all --replace
+```
+
+Metadata editing exposes Title, Author, Subject, keywords, and custom properties. Repeated `--keyword` values replace the existing keyword set when supplied. Repeated `--property name=value` values set or replace those custom properties without removing unrelated properties. `metadata remove --all` removes Title, Author, Subject, all custom pdfcpu properties, and all keywords; Producer, Creator, and date fields are reported for inspection but are not managed by this command. Metadata edits use the same temporary-PDF commit path as other mutating operations.
+
+Keep selected pages in a new PDF, remove selected pages, or construct an explicit page sequence:
+
+```bash
+bun run blip pdf extract report.pdf --pages 1-3,7
+bun run blip pdf remove report.pdf --pages 2,5 --replace
+bun run blip pdf reorder report.pdf --pages 3,1,2,4-8 --out reordered.pdf
+```
+
+`extract` keeps only the selected pages and never replaces the source. Without `--out`, it writes `<source>-extracted.pdf`. `remove` writes `<source>-removed.pdf` by default, and `reorder` writes `<source>-reordered.pdf`. Remove and reorder support `--replace` after successful processing.
+
+Create a PDF from image files, directories, shell-expanded globs, or mixtures of them:
+
+```bash
+bun run blip pdf create pages/ --out book.pdf
+bun run blip pdf create cover.jpg pages/ --out book.pdf
+bun run blip pdf create *.jpg --out scans.pdf
+```
+
+Supported image inputs are JPG/JPEG, PNG, TIFF, and WebP. Explicit files preserve argument order. Each directory is scanned non-recursively, unsupported files are ignored, and supported images are naturally sorted by filename so `1.jpg`, `2.jpg`, and `10.jpg` remain in numeric order. Each imported image becomes a PDF page; multi-page TIFF behavior is delegated to pdfcpu.
 
 Merge two or more PDFs in argument order:
 
@@ -397,7 +464,7 @@ bun run blip pdf rotate scan.pdf --degrees 180 --pages odd --replace
 bun run blip pdf rotate scan.pdf --degrees -90 --pages 1-3,5
 ```
 
-Compression and rotation use the same destination rules as media transforms: `--out` selects an explicit `.pdf` path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source after successful processing. Merge requires `--out`. pdfcpu runs with its configuration directory disabled and network access disabled so Blip behavior does not depend on a user's pdfcpu configuration or remote resources.
+Compression, metadata set/remove, remove, reorder, and rotation use the same destination rules as media transforms: `--out` selects an explicit `.pdf` path, `--force` permits replacing that explicit destination, and `--replace` safely replaces the source after successful processing. Extract supports `--out` and `--force` but intentionally not `--replace`. Create and merge require `--out`. Render and split write new directories that must not already exist. pdfcpu runs with its configuration directory disabled and network access disabled so Blip behavior does not depend on a user's pdfcpu configuration or remote resources.
 
 The same capability is available through TypeScript:
 
@@ -405,6 +472,58 @@ The same capability is available through TypeScript:
 await blip.documentProcessor.compress({
   inputPath: "report.pdf",
   level: "balanced",
+});
+
+await blip.documentProcessor.render({
+  inputPath: "report.pdf",
+  pages: "1-3",
+  dpi: 200,
+});
+
+const inspection = await blip.documentProcessor.inspect({
+  inputPath: "report.pdf",
+});
+
+await blip.documentProcessor.validate({
+  inputPath: "report.pdf",
+  mode: "strict",
+});
+
+const metadata = await blip.documentProcessor.metadata({
+  inputPath: "report.pdf",
+});
+
+await blip.documentProcessor.setMetadata({
+  inputPath: "report.pdf",
+  title: "Quarterly report",
+  keywords: ["finance", "internal"],
+  properties: { dept: "ops" },
+});
+
+await blip.documentProcessor.removeMetadata({
+  inputPath: "report.pdf",
+  author: true,
+  keywords: true,
+});
+
+await blip.documentProcessor.extract({
+  inputPath: "report.pdf",
+  pages: "1-3,7",
+});
+
+await blip.documentProcessor.remove({
+  inputPath: "report.pdf",
+  pages: "2,5",
+});
+
+await blip.documentProcessor.reorder({
+  inputPath: "report.pdf",
+  pages: "3,1,2",
+});
+
+await blip.documentProcessor.create({
+  inputPaths: ["cover.jpg", "pages/"],
+  outputPath: "book.pdf",
 });
 
 await blip.documentProcessor.merge({
@@ -424,7 +543,7 @@ await blip.documentProcessor.rotate({
 });
 ```
 
-Office-document conversion, PDF creation from other formats, OCR, forms, annotations, encryption, signing, watermarking, and the rest of pdfcpu's command surface are intentionally outside this first capability.
+Office-document conversion, OCR, forms, annotations, encryption, signing, watermarking, and the rest of pdfcpu's command surface remain outside this capability for now.
 
 ## Search
 

@@ -154,10 +154,11 @@ export async function commitPdfOutput(
 export async function preparePdfOutputDirectory(
   inputPath: string,
   outputDir?: string,
+  suffix = "split",
 ): Promise<PreparedPdfDirectory> {
   const resolved = outputDir
     ? resolveNonEmptyPath(outputDir, "PDF output directory")
-    : defaultSiblingDirectory(inputPath, "split");
+    : defaultSiblingDirectory(inputPath, suffix);
 
   await ensurePathAvailable(resolved, "PDF output directory");
   await mkdir(dirname(resolved), { recursive: true });
@@ -207,7 +208,7 @@ export async function commitPdfOutputDirectory(
   }
 }
 
-export function finalSplitPaths(
+export function finalOutputPaths(
   temporaryPaths: readonly string[],
   outputDir: string,
 ): string[] {

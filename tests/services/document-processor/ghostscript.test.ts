@@ -52,6 +52,69 @@ describe("GhostscriptProvider", () => {
     expect(capturedArgs.some((arg) => arg.includes("PDFSETTINGS"))).toBe(false);
   });
 
+  test("renders selected pages to validated PNG files", async () => {
+    const directory = await createTempDirectory();
+    const inputPath = join(directory, "report.pdf");
+    await Bun.write(inputPath, "%PDF-1.7\nsource\n%%EOF\n");
+    let capturedArgs: readonly string[] = [];
+    const provider = new GhostscriptProvider(
+      { binary: "custom-gs", timeoutMs: 1234 },
+      {
+        which: () => "/bin/custom-gs",
+        async runProcess(command, args) {
+          capturedArgs = args;
+          const outputArg = args.find((arg) => arg.startsWith("-sOutputFile="));
+          expect(outputArg).toBeDefined();
+          const outputTemplate = outputArg!.slice("-sOutputFile=".length);
+          const outputPath = outputTemplate.replace("%03d", "001");
+          await Bun.write(
+            outputPath,
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]),
+          );
+          return processResult(command, args);
+        },
+      },
+    );
+
+    const result = await provider.render({
+      inputPath,
+      pages: "1,3",
+      dpi: 200,
+    });
+
+    expect(result.outputDir).toBe(join(directory, "report-rendered"));
+    expect(result.outputPaths).toEqual([
+      join(directory, "report-rendered", "page-001.png"),
+    ]);
+    expect(result.format).toBe("png");
+    expect(result.dpi).toBe(200);
+    expect(capturedArgs).toContain("-sDEVICE=png16m");
+    expect(capturedArgs).toContain("-r200");
+    expect(capturedArgs).toContain("-sPageList=1,3");
+  });
+
+  test("validates JPEG-only render quality before spawning", async () => {
+    const directory = await createTempDirectory();
+    const inputPath = join(directory, "report.pdf");
+    await Bun.write(inputPath, "%PDF-1.7\nsource\n%%EOF\n");
+    let calls = 0;
+    const provider = new GhostscriptProvider(
+      {},
+      {
+        which: () => "/bin/gs",
+        async runProcess(command, args) {
+          calls += 1;
+          return processResult(command, args);
+        },
+      },
+    );
+
+    await expect(
+      provider.render({ inputPath, format: "png", quality: 90 }),
+    ).rejects.toThrow("supported only for JPEG");
+    expect(calls).toBe(0);
+  });
+
   test("requires replace when an explicit output is the input file", async () => {
     const directory = await createTempDirectory();
     const inputPath = join(directory, "source.pdf");

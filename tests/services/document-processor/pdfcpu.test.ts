@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -44,6 +44,188 @@ describe("PdfcpuProvider", () => {
     ]);
     expect(capturedArgs).toContain(first);
     expect(capturedArgs).toContain(second);
+  });
+
+  test("inspects normalized PDF metadata", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const provider = createProvider(async (command, args) =>
+      processResult(command, args, {
+        stdout: JSON.stringify({
+          infos: [
+            {
+              version: "1.7",
+              pageCount: 3,
+              pageSizes: [{ width: 612, height: 792 }],
+              title: "Report",
+              author: "Example",
+              producer: "pdfcpu",
+              encrypted: false,
+              linearized: true,
+              bookmarks: true,
+              form: false,
+              signatures: false,
+              keywords: ["finance", "internal"],
+              properties: { dept: "ops" },
+            },
+          ],
+        }),
+      }),
+    );
+
+    const result = await provider.inspect({ inputPath: input });
+
+    expect(result).toMatchObject({
+      provider: "pdfcpu",
+      inputPath: input,
+      version: "1.7",
+      pageCount: 3,
+      pageSizes: [{ width: 612, height: 792 }],
+      title: "Report",
+      author: "Example",
+      encrypted: false,
+      linearized: true,
+      bookmarks: true,
+      keywords: ["finance", "internal"],
+      properties: { dept: "ops" },
+    });
+  });
+
+  test("validates PDFs in explicit strict or relaxed mode", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const calls: string[][] = [];
+    const provider = createProvider(async (command, args) => {
+      calls.push([...args]);
+      return processResult(command, args);
+    });
+
+    const strict = await provider.validate({
+      inputPath: input,
+      mode: "strict",
+    });
+    const relaxed = await provider.validate({ inputPath: input });
+
+    expect(strict).toMatchObject({ mode: "strict", valid: true });
+    expect(relaxed).toMatchObject({ mode: "relaxed", valid: true });
+    expect(calls[0]).toEqual(
+      expect.arrayContaining(["validate", "--mode", "strict", input]),
+    );
+    expect(calls[1]).toEqual(
+      expect.arrayContaining(["validate", "--mode", "relaxed", input]),
+    );
+  });
+
+  test("sets and removes metadata through temporary PDF copies", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const calls: string[][] = [];
+    const provider = createProvider(async (command, args) => {
+      calls.push([...args]);
+      return processResult(command, args);
+    });
+
+    const setResult = await provider.setMetadata({
+      inputPath: input,
+      title: "Quarterly report",
+      keywords: ["finance", "Internal", "finance"],
+      properties: { dept: "ops" },
+    });
+    const removeResult = await provider.removeMetadata({
+      inputPath: input,
+      author: true,
+      keywords: true,
+      properties: ["dept"],
+    });
+
+    expect(setResult.outputPath).toBe(join(directory, "report-metadata.pdf"));
+    expect(removeResult.outputPath).toBe(
+      join(directory, "report-metadata-removed.pdf"),
+    );
+    expect(calls[0]).toEqual(
+      expect.arrayContaining([
+        "properties",
+        "add",
+        "Title = Quarterly report",
+        "dept = ops",
+      ]),
+    );
+    expect(calls[1]).toEqual(expect.arrayContaining(["keywords", "remove"]));
+    expect(calls[2]).toEqual(
+      expect.arrayContaining(["keywords", "add", "finance", "Internal"]),
+    );
+    expect(calls[3]).toEqual(
+      expect.arrayContaining(["properties", "remove", "Author"]),
+    );
+    expect(calls[4]).toEqual(
+      expect.arrayContaining(["properties", "remove", "dept"]),
+    );
+    expect(calls[5]).toEqual(expect.arrayContaining(["keywords", "remove"]));
+  });
+
+  test("extracts, removes, and reorders selected pages", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const calls: string[][] = [];
+    const provider = createProvider(async (command, args) => {
+      calls.push([...args]);
+      await Bun.write(args.at(-1)!, "%PDF-1.7\nchanged\n%%EOF\n");
+      return processResult(command, args);
+    });
+
+    const extracted = await provider.extract({
+      inputPath: input,
+      pages: "1-3,7",
+    });
+    const removed = await provider.remove({ inputPath: input, pages: "2,5" });
+    const reordered = await provider.reorder({
+      inputPath: input,
+      pages: "3,1,2",
+    });
+
+    expect(extracted.outputPath).toBe(join(directory, "report-extracted.pdf"));
+    expect(removed.outputPath).toBe(join(directory, "report-removed.pdf"));
+    expect(reordered.outputPath).toBe(join(directory, "report-reordered.pdf"));
+    expect(calls[0]).toContain("trim");
+    expect(calls[0]).toContain("1-3,7");
+    expect(calls[1]).toEqual(
+      expect.arrayContaining(["pages", "remove", "--pages", "2,5"]),
+    );
+    expect(calls[2]).toEqual(
+      expect.arrayContaining(["collect", "--pages", "3,1,2"]),
+    );
+  });
+
+  test("creates PDFs from explicit images and naturally sorted directories", async () => {
+    const directory = await createTempDirectory();
+    const pages = join(directory, "pages");
+    await mkdir(pages, { recursive: true });
+    const cover = await writeImage(directory, "cover.jpg");
+    await writeImage(pages, "10.png");
+    await writeImage(pages, "2.jpg");
+    await writeImage(pages, "1.webp");
+    await Bun.write(join(pages, "notes.txt"), "ignored");
+    let capturedArgs: readonly string[] = [];
+    const provider = createProvider(async (command, args) => {
+      capturedArgs = args;
+      const importIndex = args.indexOf("import");
+      await Bun.write(args[importIndex + 1]!, "%PDF-1.7\ncreated\n%%EOF\n");
+      return processResult(command, args);
+    });
+
+    const result = await provider.create({
+      inputPaths: [cover, pages],
+      outputPath: join(directory, "book.pdf"),
+    });
+
+    expect(result.inputPaths).toEqual([
+      cover,
+      join(pages, "1.webp"),
+      join(pages, "2.jpg"),
+      join(pages, "10.png"),
+    ]);
+    expect(capturedArgs.slice(-4)).toEqual(result.inputPaths);
+    expect(result.outputPath).toBe(join(directory, "book.pdf"));
   });
 
   test("splits into a new directory and rotates selected pages", async () => {
@@ -119,6 +301,23 @@ describe("PdfcpuProvider", () => {
     await expect(
       provider.rotate({ inputPath: input, degrees: 45 }),
     ).rejects.toThrow("multiple of 90");
+    await expect(
+      provider.extract({ inputPath: input, pages: "   " }),
+    ).rejects.toThrow("page selection must not be empty");
+    await expect(provider.setMetadata({ inputPath: input })).rejects.toThrow(
+      "requires at least one metadata value",
+    );
+    await expect(provider.removeMetadata({ inputPath: input })).rejects.toThrow(
+      "requires at least one metadata field",
+    );
+    const emptyDirectory = join(directory, "empty");
+    await mkdir(emptyDirectory);
+    await expect(
+      provider.create({
+        inputPaths: [emptyDirectory],
+        outputPath: join(directory, "created.pdf"),
+      }),
+    ).rejects.toThrow("contains no supported images");
     expect(calls).toBe(0);
   });
 });
@@ -144,9 +343,16 @@ async function writePdf(directory: string, name: string): Promise<string> {
   return path;
 }
 
+async function writeImage(directory: string, name: string): Promise<string> {
+  const path = join(directory, name);
+  await Bun.write(path, "image");
+  return path;
+}
+
 function processResult(
   command: string,
   args: readonly string[],
+  override: Partial<ProcessResult> = {},
 ): ProcessResult {
   return {
     command,
@@ -156,5 +362,6 @@ function processResult(
     stderr: "",
     durationMs: 1,
     timedOut: false,
+    ...override,
   };
 }

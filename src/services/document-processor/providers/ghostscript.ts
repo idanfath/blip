@@ -1,4 +1,5 @@
-import { rm } from "node:fs/promises";
+import { open, readdir, rm, stat } from "node:fs/promises";
+import { extname, join } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
 import type {
@@ -13,10 +14,17 @@ import {
   type CompressPdfResult,
   type DocumentCompressionLevel,
   type DocumentToolDiagnostic,
+  pdfRenderFormats,
+  type PdfRenderFormat,
+  type RenderPdfRequest,
+  type RenderPdfResult,
 } from "../types.ts";
 import {
   commitPdfOutput,
+  commitPdfOutputDirectory,
+  finalOutputPaths,
   preparePdfOutput,
+  preparePdfOutputDirectory,
   validatePdfInput,
   validatePdfOutput,
 } from "./pdf-files.ts";
@@ -34,6 +42,8 @@ type GhostscriptDependencies = {
 
 const doctorTimeoutMs = 5000;
 const maxProcessOutputBytes = 256 * 1024;
+const defaultRenderDpi = 150;
+const defaultJpegQuality = 90;
 
 const compressionPresets = {
   light: { imageDpi: 200, monoDpi: 600 },
@@ -101,6 +111,58 @@ export class GhostscriptProvider {
       };
     } finally {
       await rm(prepared.temporaryPath, { force: true });
+    }
+  }
+
+  async render(request: RenderPdfRequest): Promise<RenderPdfResult> {
+    const startedAt = performance.now();
+    const input = await validatePdfInput(request.inputPath);
+    const format = validateRenderFormat(request.format ?? "png");
+    const dpi = validateRenderDpi(request.dpi ?? defaultRenderDpi);
+    const quality = validateRenderQuality(format, request.quality);
+    const pages = validatePageList(request.pages);
+    const prepared = await preparePdfOutputDirectory(
+      input.path,
+      request.outputDir,
+      "rendered",
+    );
+    const extension = format === "jpeg" ? ".jpg" : ".png";
+    const outputTemplate = join(prepared.temporaryDir, `page-%03d${extension}`);
+
+    try {
+      const binary = this.resolveBinary();
+      await this.execute(
+        binary,
+        buildRenderArgs(
+          input.path,
+          outputTemplate,
+          format,
+          dpi,
+          quality,
+          pages,
+        ),
+        "Ghostscript rendering",
+      );
+      const temporaryPaths = await validateRenderedOutputs(
+        prepared.temporaryDir,
+        format,
+      );
+      await commitPdfOutputDirectory(prepared);
+
+      return {
+        provider: "ghostscript",
+        operation: "render",
+        inputPath: input.path,
+        outputDir: prepared.outputDir,
+        outputPaths: finalOutputPaths(temporaryPaths, prepared.outputDir),
+        format,
+        dpi,
+        ...(quality !== undefined ? { quality } : {}),
+        ...(pages ? { pages } : {}),
+        durationMs: Math.round(performance.now() - startedAt),
+      };
+    } finally {
+      await rm(prepared.temporaryDir, { recursive: true, force: true });
     }
   }
 
@@ -231,6 +293,146 @@ function buildCompressionArgs(
     `-sOutputFile=${outputPath}`,
     inputPath,
   ];
+}
+
+function buildRenderArgs(
+  inputPath: string,
+  outputTemplate: string,
+  format: PdfRenderFormat,
+  dpi: number,
+  quality: number | undefined,
+  pages: string | undefined,
+): string[] {
+  return [
+    "-dSAFER",
+    "-dBATCH",
+    "-dNOPAUSE",
+    "-q",
+    `-sDEVICE=${format === "jpeg" ? "jpeg" : "png16m"}`,
+    `-r${dpi}`,
+    "-dTextAlphaBits=4",
+    "-dGraphicsAlphaBits=4",
+    ...(quality !== undefined ? [`-dJPEGQ=${quality}`] : []),
+    ...(pages ? [`-sPageList=${pages}`] : []),
+    `-sOutputFile=${outputTemplate}`,
+    inputPath,
+  ];
+}
+
+function validateRenderFormat(value: PdfRenderFormat): PdfRenderFormat {
+  if (!pdfRenderFormats.includes(value)) {
+    throw new TypeError(
+      `PDF render format must be one of: ${pdfRenderFormats.join(", ")}`,
+    );
+  }
+
+  return value;
+}
+
+function validateRenderDpi(value: number): number {
+  if (!Number.isSafeInteger(value) || value <= 0 || value > 1200) {
+    throw new TypeError("PDF render DPI must be an integer between 1 and 1200");
+  }
+
+  return value;
+}
+
+function validateRenderQuality(
+  format: PdfRenderFormat,
+  value: number | undefined,
+): number | undefined {
+  if (format === "png") {
+    if (value !== undefined) {
+      throw new TypeError("PDF render quality is supported only for JPEG");
+    }
+    return undefined;
+  }
+
+  const quality = value ?? defaultJpegQuality;
+
+  if (!Number.isSafeInteger(quality) || quality < 1 || quality > 100) {
+    throw new TypeError(
+      "PDF render JPEG quality must be an integer from 1 to 100",
+    );
+  }
+
+  return quality;
+}
+
+function validatePageList(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  const pages = value.trim();
+
+  if (!pages) {
+    throw new TypeError("PDF render page selection must not be empty");
+  }
+
+  if (pages.includes("\0")) {
+    throw new TypeError(
+      "PDF render page selection contains invalid characters",
+    );
+  }
+
+  return pages;
+}
+
+async function validateRenderedOutputs(
+  directory: string,
+  format: PdfRenderFormat,
+): Promise<string[]> {
+  const expectedExtension = format === "jpeg" ? ".jpg" : ".png";
+  const entries = (await readdir(directory, { withFileTypes: true }))
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        extname(entry.name).toLowerCase() === expectedExtension,
+    )
+    .sort((left, right) => left.name.localeCompare(right.name));
+
+  if (entries.length === 0) {
+    throw new Error("Ghostscript rendering produced no image files");
+  }
+
+  const paths = entries.map((entry) => join(directory, entry.name));
+
+  for (const path of paths) {
+    await validateRenderedImage(path, format);
+  }
+
+  return paths;
+}
+
+async function validateRenderedImage(
+  path: string,
+  format: PdfRenderFormat,
+): Promise<void> {
+  const metadata = await stat(path);
+
+  if (!metadata.isFile() || metadata.size === 0) {
+    throw new Error("Ghostscript rendering produced an empty image file");
+  }
+
+  const handle = await open(path, "r");
+
+  try {
+    const expected =
+      format === "png"
+        ? Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+        : Buffer.from([0xff, 0xd8, 0xff]);
+    const bytes = Buffer.alloc(expected.length);
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+
+    if (bytesRead !== expected.length || !bytes.equals(expected)) {
+      throw new Error(
+        `Ghostscript produced an invalid ${format.toUpperCase()} image`,
+      );
+    }
+  } finally {
+    await handle.close();
+  }
 }
 
 function validateCompressionLevel(

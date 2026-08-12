@@ -191,7 +191,7 @@ behavior belongs in the README.
 | Capability | Composition |
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
-| Document processing | `DocumentProcessorService` with Ghostscript PDF compression and pdfcpu structural PDF editing |
+| Document processing | `DocumentProcessorService` with Ghostscript PDF compression/rendering and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
 | Image generation | Direct `VertexImageProvider` |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
 | Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, FFmpeg audio/video processing, rembg, and remove.bg |
@@ -210,15 +210,22 @@ Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
 
 Document processing is intentionally separate from media processing. PDF
-compression routes directly to Ghostscript; merge, fixed-span split, and page
-rotation route directly to pdfcpu. The operation determines the provider, so
-there is no provider selector or fallback. Both providers use structured
-subprocess arguments, write through temporary outputs, validate produced PDFs,
-and commit only after successful processing. pdfcpu runs with its user
-configuration disabled and offline mode enabled so application behavior does
-not depend on machine-local pdfcpu configuration or remote resources. Office
-document conversion remains outside the capability until a concrete provider
-and use case are selected.
+compression and page rendering route directly to Ghostscript. Inspection,
+validation, metadata edits, selected-page extract, page removal and reordering,
+image-to-PDF creation, merge, fixed-span split, and page rotation route directly
+to pdfcpu. The operation determines the provider, so there is no provider
+selector or fallback. Mutating providers use structured subprocess arguments,
+write through temporary files or directories, validate produced outputs, and
+commit only after successful processing. Rendering signature-validates each
+PNG or JPEG before the temporary directory is committed. Metadata mutation
+operates on a temporary PDF copy; keyword replacement and metadata removal may
+require several deterministic pdfcpu commands before commit. Image-to-PDF input
+may contain explicit supported images or non-recursive directories; directory
+contents are naturally sorted before provider execution. pdfcpu runs with its
+user configuration disabled and offline mode enabled so application behavior
+does not depend on machine-local pdfcpu configuration or remote resources.
+Office document conversion remains outside the capability until a concrete
+provider and use case are selected.
 
 Web search is provider-neutral across Serper, Tavily, and Exa. `SearchService`
 owns persistent read-through caching of successful normalized search results through
