@@ -587,7 +587,7 @@ bun run blip parse report.pdf \
   --images report-images
 ```
 
-JSON contains image metadata and local output paths, not encoded image bytes. `--images` requires `--out`, a non-fast tier, and Markdown or JSON output. An existing image directory is preserved unless `--force` is supplied; with `--force`, Blip overwrites only returned image filenames and does not remove unrelated files.
+JSON contains image metadata and local output paths, not encoded image bytes. `--images` requires `--out` and Markdown or JSON output; LlamaParse additionally requires a non-fast tier. An existing image directory is preserved unless `--force` is supplied; with `--force`, Blip overwrites only returned image filenames and does not remove unrelated files.
 
 Limit parsing to selected 1-based pages:
 
@@ -599,14 +599,20 @@ LlamaParse tiers are exposed directly. Blip defaults to `cost_effective` because
 
 ```bash
 bun run blip parse contract.pdf \
+  --provider llamaparse \
   --tier agentic \
   --prompt "Preserve legal clause numbering exactly"
 
 bun run blip parse report.pdf \
+  --provider llamaparse \
   --tier cost_effective \
   --version latest \
   --pages 1-10
 ```
+
+`--tier`, `--version`, and `--prompt` are LlamaParse controls and require
+`--provider llamaparse`. Automatic provider selection accepts only common parse
+options such as pages and embedded-image extraction.
 
 Output files must match the selected representation: `.md` for Markdown, `.txt` for text, or `.json` for JSON. Existing files are preserved unless `--force` is supplied with `--out`.
 
@@ -615,6 +621,7 @@ The same normalized capability is available through TypeScript:
 ```ts
 const parsed = await blip.parser.parse({
   inputPath: "report.pdf",
+  provider: "llamaparse",
   tier: "cost_effective",
   pages: "1-5",
   extractImages: true,
@@ -626,6 +633,11 @@ console.log(parsed.images?.[0]?.image); // Blob
 ```
 
 Parsing currently accepts local files only. Blip uploads the file to Llama Cloud with the `parse` purpose and polls the asynchronous parse job until completion; it does not currently issue a remote file-delete request after parsing. The library returns requested embedded images as validated `Blob` assets, while the CLI owns local image writes and Markdown path rewriting. Screenshots, layout crops, word-level grounding files, forms enrichment, and table XLSX artifacts are not exposed. Schema extraction and document classification remain separate future capabilities rather than parse output modes.
+
+Common results contain the input path, normalized pages, Markdown and text
+projections, optional embedded images, and duration. Provider-discriminated
+results retain provider metadata; LlamaParse results include the job ID, tier,
+and version.
 
 ## Search
 

@@ -36,18 +36,20 @@ export const parseHelp: CliCommandSpec = {
       description: "Select the LlamaParse processing tier",
       choices: llamaParseTiers,
       defaultValue: "cost_effective",
+      notes: ["Requires --provider llamaparse"],
     },
     {
       flags: ["--version"],
       valueName: "version",
       description: "Use latest or pin a LlamaParse parser version",
       defaultValue: "latest",
+      notes: ["Requires --provider llamaparse"],
     },
     {
       flags: ["--prompt"],
       valueName: "text",
       description: "Custom parser instructions for AI-powered tiers",
-      notes: ["Requires a non-fast tier"],
+      notes: ["Requires --provider llamaparse and a non-fast tier"],
     },
     {
       flags: ["--out"],
@@ -58,7 +60,10 @@ export const parseHelp: CliCommandSpec = {
       flags: ["--images"],
       valueName: "directory",
       description: "Save embedded raster images to a directory",
-      notes: ["Requires --out, non-fast tier, and Markdown or JSON output"],
+      notes: [
+        "Requires --out and Markdown or JSON output",
+        "LlamaParse requires a non-fast tier",
+      ],
     },
     {
       flags: ["--force"],
@@ -80,7 +85,7 @@ export const parseHelp: CliCommandSpec = {
     },
     {
       command:
-        'blip parse contract.pdf --tier agentic --prompt "Preserve clause numbering" --out contract.md',
+        'blip parse contract.pdf --provider llamaparse --tier agentic --prompt "Preserve clause numbering" --out contract.md',
     },
   ],
 };

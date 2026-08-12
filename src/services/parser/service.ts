@@ -1,14 +1,20 @@
-import type { LlamaParseProvider } from "./providers/llamaparse.ts";
 import {
   parserProviders,
+  type LlamaParseDocument,
+  type LlamaParseProviderRequest,
   type ParseDocumentRequest,
   type ParsedDocument,
   type ParserProvider,
 } from "./types.ts";
 
+type LlamaParser = {
+  parse(request: LlamaParseProviderRequest): Promise<LlamaParseDocument>;
+};
+
 export class ParserService {
   constructor(
-    readonly llamaparse: Pick<LlamaParseProvider, "config" | "parse">,
+    readonly llamaparse: LlamaParser,
+    private readonly llamaParseConfigured: boolean,
     readonly defaultProvider?: ParserProvider,
   ) {}
 
@@ -16,11 +22,40 @@ export class ParserService {
     const provider = selectParserProvider(
       request.provider,
       this.defaultProvider,
-      Boolean(this.llamaparse.config.apiKey),
+      this.llamaParseConfigured,
     );
 
-    return this[provider].parse({ ...request, provider });
+    if (provider === "llamaparse") {
+      return this.llamaparse.parse(toLlamaParseRequest(request));
+    }
+
+    provider satisfies never;
+    throw new Error(`unsupported parser provider: ${provider}`);
   }
+}
+
+function toLlamaParseRequest(
+  request: ParseDocumentRequest,
+): LlamaParseProviderRequest {
+  const common = {
+    inputPath: request.inputPath,
+    ...(request.pages !== undefined ? { pages: request.pages } : {}),
+    ...(request.extractImages !== undefined
+      ? { extractImages: request.extractImages }
+      : {}),
+    ...(request.signal !== undefined ? { signal: request.signal } : {}),
+  };
+
+  if (request.provider === "llamaparse") {
+    return {
+      ...common,
+      ...(request.tier !== undefined ? { tier: request.tier } : {}),
+      ...(request.version !== undefined ? { version: request.version } : {}),
+      ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
+    };
+  }
+
+  return common;
 }
 
 export function selectParserProvider(

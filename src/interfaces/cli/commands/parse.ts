@@ -9,6 +9,7 @@ import {
   llamaParseTiers,
   parserProviders,
   type LlamaParseTier,
+  type ParseDocumentRequest,
   type ParsedDocument,
   type ParsedImageAsset,
   type ParserProvider,
@@ -48,15 +49,22 @@ export async function runParse(args: readonly string[]): Promise<number> {
 
   await validateOutputTargets(outputPath, imageOutputDir, parsed.overwrite);
 
-  const result = await createBlip().parser.parse({
+  const commonRequest = {
     inputPath: parsed.inputPath,
-    provider: parsed.provider,
     pages: parsed.pages,
-    tier: parsed.tier,
-    version: parsed.version,
-    prompt: parsed.prompt,
     extractImages: imageOutputDir !== undefined,
-  });
+  };
+  const request: ParseDocumentRequest =
+    parsed.provider === "llamaparse"
+      ? {
+          ...commonRequest,
+          provider: "llamaparse",
+          tier: parsed.tier,
+          version: parsed.version,
+          prompt: parsed.prompt,
+        }
+      : commonRequest;
+  const result = await createBlip().parser.parse(request);
   const output = formatParseResult(result, parsed.format, {
     outputPath,
     imageOutputDir,
@@ -175,6 +183,15 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
 
   if (imageOutputDir !== undefined && format === "text") {
     throw new CliUsageError("--images requires markdown or json output");
+  }
+
+  if (
+    (tier !== undefined || version !== undefined || prompt !== undefined) &&
+    provider !== "llamaparse"
+  ) {
+    throw new CliUsageError(
+      "--tier, --version, and --prompt require --provider llamaparse",
+    );
   }
 
   if (prompt && tier === "fast") {

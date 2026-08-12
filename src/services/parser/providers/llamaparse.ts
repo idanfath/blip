@@ -9,10 +9,10 @@ import {
 import { defaultLlamaParseConfig, type LlamaParseConfig } from "../config.ts";
 import {
   llamaParseTiers,
+  type LlamaParseDocument,
+  type LlamaParseProviderRequest,
   type LlamaParseTier,
-  type ParseDocumentRequest,
   type ParsedBoundingBox,
-  type ParsedDocument,
   type ParsedImageAsset,
   type ParsedItem,
   type ParsedItemType,
@@ -74,7 +74,7 @@ export class LlamaParseProvider {
     };
   }
 
-  async parse(request: ParseDocumentRequest): Promise<ParsedDocument> {
+  async parse(request: LlamaParseProviderRequest): Promise<LlamaParseDocument> {
     const startedAt = performance.now();
     const apiKey = this.config.apiKey;
 
@@ -300,17 +300,6 @@ export class LlamaParseProvider {
       );
     }
 
-    const responseContentType = normalizeContentType(
-      response.headers.get("content-type"),
-    );
-
-    if (
-      responseContentType !== undefined &&
-      responseContentType !== download.contentType
-    ) {
-      throw new Error("LlamaParse embedded image content type did not match");
-    }
-
     const bytes = await readBoundedImageBytes(response, maxParsedImageBytes);
 
     if (
@@ -492,7 +481,7 @@ function normalizeParseResult(
   requestedVersion: string,
   images: ParsedImageAsset[] | undefined,
   durationMs: number,
-): ParsedDocument {
+): LlamaParseDocument {
   const job = readRecord(payload, "job", "LlamaParse parse result");
   const tier = readOptionalString(job.tier);
   const version = readOptionalString(job.version);

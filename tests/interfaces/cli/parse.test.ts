@@ -58,6 +58,27 @@ describe("parse command", () => {
     });
   });
 
+  test("accepts common options without explicit provider selection", () => {
+    expect(
+      parseParseCommand([
+        "report.pdf",
+        "--pages",
+        "1-3",
+        "--format",
+        "json",
+        "--out",
+        "report.json",
+        "--images",
+        "report-images",
+      ]),
+    ).toMatchObject({
+      provider: undefined,
+      pages: "1-3",
+      format: "json",
+      imageOutputDir: "report-images",
+    });
+  });
+
   test("rejects invalid and unsafe options", () => {
     expect(() => parseParseCommand([])).toThrow("requires an input file");
     expect(() =>
@@ -67,8 +88,25 @@ describe("parse command", () => {
       parseParseCommand(["report.pdf", "--tier", "premium"]),
     ).toThrow("--tier must be one of");
     expect(() =>
-      parseParseCommand(["report.pdf", "--tier", "fast", "--prompt", "custom"]),
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "llamaparse",
+        "--tier",
+        "fast",
+        "--prompt",
+        "custom",
+      ]),
     ).toThrow("requires a non-fast");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--tier", "agentic"]),
+    ).toThrow("require --provider llamaparse");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--version", "latest"]),
+    ).toThrow("require --provider llamaparse");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--prompt", "custom"]),
+    ).toThrow("require --provider llamaparse");
     expect(() =>
       parseParseCommand([
         "report.pdf",
@@ -95,9 +133,15 @@ describe("parse command", () => {
         "images",
       ]),
     ).toThrow("requires markdown or json");
-    expect(() => parseParseCommand(["report.pdf", "--tier", "fast"])).toThrow(
-      "requires text or json",
-    );
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "llamaparse",
+        "--tier",
+        "fast",
+      ]),
+    ).toThrow("requires text or json");
   });
 
   test("formats markdown, text, and normalized JSON", () => {

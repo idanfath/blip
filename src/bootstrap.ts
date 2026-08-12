@@ -105,7 +105,11 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const discord = new DiscordWebhookProvider(config.notifier.discord);
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const llamaParse = new LlamaParseProvider(config.parser.llamaparse);
-  const parser = new ParserService(llamaParse, config.parser.defaultProvider);
+  const parser = new ParserService(
+    llamaParse,
+    Boolean(config.parser.llamaparse.apiKey?.trim()),
+    config.parser.defaultProvider,
+  );
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
   const exa = new ExaProvider(config.search.exa);
