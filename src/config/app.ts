@@ -52,6 +52,10 @@ import {
   type TelegramBotConfig,
 } from "@src/services/notifier/index.ts";
 import {
+  defaultLlamaParseConfig,
+  type ParserConfig,
+} from "@src/services/parser/index.ts";
+import {
   defaultExaConfig,
   defaultSearchCacheTtlMs,
   defaultSerperConfig,
@@ -98,6 +102,7 @@ export type AppConfig = {
     discord: DiscordWebhookConfig;
     telegram: TelegramBotConfig;
   };
+  parser: ParserConfig;
   search: SearchConfig;
   speechToText: SpeechToTextConfig;
   textToSpeech: TextToSpeechConfig;
@@ -242,6 +247,13 @@ export function createAppConfig(environment?: Environment): AppConfig {
         chatId: parsed.telegramChatId,
         timeoutMs:
           parsed.telegramTimeoutMs ?? defaultTelegramBotConfig.timeoutMs,
+      },
+    },
+    parser: {
+      defaultProvider: parsed.parserProvider,
+      llamaparse: {
+        ...defaultLlamaParseConfig,
+        apiKey: parsed.llamaCloudApiKey,
       },
     },
     search: {

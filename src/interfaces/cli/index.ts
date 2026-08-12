@@ -7,6 +7,7 @@ import { runImage } from "./commands/image.ts";
 import { runAudio, runVideo } from "./commands/media.ts";
 import { runNews } from "./commands/news.ts";
 import { runNotify } from "./commands/notify.ts";
+import { runParse } from "./commands/parse.ts";
 import { runPdf } from "./commands/pdf.ts";
 import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
@@ -65,6 +66,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "notify") {
       return await runNotify(args.slice(1));
+    }
+
+    if (command === "parse") {
+      return await runParse(args.slice(1));
     }
 
     if (command === "pdf") {

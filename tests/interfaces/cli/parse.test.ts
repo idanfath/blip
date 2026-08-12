@@ -1,0 +1,102 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  formatParseResult,
+  parseParseCommand,
+} from "@src/interfaces/cli/commands/parse.ts";
+import type { ParsedDocument } from "@src/services/parser/index.ts";
+
+describe("parse command", () => {
+  test("parses provider, tier, pages, prompt, format, and output", () => {
+    expect(
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "llamaparse",
+        "--tier",
+        "agentic",
+        "--version",
+        "2026-07-15",
+        "--pages",
+        "1,3,5-8",
+        "--prompt",
+        "Preserve headings",
+        "--format",
+        "json",
+        "--out",
+        "report.json",
+        "--force",
+      ]),
+    ).toEqual({
+      inputPath: "report.pdf",
+      provider: "llamaparse",
+      tier: "agentic",
+      version: "2026-07-15",
+      pages: "1,3,5-8",
+      prompt: "Preserve headings",
+      format: "json",
+      outputPath: "report.json",
+      overwrite: true,
+    });
+  });
+
+  test("defaults to markdown without forcing provider or tier", () => {
+    expect(parseParseCommand(["report.pdf"])).toEqual({
+      inputPath: "report.pdf",
+      provider: undefined,
+      format: "markdown",
+      pages: undefined,
+      tier: undefined,
+      version: undefined,
+      prompt: undefined,
+      outputPath: undefined,
+      overwrite: false,
+    });
+  });
+
+  test("rejects invalid and unsafe options", () => {
+    expect(() => parseParseCommand([])).toThrow("requires an input file");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--provider", "other"]),
+    ).toThrow("unknown parser provider");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--tier", "premium"]),
+    ).toThrow("--tier must be one of");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--tier", "fast", "--prompt", "custom"]),
+    ).toThrow("requires a non-fast");
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--format",
+        "json",
+        "--out",
+        "report.md",
+      ]),
+    ).toThrow("must use .json");
+    expect(() => parseParseCommand(["report.pdf", "--force"])).toThrow(
+      "--force requires --out",
+    );
+  });
+
+  test("formats markdown, text, and normalized JSON", () => {
+    const result: ParsedDocument = {
+      provider: "llamaparse",
+      inputPath: "/tmp/report.pdf",
+      jobId: "job",
+      tier: "fast",
+      version: "latest",
+      pages: [{ pageNumber: 1, markdown: "# Report", text: "Report" }],
+      markdown: "# Report",
+      text: "Report",
+      durationMs: 10,
+    };
+
+    expect(formatParseResult(result, "markdown")).toBe("# Report\n");
+    expect(formatParseResult(result, "text")).toBe("Report\n");
+    expect(JSON.parse(formatParseResult(result, "json"))).toMatchObject({
+      provider: "llamaparse",
+      pages: [{ pageNumber: 1 }],
+    });
+  });
+});

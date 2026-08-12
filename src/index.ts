@@ -13,6 +13,7 @@ export * from "./services/media-downloader/index.ts";
 export * from "./services/media-processor/index.ts";
 export * from "./services/news/index.ts";
 export * from "./services/notifier/index.ts";
+export * from "./services/parser/index.ts";
 export * from "./services/qr/index.ts";
 export * from "./services/search/index.ts";
 export * from "./services/speech-to-text/index.ts";

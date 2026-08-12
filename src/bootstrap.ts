@@ -39,6 +39,10 @@ import {
   NotifierService,
   TelegramBotProvider,
 } from "@src/services/notifier/index.ts";
+import {
+  LlamaParseProvider,
+  ParserService,
+} from "@src/services/parser/index.ts";
 import { QrService } from "@src/services/qr/index.ts";
 import {
   ExaProvider,
@@ -100,6 +104,8 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const newsdata = new NewsDataProvider(config.news.newsdata);
   const discord = new DiscordWebhookProvider(config.notifier.discord);
   const telegram = new TelegramBotProvider(config.notifier.telegram);
+  const llamaParse = new LlamaParseProvider(config.parser.llamaparse);
+  const parser = new ParserService(llamaParse, config.parser.defaultProvider);
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
   const exa = new ExaProvider(config.search.exa);
@@ -149,6 +155,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       { cache, cacheTtlMs: config.news.cacheTtlMs },
     ),
     notifier: new NotifierService(discord, telegram),
+    parser,
     qr: new QrService(),
     search: new SearchService(
       serper,

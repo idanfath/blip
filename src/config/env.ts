@@ -13,6 +13,10 @@ import {
 } from "@src/services/media-processor/index.ts";
 import { newsProviders, type NewsProvider } from "@src/services/news/index.ts";
 import {
+  parserProviders,
+  type ParserProvider,
+} from "@src/services/parser/index.ts";
+import {
   searchProviders,
   type SearchProvider,
 } from "@src/services/search/index.ts";
@@ -74,6 +78,7 @@ export type ParsedEnvironment = {
   libheifDecoderBinary?: string;
   libheifEncoderBinary?: string;
   libheifTimeoutMs?: number;
+  llamaCloudApiKey?: string;
   googleTranslateTimeoutMs?: number;
   imageOutputDir?: string;
   groqApiKey?: string;
@@ -91,6 +96,7 @@ export type ParsedEnvironment = {
   newsCacheTtlMs?: number;
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
+  parserProvider?: ParserProvider;
   pdfcpuBinary?: string;
   pdfcpuTimeoutMs?: number;
   removeBgApiKey?: string;
@@ -214,6 +220,7 @@ export function readEnvironment(
       environment.BLIP_LIBHEIF_TIMEOUT_MS,
       "BLIP_LIBHEIF_TIMEOUT_MS",
     ),
+    llamaCloudApiKey: readOptionalString(environment.BLIP_LLAMA_CLOUD_API_KEY),
     googleTranslateTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS,
       "BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS",
@@ -262,6 +269,9 @@ export function readEnvironment(
     newsDataTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_NEWSDATA_TIMEOUT_MS,
       "BLIP_NEWSDATA_TIMEOUT_MS",
+    ),
+    parserProvider: readOptionalParserProvider(
+      environment.BLIP_PARSER_PROVIDER,
     ),
     pdfcpuBinary: readOptionalString(environment.BLIP_PDFCPU_BINARY),
     pdfcpuTimeoutMs: readOptionalPositiveInteger(
@@ -416,6 +426,24 @@ function readOptionalFetchProvider(
   }
 
   return normalized as FetchProvider;
+}
+
+function readOptionalParserProvider(
+  value: string | undefined,
+): ParserProvider | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(parserProviders as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_PARSER_PROVIDER must be one of: ${parserProviders.join(", ")}`,
+    );
+  }
+
+  return normalized as ParserProvider;
 }
 
 function readOptionalSearchProvider(

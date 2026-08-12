@@ -18,6 +18,7 @@ export type CredentialDiagnostic = {
     | "image"
     | "background-removal"
     | "fetch"
+    | "parser"
     | "search"
     | "news"
     | "speech-to-text"
@@ -87,6 +88,7 @@ export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
     diagnoseImageCredentials(config),
     diagnoseBackgroundRemovalCredentials(config),
     diagnoseFetchCredentials(config),
+    diagnoseParserCredentials(config),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
@@ -197,6 +199,35 @@ function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "fetch", status: "ok", details };
+}
+
+function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
+  const defaultProvider = config.parser.defaultProvider;
+  const llamaParseConfigured = Boolean(config.parser.llamaparse.apiKey?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `LlamaParse: ${formatConfigured(llamaParseConfigured)}`,
+  ];
+
+  if (defaultProvider === "llamaparse" && !llamaParseConfigured) {
+    return {
+      name: "parser",
+      status: "failed",
+      details,
+      message: "default parser provider is missing its key: llamaparse",
+    };
+  }
+
+  if (!llamaParseConfigured) {
+    return {
+      name: "parser",
+      status: "warning",
+      details,
+      message: "no parser providers are configured",
+    };
+  }
+
+  return { name: "parser", status: "ok", details };
 }
 
 function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {

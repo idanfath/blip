@@ -14,6 +14,7 @@ describe("diagnoseCredentials", () => {
       { name: "image", status: "warning" },
       { name: "background-removal", status: "warning" },
       { name: "fetch", status: "warning" },
+      { name: "parser", status: "warning" },
       { name: "search", status: "warning" },
       { name: "news", status: "warning" },
       { name: "speech-to-text", status: "warning" },
@@ -286,6 +287,31 @@ describe("diagnoseCredentials", () => {
       status: "warning",
       message:
         "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or use --provider",
+    });
+    expect(JSON.stringify(configured)).not.toContain(configuredValue);
+  });
+
+  test("validates parser provider configuration", () => {
+    const missing = diagnoseCredentials(
+      createAppConfig({ BLIP_PARSER_PROVIDER: "llamaparse" }),
+    );
+    const configuredValue = "llama-parser-diagnostic-fixture";
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_PARSER_PROVIDER: "llamaparse",
+        BLIP_LLAMA_CLOUD_API_KEY: configuredValue,
+      }),
+    );
+
+    expect(findDiagnostic(missing, "parser")).toMatchObject({
+      name: "parser",
+      status: "failed",
+      message: "default parser provider is missing its key: llamaparse",
+    });
+    expect(findDiagnostic(configured, "parser")).toMatchObject({
+      name: "parser",
+      status: "ok",
+      details: ["default provider: llamaparse", "LlamaParse: configured"],
     });
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
   });

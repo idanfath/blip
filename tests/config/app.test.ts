@@ -208,6 +208,29 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads parser configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_PARSER_PROVIDER: " llamaparse ",
+      BLIP_LLAMA_CLOUD_API_KEY: " llama-secret ",
+    });
+
+    expect(config.parser).toMatchObject({
+      defaultProvider: "llamaparse",
+      llamaparse: {
+        apiKey: "llama-secret",
+        baseUrl: "https://api.cloud.llamaindex.ai",
+        defaultTier: "fast",
+        defaultVersion: "latest",
+      },
+    });
+  });
+
+  test("rejects an unknown default parser provider", () => {
+    expect(() => createAppConfig({ BLIP_PARSER_PROVIDER: "other" })).toThrow(
+      "BLIP_PARSER_PROVIDER must be one of: llamaparse",
+    );
+  });
+
   test("loads search provider configuration from the environment", () => {
     const config = createAppConfig({
       BLIP_SEARCH_PROVIDER: " exa ",

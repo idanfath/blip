@@ -86,7 +86,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, Ghostscript, pdfcpu, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, Ghostscript, pdfcpu, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for image generation, background removal, web fetch and crawl, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
+Doctor also reports local configuration status for image generation, background removal, web fetch and crawl, document parsing, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
 ## Image generation
 
@@ -544,6 +544,71 @@ await blip.documentProcessor.rotate({
 ```
 
 Office-document conversion, OCR, forms, annotations, encryption, signing, watermarking, and the rest of pdfcpu's command surface remain outside this capability for now.
+
+## Document parsing
+
+Document parsing is a separate capability from PDF processing. Processing mutates or renders files; parsing uploads a document-like file to a selected parser and normalizes the returned textual and structural content. The first provider is LlamaParse through the Llama Cloud V2 parse API.
+
+Configure LlamaParse with:
+
+```env
+BLIP_LLAMA_CLOUD_API_KEY=...
+```
+
+`BLIP_PARSER_PROVIDER=llamaparse` is optional while LlamaParse is the only parser provider. Provider selection follows the normal Blip rule: explicit request, configured default, then sole configured provider. Provider failure never falls back to another service.
+
+Parse a local file to Markdown, the default CLI representation:
+
+```bash
+bun run blip parse report.pdf
+bun run blip parse receipt.jpg
+bun run blip parse deck.pptx --out deck.md
+```
+
+Choose text or normalized structured JSON:
+
+```bash
+bun run blip parse report.pdf --format text
+bun run blip parse report.pdf --format json --out report.json
+```
+
+JSON is not raw LlamaParse output. Blip normalizes pages and structured items such as headings, text, lists, tables, images, links, code, headers, and footers. Where returned by LlamaParse, the normalized representation also preserves page dimensions, printed page numbers, confidence/orientation metadata, item bounding boxes, heading levels, table rows/CSV/HTML, image captions/URLs, and nested items. Markdown and plain text remain projections of that document result rather than the canonical internal representation.
+
+Limit parsing to selected 1-based pages:
+
+```bash
+bun run blip parse report.pdf --pages 1,3,5-8
+```
+
+LlamaParse tiers are exposed directly. Blip defaults to `fast` to avoid unexpected AI parsing cost; `cost_effective`, `agentic`, and `agentic_plus` opt into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
+
+```bash
+bun run blip parse contract.pdf \
+  --tier agentic \
+  --prompt "Preserve legal clause numbering exactly"
+
+bun run blip parse report.pdf \
+  --tier cost_effective \
+  --version latest \
+  --pages 1-10
+```
+
+Output files must match the selected representation: `.md` for Markdown, `.txt` for text, or `.json` for JSON. Existing files are preserved unless `--force` is supplied with `--out`.
+
+The same normalized capability is available through TypeScript:
+
+```ts
+const parsed = await blip.parser.parse({
+  inputPath: "report.pdf",
+  tier: "fast",
+  pages: "1-5",
+});
+
+console.log(parsed.markdown);
+console.log(parsed.pages[0]?.items);
+```
+
+Parsing currently accepts local files only. Blip uploads the file to Llama Cloud with the `parse` purpose and polls the asynchronous parse job until completion; it does not currently issue a remote file-delete request after parsing. LlamaParse-specific sidecar outputs such as saved images, word-level grounding files, forms enrichment, and table XLSX artifacts are not exposed yet. Schema extraction and document classification remain separate future capabilities rather than parse output modes.
 
 ## Search
 
@@ -1438,6 +1503,8 @@ BLIP_PDFCPU_BINARY               executable name or path, default: pdfcpu
 BLIP_PDFCPU_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
 BLIP_FETCH_CACHE_TTL_MS          positive integer, default: 3600000
+BLIP_PARSER_PROVIDER             optional parser default: llamaparse
+BLIP_LLAMA_CLOUD_API_KEY         optional Llama Cloud credential for LlamaParse
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
 BLIP_SEARCH_CACHE_TTL_MS         positive integer, default: 300000
 BLIP_SERPER_API_KEY              optional Serper credential
