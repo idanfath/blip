@@ -1,5 +1,6 @@
 import {
   llamaParseTiers,
+  paddleOcrModels,
   parserProviders,
 } from "@src/services/parser/index.ts";
 
@@ -12,6 +13,14 @@ export const parseHelp: CliCommandSpec = {
   usage: ["blip parse <file> [options]"],
   arguments: [{ name: "file", description: "Local file to parse" }],
   options: [
+    {
+      flags: ["--model"],
+      valueName: "model",
+      description: "Select the PaddleOCR model or pipeline",
+      choices: paddleOcrModels,
+      defaultValue: "PaddleOCR-VL-1.5",
+      notes: ["Requires --provider paddleocr"],
+    },
     {
       flags: ["--provider"],
       valueName: "provider",
@@ -63,6 +72,7 @@ export const parseHelp: CliCommandSpec = {
       notes: [
         "Requires --out and Markdown or JSON output",
         "LlamaParse requires a non-fast tier",
+        "PP-OCRv5 does not return embedded images",
       ],
     },
     {
@@ -75,7 +85,8 @@ export const parseHelp: CliCommandSpec = {
     "Markdown is the default CLI projection, but JSON contains normalized page and item structure.",
     "The cost_effective tier is the default because Markdown requires a non-fast tier.",
     "The fast tier supports text and JSON output without embedded image extraction.",
-    "Files are uploaded to the selected remote parser provider.",
+    "LlamaParse and PaddleOCR upload files; MarkItDown runs locally.",
+    "MarkItDown does not support page selection or embedded-image extraction.",
   ],
   examples: [
     { command: "blip parse report.pdf" },
@@ -86,6 +97,13 @@ export const parseHelp: CliCommandSpec = {
     {
       command:
         'blip parse contract.pdf --provider llamaparse --tier agentic --prompt "Preserve clause numbering" --out contract.md',
+    },
+    {
+      command:
+        "blip parse scan.pdf --provider paddleocr --model PP-StructureV3 --out scan.md",
+    },
+    {
+      command: "blip parse report.docx --provider markitdown --out report.md",
     },
   ],
 };

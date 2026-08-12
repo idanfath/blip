@@ -212,6 +212,13 @@ describe("createAppConfig", () => {
     const config = createAppConfig({
       BLIP_PARSER_PROVIDER: " llamaparse ",
       BLIP_LLAMA_CLOUD_API_KEY: " llama-secret ",
+      BLIP_MARKITDOWN_BINARY: " md-local ",
+      BLIP_MARKITDOWN_TIMEOUT_MS: "60000",
+      BLIP_PADDLEOCR_ACCESS_TOKEN: " paddle-secret ",
+      BLIP_PADDLEOCR_MODEL: " PP-StructureV3 ",
+      BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS: "10000",
+      BLIP_PADDLEOCR_JOB_TIMEOUT_MS: "20000",
+      BLIP_PADDLEOCR_POLL_INTERVAL_MS: "1000",
     });
 
     expect(config.parser).toMatchObject({
@@ -222,12 +229,26 @@ describe("createAppConfig", () => {
         defaultTier: "cost_effective",
         defaultVersion: "latest",
       },
+      markitdown: { binary: "md-local", timeoutMs: 60000 },
+      paddleocr: {
+        accessToken: "paddle-secret",
+        defaultModel: "PP-StructureV3",
+        requestTimeoutMs: 10000,
+        jobTimeoutMs: 20000,
+        pollIntervalMs: 1000,
+      },
     });
   });
 
   test("rejects an unknown default parser provider", () => {
     expect(() => createAppConfig({ BLIP_PARSER_PROVIDER: "other" })).toThrow(
-      "BLIP_PARSER_PROVIDER must be one of: llamaparse",
+      "BLIP_PARSER_PROVIDER must be one of: llamaparse, markitdown, paddleocr",
+    );
+  });
+
+  test("rejects an unknown PaddleOCR model", () => {
+    expect(() => createAppConfig({ BLIP_PADDLEOCR_MODEL: "other" })).toThrow(
+      "BLIP_PADDLEOCR_MODEL must be one of",
     );
   });
 

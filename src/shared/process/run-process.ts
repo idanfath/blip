@@ -8,6 +8,7 @@ export async function runProcess(
   args: readonly string[],
   options: RunProcessOptions = {},
 ): Promise<ProcessResult> {
+  options.signal?.throwIfAborted();
   const startedAt = performance.now();
   const maxOutputBytes =
     options.maxOutputBytes === undefined
@@ -16,6 +17,7 @@ export async function runProcess(
   const outputBudget = { remaining: maxOutputBytes };
   let outputLimitExceeded = false;
   let timedOut = false;
+  let aborted = false;
   let terminating = false;
   let forceKill: ReturnType<typeof setTimeout> | undefined;
 
@@ -40,6 +42,16 @@ export async function runProcess(
       }
     }, killGraceMs);
   };
+
+  const abort = (): void => {
+    aborted = true;
+    terminate();
+  };
+
+  options.signal?.addEventListener("abort", abort, { once: true });
+  if (options.signal?.aborted) {
+    abort();
+  }
 
   const timeout =
     options.timeoutMs && options.timeoutMs > 0
@@ -66,6 +78,10 @@ export async function runProcess(
       throw new Error(`process output exceeded ${maxOutputBytes} bytes`);
     }
 
+    if (aborted) {
+      throw options.signal?.reason ?? new DOMException("Aborted", "AbortError");
+    }
+
     return {
       command,
       args,
@@ -87,6 +103,8 @@ export async function runProcess(
     if (forceKill) {
       clearTimeout(forceKill);
     }
+
+    options.signal?.removeEventListener("abort", abort);
   }
 }
 

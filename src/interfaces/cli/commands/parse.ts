@@ -7,8 +7,10 @@ import {
 } from "@src/shared/files/write-output-file.ts";
 import {
   llamaParseTiers,
+  paddleOcrModels,
   parserProviders,
   type LlamaParseTier,
+  type PaddleOcrModel,
   type ParseDocumentRequest,
   type ParsedDocument,
   type ParsedImageAsset,
@@ -28,6 +30,7 @@ export type ParsedParseCommand = {
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
+  model?: PaddleOcrModel;
   outputPath?: string;
   imageOutputDir?: string;
   overwrite: boolean;
@@ -54,16 +57,27 @@ export async function runParse(args: readonly string[]): Promise<number> {
     pages: parsed.pages,
     extractImages: imageOutputDir !== undefined,
   };
-  const request: ParseDocumentRequest =
-    parsed.provider === "llamaparse"
-      ? {
-          ...commonRequest,
-          provider: "llamaparse",
-          tier: parsed.tier,
-          version: parsed.version,
-          prompt: parsed.prompt,
-        }
-      : commonRequest;
+  let request: ParseDocumentRequest;
+
+  if (parsed.provider === "llamaparse") {
+    request = {
+      ...commonRequest,
+      provider: "llamaparse",
+      tier: parsed.tier,
+      version: parsed.version,
+      prompt: parsed.prompt,
+    };
+  } else if (parsed.provider === "paddleocr") {
+    request = {
+      ...commonRequest,
+      provider: "paddleocr",
+      model: parsed.model,
+    };
+  } else if (parsed.provider === "markitdown") {
+    request = { ...commonRequest, provider: "markitdown" };
+  } else {
+    request = commonRequest;
+  }
   const result = await createBlip().parser.parse(request);
   const output = formatParseResult(result, parsed.format, {
     outputPath,
@@ -109,6 +123,7 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
   let tier: LlamaParseTier | undefined;
   let version: string | undefined;
   let prompt: string | undefined;
+  let model: PaddleOcrModel | undefined;
   let outputPath: string | undefined;
   let imageOutputDir: string | undefined;
   let overwrite = false;
@@ -155,6 +170,11 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
       continue;
     }
 
+    if (option === "--model") {
+      model = readPaddleOcrModel(readOptionValue(args, ++index, option));
+      continue;
+    }
+
     if (option === "--out") {
       outputPath = readOptionValue(args, ++index, option);
       continue;
@@ -194,6 +214,25 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
     );
   }
 
+  if (model !== undefined && provider !== "paddleocr") {
+    throw new CliUsageError("--model requires --provider paddleocr");
+  }
+
+  if (
+    provider === "markitdown" &&
+    (pages !== undefined || imageOutputDir !== undefined)
+  ) {
+    throw new CliUsageError("MarkItDown does not support --pages or --images");
+  }
+
+  if (
+    provider === "paddleocr" &&
+    model === "PP-OCRv5" &&
+    imageOutputDir !== undefined
+  ) {
+    throw new CliUsageError("PP-OCRv5 does not support --images");
+  }
+
   if (prompt && tier === "fast") {
     throw new CliUsageError("--prompt requires a non-fast --tier");
   }
@@ -222,6 +261,7 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
     tier,
     version,
     prompt,
+    model,
     outputPath,
     imageOutputDir,
     overwrite,
@@ -431,6 +471,16 @@ function readTier(value: string): LlamaParseTier {
   }
 
   return value as LlamaParseTier;
+}
+
+function readPaddleOcrModel(value: string): PaddleOcrModel {
+  if (!(paddleOcrModels as readonly string[]).includes(value)) {
+    throw new CliUsageError(
+      `--model must be one of: ${paddleOcrModels.join(", ")}`,
+    );
+  }
+
+  return value as PaddleOcrModel;
 }
 
 function readNonEmptyOption(value: string, option: string): string {

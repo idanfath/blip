@@ -13,7 +13,9 @@ import {
 } from "@src/services/media-processor/index.ts";
 import { newsProviders, type NewsProvider } from "@src/services/news/index.ts";
 import {
+  paddleOcrModels,
   parserProviders,
+  type PaddleOcrModel,
   type ParserProvider,
 } from "@src/services/parser/index.ts";
 import {
@@ -79,6 +81,8 @@ export type ParsedEnvironment = {
   libheifEncoderBinary?: string;
   libheifTimeoutMs?: number;
   llamaCloudApiKey?: string;
+  markItDownBinary?: string;
+  markItDownTimeoutMs?: number;
   googleTranslateTimeoutMs?: number;
   imageOutputDir?: string;
   groqApiKey?: string;
@@ -97,6 +101,11 @@ export type ParsedEnvironment = {
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
   parserProvider?: ParserProvider;
+  paddleOcrAccessToken?: string;
+  paddleOcrJobTimeoutMs?: number;
+  paddleOcrModel?: PaddleOcrModel;
+  paddleOcrPollIntervalMs?: number;
+  paddleOcrRequestTimeoutMs?: number;
   pdfcpuBinary?: string;
   pdfcpuTimeoutMs?: number;
   removeBgApiKey?: string;
@@ -222,6 +231,11 @@ export function readEnvironment(
       "BLIP_LIBHEIF_TIMEOUT_MS",
     ),
     llamaCloudApiKey: readOptionalString(environment.BLIP_LLAMA_CLOUD_API_KEY),
+    markItDownBinary: readOptionalString(environment.BLIP_MARKITDOWN_BINARY),
+    markItDownTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_MARKITDOWN_TIMEOUT_MS,
+      "BLIP_MARKITDOWN_TIMEOUT_MS",
+    ),
     googleTranslateTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS,
       "BLIP_GOOGLE_TRANSLATE_TIMEOUT_MS",
@@ -273,6 +287,24 @@ export function readEnvironment(
     ),
     parserProvider: readOptionalParserProvider(
       environment.BLIP_PARSER_PROVIDER,
+    ),
+    paddleOcrAccessToken: readOptionalString(
+      environment.BLIP_PADDLEOCR_ACCESS_TOKEN,
+    ),
+    paddleOcrJobTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_PADDLEOCR_JOB_TIMEOUT_MS,
+      "BLIP_PADDLEOCR_JOB_TIMEOUT_MS",
+    ),
+    paddleOcrModel: readOptionalPaddleOcrModel(
+      environment.BLIP_PADDLEOCR_MODEL,
+    ),
+    paddleOcrPollIntervalMs: readOptionalPositiveInteger(
+      environment.BLIP_PADDLEOCR_POLL_INTERVAL_MS,
+      "BLIP_PADDLEOCR_POLL_INTERVAL_MS",
+    ),
+    paddleOcrRequestTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS,
+      "BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS",
     ),
     pdfcpuBinary: readOptionalString(environment.BLIP_PDFCPU_BINARY),
     pdfcpuTimeoutMs: readOptionalPositiveInteger(
@@ -449,6 +481,24 @@ function readOptionalParserProvider(
   }
 
   return normalized as ParserProvider;
+}
+
+function readOptionalPaddleOcrModel(
+  value: string | undefined,
+): PaddleOcrModel | undefined {
+  const normalized = readOptionalString(value);
+
+  if (normalized === undefined) {
+    return undefined;
+  }
+
+  if (!(paddleOcrModels as readonly string[]).includes(normalized)) {
+    throw new Error(
+      `BLIP_PADDLEOCR_MODEL must be one of: ${paddleOcrModels.join(", ")}`,
+    );
+  }
+
+  return normalized as PaddleOcrModel;
 }
 
 function readOptionalSearchProvider(

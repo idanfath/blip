@@ -311,9 +311,37 @@ describe("diagnoseCredentials", () => {
     expect(findDiagnostic(configured, "parser")).toMatchObject({
       name: "parser",
       status: "ok",
-      details: ["default provider: llamaparse", "LlamaParse: configured"],
+      details: [
+        "default provider: llamaparse",
+        "LlamaParse: configured",
+        "MarkItDown: see executable diagnostic",
+        "PaddleOCR: missing",
+        "PaddleOCR default model: PaddleOCR-VL-1.5",
+      ],
     });
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
+  });
+
+  test("validates PaddleOCR parser configuration without exposing its token", () => {
+    const token = "paddle-parser-diagnostic-fixture";
+    const missing = diagnoseCredentials(
+      createAppConfig({ BLIP_PARSER_PROVIDER: "paddleocr" }),
+    );
+    const configured = diagnoseCredentials(
+      createAppConfig({
+        BLIP_PARSER_PROVIDER: "paddleocr",
+        BLIP_PADDLEOCR_ACCESS_TOKEN: token,
+      }),
+    );
+
+    expect(findDiagnostic(missing, "parser")).toMatchObject({
+      status: "failed",
+      message: "default parser provider is missing its token: paddleocr",
+    });
+    expect(findDiagnostic(configured, "parser")).toMatchObject({
+      status: "ok",
+    });
+    expect(JSON.stringify(configured)).not.toContain(token);
   });
 
   test("fails when the default search provider is missing its key", () => {

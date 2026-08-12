@@ -192,7 +192,7 @@ behavior belongs in the README.
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
 | Document processing | `DocumentProcessorService` with Ghostscript PDF compression/rendering and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
-| Document parsing | `ParserService` with LlamaParse document parsing |
+| Document parsing | `ParserService` with LlamaParse, local MarkItDown, and Baidu AiStudio PaddleOCR providers |
 | Image generation | Direct `VertexImageProvider` |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
 | Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, FFmpeg audio/video processing, rembg, and remove.bg |
@@ -229,16 +229,19 @@ Office document conversion remains outside the capability until a concrete
 provider and use case are selected.
 
 Document parsing is intentionally separate from document processing. `ParserService`
-owns parser-provider selection while `LlamaParseProvider` owns Llama Cloud upload,
-asynchronous V2 parse job creation and polling, provider error mapping, and response
-normalization. The normalized result keeps page-level Markdown and text as projections
-alongside structured items such as headings, tables, images, nested content, and
-layout metadata. Optional embedded-image extraction remains provider-owned through
-validated `Blob` assets; CLI output owns filesystem writes, metadata-only JSON
-serialization, and relative Markdown reference rewriting. Screenshots and layout crops
-are not part of this contract. The interface does not expose raw provider JSON as the
-application contract. Explicit provider selection, a configured default, or the sole
-configured provider determines routing; provider failure never triggers fallback.
+owns provider selection. `LlamaParseProvider` owns Llama Cloud upload, asynchronous V2
+jobs, and rich response normalization. `PaddleOcrProvider` owns Baidu AiStudio
+multipart upload, asynchronous polling, model validation, JSONL normalization, and
+embedded Markdown-image downloads. `MarkItDownProvider` owns bounded structured local
+process execution and reports document-level Markdown without inventing page metadata.
+The normalized discriminated union keeps only honest common projections while job,
+tier, version, and model metadata stay on their provider result members. Optional
+embedded-image extraction remains provider-owned through validated `Blob` assets; CLI
+output owns filesystem writes, metadata-only JSON serialization, and relative Markdown
+reference rewriting. Screenshots and layout crops are not part of this contract. The
+interface does not expose raw provider JSON. Explicit provider selection, a configured
+default, or the sole available provider determines routing; provider failure never
+triggers fallback.
 Local files are uploaded remotely only when parsing is invoked, and credential values
 remain inside provider transport.
 

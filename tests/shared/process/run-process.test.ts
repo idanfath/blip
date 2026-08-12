@@ -67,4 +67,15 @@ describe("runProcess", () => {
       "process output exceeded 1024 bytes",
     );
   });
+
+  test("does not spawn when already cancelled", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      runProcess(process.execPath, ["-e", "process.exit(0)"], {
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow("aborted");
+  });
 });

@@ -12,6 +12,7 @@ import type {
   LibheifDiagnostic,
   RembgDiagnostic,
 } from "@src/services/media-processor/index.ts";
+import type { MarkItDownDiagnostic } from "@src/services/parser/index.ts";
 
 export type CredentialDiagnostic = {
   name:
@@ -44,6 +45,7 @@ export async function runDoctor(): Promise<number> {
     rembg,
     libheif,
     ffmpeg,
+    markitdown,
   ] = await Promise.all([
     blip.mediaDownloader.aria2c.diagnose(),
     blip.mediaDownloader.ytDlp.diagnose(),
@@ -54,6 +56,7 @@ export async function runDoctor(): Promise<number> {
     blip.mediaProcessor.rembg.diagnose(),
     blip.mediaProcessor.libheif.diagnose(),
     blip.mediaProcessor.ffmpeg.diagnose(),
+    blip.parser.markitdown.diagnose(),
   ]);
   const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
   const credentialDiagnostics = diagnoseCredentials(config);
@@ -72,12 +75,17 @@ export async function runDoctor(): Promise<number> {
   for (const diagnostic of ffmpeg) {
     printDependencyDiagnostic(diagnostic, true);
   }
+  printDependencyDiagnostic(
+    markitdown,
+    config.parser.defaultProvider !== "markitdown",
+  );
 
   for (const diagnostic of credentialDiagnostics) {
     printCredentialDiagnostic(diagnostic);
   }
 
   return dependencyDiagnostics.every((diagnostic) => diagnostic.ok) &&
+    (config.parser.defaultProvider !== "markitdown" || markitdown.ok) &&
     credentialDiagnostics.every((diagnostic) => diagnostic.status !== "failed")
     ? 0
     : 1;
@@ -204,9 +212,15 @@ function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
 function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.parser.defaultProvider;
   const llamaParseConfigured = Boolean(config.parser.llamaparse.apiKey?.trim());
+  const paddleOcrConfigured = Boolean(
+    config.parser.paddleocr.accessToken?.trim(),
+  );
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `LlamaParse: ${formatConfigured(llamaParseConfigured)}`,
+    "MarkItDown: see executable diagnostic",
+    `PaddleOCR: ${formatConfigured(paddleOcrConfigured)}`,
+    `PaddleOCR default model: ${config.parser.paddleocr.defaultModel}`,
   ];
 
   if (defaultProvider === "llamaparse" && !llamaParseConfigured) {
@@ -218,12 +232,31 @@ function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
     };
   }
 
-  if (!llamaParseConfigured) {
+  if (defaultProvider === "paddleocr" && !paddleOcrConfigured) {
+    return {
+      name: "parser",
+      status: "failed",
+      details,
+      message: "default parser provider is missing its token: paddleocr",
+    };
+  }
+
+  if (!llamaParseConfigured && !paddleOcrConfigured) {
     return {
       name: "parser",
       status: "warning",
       details,
-      message: "no parser providers are configured",
+      message: "no remote parser providers are configured",
+    };
+  }
+
+  if (llamaParseConfigured && paddleOcrConfigured && !defaultProvider) {
+    return {
+      name: "parser",
+      status: "warning",
+      details,
+      message:
+        "multiple remote parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
     };
   }
 
@@ -602,7 +635,8 @@ function printDependencyDiagnostic(
     | LibheifDiagnostic
     | AudioPlayerDiagnostic
     | DocumentToolDiagnostic
-    | RembgDiagnostic,
+    | RembgDiagnostic
+    | MarkItDownDiagnostic,
   optional = false,
 ): void {
   const status = diagnostic.ok ? "ok" : optional ? "warning" : "failed";

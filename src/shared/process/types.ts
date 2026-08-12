@@ -3,6 +3,7 @@ export type RunProcessOptions = {
   env?: Record<string, string | undefined>;
   maxOutputBytes?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
 };
 
 export type ProcessResult = {

@@ -53,6 +53,8 @@ import {
 } from "@src/services/notifier/index.ts";
 import {
   defaultLlamaParseConfig,
+  defaultMarkItDownConfig,
+  defaultPaddleOcrConfig,
   type ParserConfig,
 } from "@src/services/parser/index.ts";
 import {
@@ -255,6 +257,25 @@ export function createAppConfig(environment?: Environment): AppConfig {
       llamaparse: {
         ...defaultLlamaParseConfig,
         apiKey: parsed.llamaCloudApiKey,
+      },
+      markitdown: {
+        binary: parsed.markItDownBinary ?? defaultMarkItDownConfig.binary,
+        timeoutMs:
+          parsed.markItDownTimeoutMs ?? defaultMarkItDownConfig.timeoutMs,
+      },
+      paddleocr: {
+        ...defaultPaddleOcrConfig,
+        accessToken: parsed.paddleOcrAccessToken,
+        defaultModel:
+          parsed.paddleOcrModel ?? defaultPaddleOcrConfig.defaultModel,
+        requestTimeoutMs:
+          parsed.paddleOcrRequestTimeoutMs ??
+          defaultPaddleOcrConfig.requestTimeoutMs,
+        jobTimeoutMs:
+          parsed.paddleOcrJobTimeoutMs ?? defaultPaddleOcrConfig.jobTimeoutMs,
+        pollIntervalMs:
+          parsed.paddleOcrPollIntervalMs ??
+          defaultPaddleOcrConfig.pollIntervalMs,
       },
     },
     search: {

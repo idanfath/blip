@@ -36,6 +36,7 @@ describe("parse command", () => {
       version: "2026-07-15",
       pages: "1,3,5-8",
       prompt: "Preserve headings",
+      model: undefined,
       format: "json",
       outputPath: "report.json",
       imageOutputDir: "report-images",
@@ -52,10 +53,26 @@ describe("parse command", () => {
       tier: undefined,
       version: undefined,
       prompt: undefined,
+      model: undefined,
       outputPath: undefined,
       imageOutputDir: undefined,
       overwrite: false,
     });
+  });
+
+  test("parses PaddleOCR model and MarkItDown selection", () => {
+    expect(
+      parseParseCommand([
+        "scan.pdf",
+        "--provider",
+        "paddleocr",
+        "--model",
+        "PP-StructureV3",
+      ]),
+    ).toMatchObject({ provider: "paddleocr", model: "PP-StructureV3" });
+    expect(
+      parseParseCommand(["report.docx", "--provider", "markitdown"]),
+    ).toMatchObject({ provider: "markitdown" });
   });
 
   test("accepts common options without explicit provider selection", () => {
@@ -107,6 +124,27 @@ describe("parse command", () => {
     expect(() =>
       parseParseCommand(["report.pdf", "--prompt", "custom"]),
     ).toThrow("require --provider llamaparse");
+    expect(() =>
+      parseParseCommand(["report.pdf", "--model", "PaddleOCR-VL"]),
+    ).toThrow("requires --provider paddleocr");
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "paddleocr",
+        "--model",
+        "unknown",
+      ]),
+    ).toThrow("--model must be one of");
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "markitdown",
+        "--pages",
+        "1",
+      ]),
+    ).toThrow("does not support --pages or --images");
     expect(() =>
       parseParseCommand([
         "report.pdf",
