@@ -9,15 +9,37 @@ export const llamaParseTiers = [
 ] as const;
 export type LlamaParseTier = (typeof llamaParseTiers)[number];
 
-export type ParseDocumentRequest = {
+export type BaseParseDocumentRequest = {
   inputPath: string;
-  provider?: ParserProvider;
   pages?: string;
+  extractImages?: boolean;
+  signal?: AbortSignal;
+};
+
+export type AutomaticParseDocumentRequest = BaseParseDocumentRequest & {
+  provider?: undefined;
+  tier?: never;
+  version?: never;
+  prompt?: never;
+};
+
+export type LlamaParseDocumentRequest = BaseParseDocumentRequest & {
+  provider: "llamaparse";
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
-  extractImages?: boolean;
-  signal?: AbortSignal;
+};
+
+export type ParseDocumentRequest =
+  | AutomaticParseDocumentRequest
+  | LlamaParseDocumentRequest;
+
+export type ProviderParseDocumentRequest = BaseParseDocumentRequest;
+
+export type LlamaParseProviderRequest = ProviderParseDocumentRequest & {
+  tier?: LlamaParseTier;
+  version?: string;
+  prompt?: string;
 };
 
 export type ParsedImageAsset = {
@@ -81,12 +103,8 @@ export type ParsedPage = {
   error?: string;
 };
 
-export type ParsedDocument = {
-  provider: ParserProvider;
+export type ParsedDocumentBase = {
   inputPath: string;
-  jobId: string;
-  tier: LlamaParseTier;
-  version: string;
   pages: ParsedPage[];
   markdown: string;
   text: string;
@@ -94,7 +112,11 @@ export type ParsedDocument = {
   durationMs: number;
 };
 
-export interface DocumentParser {
-  readonly config: { apiKey?: string };
-  parse(request: ParseDocumentRequest): Promise<ParsedDocument>;
-}
+export type LlamaParseDocument = ParsedDocumentBase & {
+  provider: "llamaparse";
+  jobId: string;
+  tier: LlamaParseTier;
+  version: string;
+};
+
+export type ParsedDocument = LlamaParseDocument;

@@ -3,7 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { LlamaParseProvider } from "@src/services/parser/index.ts";
+import {
+  LlamaParseProvider,
+  type LlamaParseDocument,
+  type LlamaParseProviderRequest,
+} from "@src/services/parser/index.ts";
 
 const directories: string[] = [];
 
@@ -147,12 +151,13 @@ describe("LlamaParseProvider", () => {
       },
     );
 
-    const result = await provider.parse({
+    const request: LlamaParseProviderRequest = {
       inputPath,
       tier: "agentic",
       pages: "1,3",
       prompt: "Preserve headings",
-    });
+    };
+    const result: LlamaParseDocument = await provider.parse(request);
 
     expect(result).toMatchObject({
       provider: "llamaparse",

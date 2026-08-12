@@ -242,6 +242,12 @@ configured provider determines routing; provider failure never triggers fallback
 Local files are uploaded remotely only when parsing is invoked, and credential values
 remain inside provider transport.
 
+Parser requests and results use provider-neutral bases plus provider-discriminated
+members. Automatic requests accept only common controls; provider-specific controls
+require explicit provider selection. Each provider receives its narrow execution
+request without service selection fields. Provider results retain strongly typed
+metadata without adding optional provider fields to the common result.
+
 Web search is provider-neutral across Serper, Tavily, and Exa. `SearchService`
 owns persistent read-through caching of successful normalized search results through
 the shared SQLite TTL cache. Cache identity includes provider, normalized query,

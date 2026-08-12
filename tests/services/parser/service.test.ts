@@ -3,15 +3,18 @@ import { describe, expect, test } from "bun:test";
 import {
   ParserService,
   selectParserProvider,
+  type LlamaParseDocument,
+  type LlamaParseProviderRequest,
   type ParseDocumentRequest,
 } from "@src/services/parser/index.ts";
 
 describe("ParserService", () => {
-  test("routes parsing to the configured LlamaParse provider", async () => {
-    const calls: ParseDocumentRequest[] = [];
+  test("routes parsing with only LlamaParse execution fields", async () => {
+    const calls: LlamaParseProviderRequest[] = [];
     const llamaparse = {
-      config: { apiKey: "key" },
-      async parse(request: ParseDocumentRequest) {
+      async parse(
+        request: LlamaParseProviderRequest,
+      ): Promise<LlamaParseDocument> {
         calls.push(request);
         return {
           provider: "llamaparse" as const,
@@ -26,14 +29,48 @@ describe("ParserService", () => {
         };
       },
     };
-    const service = new ParserService(llamaparse as never);
+    const service = new ParserService(llamaparse, true);
 
     const result = await service.parse({ inputPath: "report.pdf" });
+    await service.parse({
+      inputPath: "contract.pdf",
+      provider: "llamaparse",
+      pages: "1-3",
+      tier: "agentic",
+      version: "latest",
+      prompt: "Preserve headings",
+    });
 
     expect(result.provider).toBe("llamaparse");
     expect(calls).toEqual([
-      { inputPath: "report.pdf", provider: "llamaparse" },
+      { inputPath: "report.pdf" },
+      {
+        inputPath: "contract.pdf",
+        pages: "1-3",
+        tier: "agentic",
+        version: "latest",
+        prompt: "Preserve headings",
+      },
     ]);
+  });
+
+  test("discriminates automatic and LlamaParse requests", () => {
+    const automatic: ParseDocumentRequest = { inputPath: "report.pdf" };
+    const llamaparse: ParseDocumentRequest = {
+      inputPath: "report.pdf",
+      provider: "llamaparse",
+      tier: "agentic",
+      version: "latest",
+      prompt: "Preserve headings",
+    };
+
+    // @ts-expect-error provider-specific controls require explicit selection
+    const invalid: ParseDocumentRequest = {
+      inputPath: "report.pdf",
+      tier: "agentic",
+    };
+
+    expect([automatic, llamaparse, invalid]).toHaveLength(3);
   });
 });
 
