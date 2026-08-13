@@ -12,6 +12,7 @@ describe("diagnoseCredentials", () => {
 
     expect(diagnostics.map(({ name, status }) => ({ name, status }))).toEqual([
       { name: "image", status: "warning" },
+      { name: "video", status: "warning" },
       { name: "background-removal", status: "warning" },
       { name: "fetch", status: "warning" },
       { name: "parser", status: "warning" },
@@ -32,6 +33,16 @@ describe("diagnoseCredentials", () => {
         "output directory: configured",
       ],
       message: "Bifrost image generation is not configured",
+    });
+    expect(findDiagnostic(diagnostics, "video")).toMatchObject({
+      status: "warning",
+      details: [
+        "Bifrost key: missing",
+        "Bifrost base URL: configured",
+        "default model: vertex/veo-3.1-fast",
+        "output directory: configured",
+      ],
+      message: "Bifrost video generation is not configured",
     });
     expect(findDiagnostic(diagnostics, "news").details).toEqual([
       "default provider: not set",
@@ -79,6 +90,28 @@ describe("diagnoseCredentials", () => {
         "Bifrost key: configured",
         "Bifrost base URL: configured",
         "default model: vertex/gemini-3-pro-image",
+        "output directory: configured",
+      ],
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain(configuredValue);
+  });
+
+  test("validates Bifrost video generation configuration", () => {
+    const configuredValue = "bifrost-video-diagnostic-fixture";
+    const diagnostics = diagnoseCredentials(
+      createAppConfig({
+        BLIP_BIFROST_API_KEY: configuredValue,
+        BLIP_VERTEX_VIDEO_MODEL: "vertex/veo-3.1-lite",
+      }),
+    );
+    const diagnostic = findDiagnostic(diagnostics, "video");
+
+    expect(diagnostic).toMatchObject({
+      status: "ok",
+      details: [
+        "Bifrost key: configured",
+        "Bifrost base URL: configured",
+        "default model: vertex/veo-3.1-lite",
         "output directory: configured",
       ],
     });

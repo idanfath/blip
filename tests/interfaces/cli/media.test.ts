@@ -1,14 +1,55 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  createDefaultVideoOutputPath,
   formatMediaInspection,
   formatMediaInspectionJson,
+  formatVideoGenerationJson,
   parseAudioCommand,
   parseMediaTimestamp,
   parseVideoCommand,
 } from "@src/interfaces/cli/commands/media.ts";
 
 describe("audio and video commands", () => {
+  test("parses video generation with Veo aliases", () => {
+    expect(
+      parseVideoCommand([
+        "generate",
+        "Vertical city timelapse",
+        "--model",
+        "vertex/veo-3.1-lite",
+        "--seconds",
+        "8",
+        "--aspect",
+        "9:16",
+        "--out",
+        "city.mp4",
+        "--force",
+        "--json",
+      ]),
+    ).toEqual({
+      operation: "generate",
+      prompt: "Vertical city timelapse",
+      model: "vertex/veo-3.1-lite",
+      seconds: 8,
+      aspectRatio: "9:16",
+      outputPath: "city.mp4",
+      overwrite: true,
+      json: true,
+    });
+
+    expect(parseVideoCommand(["generate", "Waves at sunset"])).toEqual({
+      operation: "generate",
+      prompt: "Waves at sunset",
+      model: undefined,
+      seconds: 4,
+      aspectRatio: "16:9",
+      outputPath: undefined,
+      overwrite: false,
+      json: false,
+    });
+  });
+
   test("parses inspection in both namespaces", () => {
     expect(parseVideoCommand(["inspect", "clip.mp4", "--json"])).toEqual({
       operation: "inspect",
@@ -204,6 +245,18 @@ describe("audio and video commands", () => {
     expect(() => parseAudioCommand(["compress", "song.wav"])).toThrow(
       "unknown audio operation",
     );
+    expect(() => parseVideoCommand(["generate"])).toThrow(
+      "video generation prompt is required",
+    );
+    expect(() =>
+      parseVideoCommand(["generate", "clip", "--model", "vertex/veo-unknown"]),
+    ).toThrow("--model must be one of");
+    expect(() =>
+      parseVideoCommand(["generate", "clip", "--seconds", "5"]),
+    ).toThrow("--seconds must be one of");
+    expect(() =>
+      parseVideoCommand(["generate", "clip", "--aspect", "1:1"]),
+    ).toThrow("--aspect must be one of");
     expect(() => parseVideoCommand(["convert", "clip.mkv"])).toThrow(
       "video convert requires --to",
     );
@@ -254,6 +307,36 @@ describe("audio and video commands", () => {
     ).toThrow("non-negative finite number");
     expect(() => parseAudioCommand(["resize", "song.wav"])).toThrow(
       "unknown audio operation",
+    );
+  });
+});
+
+describe("video generation formatting", () => {
+  test("formats generation metadata without video bytes", () => {
+    const result = {
+      provider: "vertex" as const,
+      model: "vertex/veo-3.1-fast" as const,
+      prompt: "Waves at sunset",
+      seconds: 4 as const,
+      aspectRatio: "16:9" as const,
+      video: new Blob(["video"], { type: "video/mp4" }),
+      contentType: "video/mp4" as const,
+      outputPath: "/tmp/video.mp4",
+      durationMs: 20_000,
+    };
+
+    expect(JSON.parse(formatVideoGenerationJson(result))).toEqual({
+      provider: "vertex",
+      model: "vertex/veo-3.1-fast",
+      prompt: "Waves at sunset",
+      seconds: 4,
+      aspectRatio: "16:9",
+      contentType: "video/mp4",
+      outputPath: "/tmp/video.mp4",
+      durationMs: 20_000,
+    });
+    expect(createDefaultVideoOutputPath("storage/video", 123)).toEndWith(
+      "storage/video/video-123.mp4",
     );
   });
 });

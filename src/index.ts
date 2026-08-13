@@ -20,5 +20,6 @@ export * from "./services/search/index.ts";
 export * from "./services/speech-to-text/index.ts";
 export * from "./services/text-to-speech/index.ts";
 export * from "./services/translation/index.ts";
+export * from "./services/video/index.ts";
 export * from "./services/weather/index.ts";
 export * from "./workflows/speak-and-play.ts";

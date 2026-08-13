@@ -60,7 +60,7 @@ The compiled executable is written to `dist/blip`. Sharp's platform-native addon
 
 Bun loads a `.env` file from the current working directory. Blip also loads `${XDG_CONFIG_HOME:-~/.config}/blip/.env` when present, or the explicit file selected by `BLIP_ENV_FILE`. Values already present in the process environment, including a current-directory `.env`, override the Blip config file. A missing default XDG file is ignored; a missing explicit `BLIP_ENV_FILE` is an error.
 
-Generated images, downloads, and synthesized speech default to the current working directory. The repository `.env.example` overrides those defaults with `storage/*` paths for development.
+Generated images, generated videos, downloads, and synthesized speech default to the current working directory. The repository `.env.example` overrides those defaults with `storage/*` paths for development.
 
 ## Help
 
@@ -86,7 +86,7 @@ bun run blip doctor
 
 The command checks `aria2c`, `yt-dlp`, `instaloader`, FFmpeg, ffprobe, Ghostscript, pdfcpu, and optional `rembg` versions and capabilities. Missing `ffmpeg`, `ffprobe`, Ghostscript, pdfcpu, `ffplay`, `rembg`, a configured yt-dlp cookies file, or a configured Instaloader session file is reported as a warning when the missing dependency affects only optional behavior.
 
-Doctor also reports local configuration status for image generation, background removal, web fetch and crawl, document parsing, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
+Doctor also reports local configuration status for image generation, video generation, background removal, web fetch and crawl, document parsing, search, news, speech-to-text, text-to-speech, weather, Discord, and Telegram providers without contacting external APIs or printing credential values. Entirely absent optional integrations are warnings. Credential-free Open-Meteo remains available without a warning. A selected provider without required configuration and partial Telegram configuration are failures.
 
 ## Image generation
 
@@ -204,6 +204,45 @@ Provider selection follows explicit `--provider`, configured `BLIP_BACKGROUND_RE
 Local background removal requires the `rembg` executable on `PATH`. Install rembg separately with the CPU, NVIDIA GPU, or ROCm backend appropriate for the machine. Blip exposes rembg's local no-extra-parameter models through `--model`; model selection requires the rembg provider. rembg downloads local ONNX models on first use and owns their storage.
 
 API background removal requires `BLIP_REMOVEBG_API_KEY`. Blip uploads the local image directly to the remove.bg API, requests PNG output, validates the returned bytes, and applies the same exclusive output and atomic replacement behavior as local rembg. remove.bg limits PNG output to 10 megapixels. API response bodies and credentials are never included in errors.
+
+## Video generation
+
+Video generation uses the same Bifrost gateway credential as image generation. Configure `BLIP_BIFROST_API_KEY`; Blip defaults to `https://llm.notpa.id/v1`, writes CLI output to the current working directory unless `BLIP_VIDEO_OUTPUT_DIR` is set, and uses `vertex/veo-3.1-fast` by default.
+
+Generate a four-second landscape MP4:
+
+```bash
+bun run blip video generate "Waves rolling onto a black-sand beach at sunset"
+```
+
+Choose one of the verified Bifrost Veo aliases, a supported duration, and portrait output:
+
+```bash
+bun run blip video generate "Night traffic flowing through a neon city" \
+  --model vertex/veo-3.1-lite \
+  --seconds 8 \
+  --aspect 9:16 \
+  --out city.mp4
+```
+
+Supported aliases are `vertex/veo-3.1`, `vertex/veo-3.1-fast`, and `vertex/veo-3.1-lite`. Bifrost resolves the alias to its configured Vertex deployment. Duration is `4`, `6`, or `8` seconds. Aspect ratio is `16:9` or `9:16`; Blip sends those as `1280x720` and `720x1280` respectively. Provider or virtual-key access may differ by alias, and Blip does not fall back to another model after a failure.
+
+Bifrost video generation is asynchronous. Blip creates one job, polls until it completes or fails, downloads the generated content, validates the MP4 signature, and writes only the completed video. `--force` requires `--out`; otherwise an existing destination is preserved. `--json` prints normalized metadata without video bytes.
+
+The library returns the generated video as a Blob and writes it only when `outputPath` is supplied:
+
+```ts
+const generated = await blip.video.generate({
+  prompt: "Slow aerial drift over a misty pine forest",
+  model: "vertex/veo-3.1-fast",
+  seconds: 4,
+  aspectRatio: "16:9",
+});
+
+await Bun.write("forest.mp4", generated.video);
+```
+
+Text-to-video is the initial surface. Image references, negative prompts, seeds, explicit audio controls, higher resolutions, remixing, and video-to-video generation remain outside the capability until a concrete use case is needed.
 
 ## Audio and video processing
 
@@ -1581,6 +1620,9 @@ BLIP_BIFROST_API_KEY             optional Bifrost gateway credential
 BLIP_IMAGE_OUTPUT_DIR            default image directory, default: current working directory
 BLIP_VERTEX_IMAGE_MODEL          default Vertex Gemini image model
 BLIP_VERTEX_IMAGE_TIMEOUT_MS     positive integer, default: 120000
+BLIP_VIDEO_OUTPUT_DIR            default generated-video directory, default: current working directory
+BLIP_VERTEX_VIDEO_MODEL          default Vertex Veo alias, default: vertex/veo-3.1-fast
+BLIP_VERTEX_VIDEO_TIMEOUT_MS     positive integer total generation timeout, default: 600000
 BLIP_BACKGROUND_REMOVAL_PROVIDER optional default: rembg or removebg
 BLIP_REMOVEBG_API_KEY            optional remove.bg credential
 BLIP_REMOVEBG_TIMEOUT_MS         positive integer, default: 60000
@@ -1673,6 +1715,13 @@ await blip.qr.generate({
 
 const generatedImage = await blip.image.generate({
   prompt: "A small red cabin in a snowy forest",
+  aspectRatio: "16:9",
+});
+
+const generatedVideo = await blip.video.generate({
+  prompt: "Waves rolling onto a black-sand beach at sunset",
+  model: "vertex/veo-3.1-fast",
+  seconds: 4,
   aspectRatio: "16:9",
 });
 

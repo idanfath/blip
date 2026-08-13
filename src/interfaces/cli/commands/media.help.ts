@@ -5,6 +5,11 @@ import {
   mediaThumbnailFormats,
   mediaVideoFormats,
 } from "@src/services/media-processor/index.ts";
+import {
+  vertexVideoModels,
+  videoAspectRatios,
+  videoGenerationSeconds,
+} from "@src/services/video/index.ts";
 
 import type { CliCommandSpec, CliOptionSpec } from "../help/types.ts";
 
@@ -124,6 +129,53 @@ function createRemuxHelp(domain: MediaCommandDomain): CliCommandSpec {
           ],
   };
 }
+
+const generateHelp: CliCommandSpec = {
+  name: "generate",
+  summary: "Generate an MP4 video with Vertex Veo through Bifrost",
+  usage: ["blip video generate <prompt> [options]"],
+  arguments: [{ name: "prompt", description: "Text description of the video" }],
+  options: [
+    {
+      flags: ["--model"],
+      valueName: "model",
+      description: "Select Vertex Veo model alias",
+      choices: vertexVideoModels,
+      defaultValue: "vertex/veo-3.1-fast",
+    },
+    {
+      flags: ["--seconds"],
+      valueName: "seconds",
+      description: "Set generated video duration",
+      choices: videoGenerationSeconds.map(String),
+      defaultValue: "4",
+    },
+    {
+      flags: ["--aspect"],
+      valueName: "ratio",
+      description: "Set generated video aspect ratio",
+      choices: videoAspectRatios,
+      defaultValue: "16:9",
+    },
+    ...outputOptions,
+    {
+      flags: ["--json"],
+      description: "Print normalized generation metadata as JSON",
+    },
+  ],
+  notes: [
+    "Generation is asynchronous; Blip waits for completion and downloads one MP4.",
+    "Bifrost resolves the Veo aliases to the configured Vertex deployment.",
+    "Without --out, output uses BLIP_VIDEO_OUTPUT_DIR or the current working directory.",
+  ],
+  examples: [
+    { command: 'blip video generate "Waves at sunset"' },
+    {
+      command:
+        'blip video generate "Vertical city timelapse" --aspect 9:16 --seconds 6',
+    },
+  ],
+};
 
 const compressHelp: CliCommandSpec = {
   name: "compress",
@@ -349,10 +401,11 @@ export const audioHelp: CliCommandSpec = {
 
 export const videoHelp: CliCommandSpec = {
   name: "video",
-  summary: "Inspect and transform video with FFmpeg",
+  summary: "Generate video with Veo or inspect and transform it with FFmpeg",
   usage: ["blip video <operation> [options]"],
   runnable: false,
   subcommands: [
+    generateHelp,
     createInspectHelp("video"),
     createConvertHelp("video"),
     compressHelp,

@@ -1,4 +1,5 @@
 import { createBlip } from "@src/bootstrap.ts";
+import { createAppConfig } from "@src/config/index.ts";
 import {
   mediaAudioFormats,
   mediaCompressionLevels,
@@ -13,6 +14,16 @@ import {
   type MediaThumbnailFormat,
   type MediaVideoFormat,
 } from "@src/services/media-processor/index.ts";
+import {
+  vertexVideoModels,
+  videoAspectRatios,
+  videoGenerationSeconds,
+  type GenerateVideoResult,
+  type VertexVideoModel,
+  type VideoAspectRatio,
+  type VideoGenerationSeconds,
+} from "@src/services/video/index.ts";
+import { resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
 
@@ -22,6 +33,17 @@ type ParsedDestination = {
   outputPath?: string;
   overwrite: boolean;
   replace: boolean;
+};
+
+export type ParsedGenerateVideoCommand = {
+  operation: "generate";
+  prompt: string;
+  model?: VertexVideoModel;
+  seconds: VideoGenerationSeconds;
+  aspectRatio: VideoAspectRatio;
+  outputPath?: string;
+  overwrite: boolean;
+  json: boolean;
 };
 
 export type ParsedInspectMediaCommand = {
@@ -89,6 +111,7 @@ export type ParsedRotateMediaCommand = ParsedDestination & {
 };
 
 export type ParsedMediaCommand =
+  | ParsedGenerateVideoCommand
   | ParsedInspectMediaCommand
   | ParsedConvertMediaCommand
   | ParsedCompressMediaCommand
@@ -112,6 +135,32 @@ async function runMedia(
   args: readonly string[],
 ): Promise<number> {
   const parsed = parseMediaCommand(domain, args);
+
+  if (parsed.operation === "generate") {
+    const config = createAppConfig();
+    const outputPath =
+      parsed.outputPath ?? createDefaultVideoOutputPath(config.video.outputDir);
+    const result = await createBlip(config).video.generate({
+      prompt: parsed.prompt,
+      model: parsed.model,
+      seconds: parsed.seconds,
+      aspectRatio: parsed.aspectRatio,
+      outputPath,
+      overwrite: parsed.overwrite,
+    });
+
+    if (!result.outputPath) {
+      throw new Error("video command did not produce an output file");
+    }
+
+    process.stdout.write(
+      parsed.json
+        ? formatVideoGenerationJson(result)
+        : `${result.outputPath}\n`,
+    );
+    return 0;
+  }
+
   const mediaProcessor = createBlip().mediaProcessor;
 
   if (parsed.operation === "inspect") {
@@ -223,6 +272,11 @@ function parseMediaCommand(
   const operationArgs = args.slice(1);
 
   switch (operation) {
+    case "generate":
+      if (domain === "video") {
+        return parseGenerateVideo(operationArgs);
+      }
+      break;
     case "inspect":
       return parseInspect(domain, operationArgs);
     case "convert":
@@ -268,6 +322,30 @@ function parseMediaCommand(
   throw new CliUsageError(`unknown ${domain} operation: ${operation}`);
 }
 
+export function formatVideoGenerationJson(result: GenerateVideoResult): string {
+  return `${JSON.stringify(
+    {
+      provider: result.provider,
+      model: result.model,
+      prompt: result.prompt,
+      seconds: result.seconds,
+      aspectRatio: result.aspectRatio,
+      contentType: result.contentType,
+      outputPath: result.outputPath,
+      durationMs: result.durationMs,
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+export function createDefaultVideoOutputPath(
+  outputDir: string,
+  now: number = Date.now(),
+): string {
+  return resolve(outputDir, `video-${now}.mp4`);
+}
+
 export function formatMediaInspectionJson(result: InspectMediaResult): string {
   return `${JSON.stringify(result, null, 2)}\n`;
 }
@@ -289,6 +367,61 @@ export function formatMediaInspection(result: InspectMediaResult): string {
   }
 
   return `${lines.join("\n")}\n`;
+}
+
+function parseGenerateVideo(
+  args: readonly string[],
+): ParsedGenerateVideoCommand {
+  const prompt = args[0]?.trim();
+  if (!prompt || prompt.startsWith("-")) {
+    throw new CliUsageError("video generation prompt is required");
+  }
+
+  let model: VertexVideoModel | undefined;
+  let seconds: VideoGenerationSeconds = 4;
+  let aspectRatio: VideoAspectRatio = "16:9";
+  let outputPath: string | undefined;
+  let overwrite = false;
+  let json = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--model") {
+      model = readVertexVideoModel(readOptionValue(args, ++index, option));
+    } else if (option === "--seconds") {
+      seconds = readVideoGenerationSeconds(
+        readOptionValue(args, ++index, option),
+      );
+    } else if (option === "--aspect") {
+      aspectRatio = readVideoAspectRatio(
+        readOptionValue(args, ++index, option),
+      );
+    } else if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+    } else if (option === "--force") {
+      overwrite = true;
+    } else if (option === "--json") {
+      json = true;
+    } else {
+      throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  if (overwrite && outputPath === undefined) {
+    throw new CliUsageError("--force requires --out");
+  }
+
+  return {
+    operation: "generate",
+    prompt,
+    model,
+    seconds,
+    aspectRatio,
+    outputPath,
+    overwrite,
+    json,
+  };
 }
 
 function parseInspect(
@@ -636,6 +769,7 @@ function readFormat(
 function operationsForDomain(domain: MediaCommandDomain): readonly string[] {
   return domain === "video"
     ? [
+        "generate",
         "inspect",
         "convert",
         "compress",
@@ -647,6 +781,37 @@ function operationsForDomain(domain: MediaCommandDomain): readonly string[] {
         "rotate",
       ]
     : ["inspect", "convert", "remux"];
+}
+
+function readVertexVideoModel(value: string): VertexVideoModel {
+  if ((vertexVideoModels as readonly string[]).includes(value)) {
+    return value as VertexVideoModel;
+  }
+  throw new CliUsageError(
+    `--model must be one of: ${vertexVideoModels.join(", ")}`,
+  );
+}
+
+function readVideoGenerationSeconds(value: string): VideoGenerationSeconds {
+  const seconds = Number(value);
+  if (
+    /^\d+$/.test(value) &&
+    (videoGenerationSeconds as readonly number[]).includes(seconds)
+  ) {
+    return seconds as VideoGenerationSeconds;
+  }
+  throw new CliUsageError(
+    `--seconds must be one of: ${videoGenerationSeconds.join(", ")}`,
+  );
+}
+
+function readVideoAspectRatio(value: string): VideoAspectRatio {
+  if ((videoAspectRatios as readonly string[]).includes(value)) {
+    return value as VideoAspectRatio;
+  }
+  throw new CliUsageError(
+    `--aspect must be one of: ${videoAspectRatios.join(", ")}`,
+  );
 }
 
 function readEvenPositiveInteger(value: string, option: string): number {

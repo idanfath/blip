@@ -175,6 +175,11 @@ describe("renderHelp", () => {
   });
 
   test("renders separate audio and video command surfaces", () => {
+    const videoGenerate = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "video",
+      "generate",
+    ]);
     const videoConvert = resolveHelpRequest(rootCommandSpec, [
       "help",
       "video",
@@ -212,6 +217,7 @@ describe("renderHelp", () => {
       "video",
       "rotate",
     ]);
+    const videoGenerateOutput = renderHelp(videoGenerate!.command);
     const videoConvertOutput = renderHelp(videoConvert!.command);
     const audioConvertOutput = renderHelp(audioConvert!.command);
     const compressOutput = renderHelp(compress!.command);
@@ -222,6 +228,13 @@ describe("renderHelp", () => {
     const cropOutput = renderHelp(crop!.command);
     const rotateOutput = renderHelp(rotate!.command);
 
+    expect(videoGenerateOutput).toContain("blip video generate <prompt>");
+    expect(videoGenerateOutput).toContain("vertex/veo-3.1");
+    expect(videoGenerateOutput).toContain("vertex/veo-3.1-fast");
+    expect(videoGenerateOutput).toContain("vertex/veo-3.1-lite");
+    expect(videoGenerateOutput).toContain("4, 6, 8");
+    expect(videoGenerateOutput).toContain("16:9, 9:16");
+    expect(videoGenerateOutput).toContain("Default: vertex/veo-3.1-fast");
     expect(videoConvertOutput).toContain("mp4, webm");
     expect(videoConvertOutput).toContain("H.264/AAC");
     expect(videoConvertOutput).not.toContain("mp3");

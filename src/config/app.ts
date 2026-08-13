@@ -79,6 +79,10 @@ import {
   type GoogleWebTranslationConfig,
 } from "@src/services/translation/index.ts";
 import {
+  defaultVideoConfig,
+  type VideoConfig,
+} from "@src/services/video/index.ts";
+import {
   defaultOpenMeteoConfig,
   defaultWeatherCacheTtlMs,
   defaultWeatherApiConfig,
@@ -110,6 +114,7 @@ export type AppConfig = {
   speechToText: SpeechToTextConfig;
   textToSpeech: TextToSpeechConfig;
   translation: GoogleWebTranslationConfig;
+  video: VideoConfig;
   weather: WeatherConfig;
 };
 
@@ -165,6 +170,18 @@ export function createAppConfig(environment?: Environment): AppConfig {
           parsed.vertexImageModel ?? defaultImageConfig.vertex.defaultModel,
         timeoutMs:
           parsed.vertexImageTimeoutMs ?? defaultImageConfig.vertex.timeoutMs,
+      },
+    },
+    video: {
+      outputDir: parsed.videoOutputDir ?? defaultVideoConfig.outputDir,
+      vertex: {
+        ...defaultVideoConfig.vertex,
+        apiKey: parsed.bifrostApiKey,
+        baseUrl: parsed.bifrostBaseUrl ?? defaultVideoConfig.vertex.baseUrl,
+        defaultModel:
+          parsed.vertexVideoModel ?? defaultVideoConfig.vertex.defaultModel,
+        timeoutMs:
+          parsed.vertexVideoTimeoutMs ?? defaultVideoConfig.vertex.timeoutMs,
       },
     },
     mediaDownloader: {

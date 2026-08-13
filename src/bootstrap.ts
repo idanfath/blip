@@ -63,6 +63,7 @@ import {
   TextToSpeechService,
 } from "@src/services/text-to-speech/index.ts";
 import { GoogleWebTranslationProvider } from "@src/services/translation/index.ts";
+import { VertexVideoProvider } from "@src/services/video/index.ts";
 import {
   OpenMeteoProvider,
   WeatherApiProvider,
@@ -142,6 +143,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     { cache },
   );
   const translation = new GoogleWebTranslationProvider(config.translation);
+  const video = new VertexVideoProvider(config.video.vertex);
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
@@ -186,6 +188,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     ),
     textToSpeech,
     translation,
+    video,
     weather: new WeatherService(
       openMeteo,
       weatherApi,

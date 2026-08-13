@@ -17,6 +17,7 @@ import type { MarkItDownDiagnostic } from "@src/services/parser/index.ts";
 export type CredentialDiagnostic = {
   name:
     | "image"
+    | "video"
     | "background-removal"
     | "fetch"
     | "parser"
@@ -94,6 +95,7 @@ export async function runDoctor(): Promise<number> {
 export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
   return [
     diagnoseImageCredentials(config),
+    diagnoseVideoCredentials(config),
     diagnoseBackgroundRemovalCredentials(config),
     diagnoseFetchCredentials(config),
     diagnoseParserCredentials(config),
@@ -160,6 +162,27 @@ function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {
   }
 
   return { name: "image", status: "ok", details };
+}
+
+function diagnoseVideoCredentials(config: AppConfig): CredentialDiagnostic {
+  const configured = Boolean(config.video.vertex.apiKey?.trim());
+  const details = [
+    `Bifrost key: ${formatConfigured(configured)}`,
+    "Bifrost base URL: configured",
+    `default model: ${config.video.vertex.defaultModel}`,
+    "output directory: configured",
+  ];
+
+  if (!configured) {
+    return {
+      name: "video",
+      status: "warning",
+      details,
+      message: "Bifrost video generation is not configured",
+    };
+  }
+
+  return { name: "video", status: "ok", details };
 }
 
 function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {

@@ -39,6 +39,10 @@ import {
   type TextToSpeechProvider,
 } from "@src/services/text-to-speech/index.ts";
 import {
+  validateVertexVideoModel,
+  type VertexVideoModel,
+} from "@src/services/video/index.ts";
+import {
   weatherProviders,
   type WeatherProvider,
 } from "@src/services/weather/index.ts";
@@ -127,6 +131,9 @@ export type ParsedEnvironment = {
   textToSpeechModelCacheTtlMs?: number;
   vertexImageModel?: VertexImageModel;
   vertexImageTimeoutMs?: number;
+  vertexVideoModel?: VertexVideoModel;
+  vertexVideoTimeoutMs?: number;
+  videoOutputDir?: string;
   ytDlpBinary?: string;
   ytDlpCookiesFile?: string;
   ytDlpTimeoutMs?: number;
@@ -362,6 +369,14 @@ export function readEnvironment(
       environment.BLIP_VERTEX_IMAGE_TIMEOUT_MS,
       "BLIP_VERTEX_IMAGE_TIMEOUT_MS",
     ),
+    vertexVideoModel: readOptionalVertexVideoModel(
+      environment.BLIP_VERTEX_VIDEO_MODEL,
+    ),
+    vertexVideoTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_VERTEX_VIDEO_TIMEOUT_MS,
+      "BLIP_VERTEX_VIDEO_TIMEOUT_MS",
+    ),
+    videoOutputDir: readOptionalString(environment.BLIP_VIDEO_OUTPUT_DIR),
     weatherLocation: readOptionalString(environment.BLIP_WEATHER_LOCATION),
     weatherProvider: readOptionalWeatherProvider(
       environment.BLIP_WEATHER_PROVIDER,
@@ -410,6 +425,15 @@ function readOptionalVertexImageModel(
   return normalized === undefined
     ? undefined
     : validateVertexImageModel(normalized);
+}
+
+function readOptionalVertexVideoModel(
+  value: string | undefined,
+): VertexVideoModel | undefined {
+  const normalized = readOptionalString(value);
+  return normalized === undefined
+    ? undefined
+    : validateVertexVideoModel(normalized);
 }
 
 function readOptionalNewsCode(

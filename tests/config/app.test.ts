@@ -124,6 +124,26 @@ describe("createAppConfig", () => {
     });
   });
 
+  test("loads video generation configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_BIFROST_API_KEY: " bifrost-secret ",
+      BLIP_BIFROST_BASE_URL: " https://example.com/v1/ ",
+      BLIP_VIDEO_OUTPUT_DIR: " storage/generated-videos ",
+      BLIP_VERTEX_VIDEO_MODEL: " vertex/veo-3.1 ",
+      BLIP_VERTEX_VIDEO_TIMEOUT_MS: "420000",
+    });
+
+    expect(config.video).toEqual({
+      outputDir: "storage/generated-videos",
+      vertex: {
+        apiKey: "bifrost-secret",
+        baseUrl: "https://example.com/v1",
+        defaultModel: "vertex/veo-3.1",
+        timeoutMs: 420000,
+      },
+    });
+  });
+
   test("loads background removal provider configuration", () => {
     const config = createAppConfig({
       BLIP_BACKGROUND_REMOVAL_PROVIDER: " removebg ",
@@ -513,6 +533,15 @@ describe("createAppConfig", () => {
     expect(() =>
       createAppConfig({ BLIP_VERTEX_IMAGE_MODEL: "vertex/unknown" }),
     ).toThrow("Vertex image model must be one of");
+  });
+
+  test("rejects invalid video generation configuration", () => {
+    expect(() =>
+      createAppConfig({ BLIP_VERTEX_VIDEO_MODEL: "vertex/veo-unknown" }),
+    ).toThrow("Vertex video model must be one of");
+    expect(() =>
+      createAppConfig({ BLIP_VERTEX_VIDEO_TIMEOUT_MS: "0" }),
+    ).toThrow("BLIP_VERTEX_VIDEO_TIMEOUT_MS must be a positive integer");
   });
 
   test("rejects invalid news cache configuration", () => {

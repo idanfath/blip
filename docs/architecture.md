@@ -194,6 +194,7 @@ behavior belongs in the README.
 | Document processing | `DocumentProcessorService` with Ghostscript PDF compression/rendering and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
 | Document parsing | `ParserService` with LlamaParse, local MarkItDown, and Baidu AiStudio PaddleOCR providers |
 | Image generation | Direct `VertexImageProvider` |
+| Video generation | Direct `VertexVideoProvider` through Bifrost's asynchronous video API |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
 | Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, FFmpeg audio/video processing, rembg, and remove.bg |
 | News | `NewsService` with GNews, Currents, and NewsData |
@@ -209,6 +210,12 @@ behavior belongs in the README.
 
 Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
+
+Video generation is intentionally separate from media processing. `VertexVideoProvider`
+owns Bifrost job creation, status polling, MP4 download validation, and safe output
+writes. The public `video` CLI namespace routes `generate` directly to this provider
+while inspection and transforms continue through `MediaProcessorService` and FFmpeg.
+Bifrost resolves the supported Veo aliases; Blip performs no model fallback.
 
 Document processing is intentionally separate from media processing. PDF
 compression and page rendering route directly to Ghostscript. Inspection,
