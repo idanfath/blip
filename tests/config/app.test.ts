@@ -214,7 +214,7 @@ describe("createAppConfig", () => {
       BLIP_LLAMA_CLOUD_API_KEY: " llama-secret ",
       BLIP_MARKITDOWN_BINARY: " md-local ",
       BLIP_MARKITDOWN_TIMEOUT_MS: "60000",
-      BLIP_PADDLEOCR_ACCESS_TOKEN: " paddle-secret ",
+      BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: " paddle-secret ",
       BLIP_PADDLEOCR_MODEL: " PP-StructureV3 ",
       BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS: "10000",
       BLIP_PADDLEOCR_JOB_TIMEOUT_MS: "20000",

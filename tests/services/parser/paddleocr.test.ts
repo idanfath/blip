@@ -176,6 +176,30 @@ describe("PaddleOcrProvider", () => {
     expect(message).not.toContain("internal details");
   });
 
+  test("reports numeric provider errors without exposing response details", async () => {
+    const inputPath = await fixture();
+    const provider = new PaddleOcrProvider(
+      { accessToken: "private-token" },
+      {
+        fetchFn: async () =>
+          Response.json(
+            { code: 10010, msg: "private queue detail" },
+            { status: 400 },
+          ),
+      },
+    );
+
+    let message = "";
+    try {
+      await provider.parse({ inputPath });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain("status 400 and code 10010");
+    expect(message).not.toContain("private queue detail");
+    expect(message).not.toContain("private-token");
+  });
+
   test("honors caller cancellation before network access", async () => {
     const inputPath = await fixture();
     const controller = new AbortController();

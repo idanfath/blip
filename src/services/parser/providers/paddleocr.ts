@@ -383,13 +383,16 @@ export class PaddleOcrProvider {
       throw new Error(`PaddleOCR ${operation} request failed`);
     }
 
+    const bytes = await readBoundedBytes(response, limit, operation);
+
     if (!response.ok) {
+      const code = readProviderErrorCode(bytes);
       throw new Error(
-        `PaddleOCR ${operation} failed with status ${response.status}`,
+        `PaddleOCR ${operation} failed with status ${response.status}${code === undefined ? "" : ` and code ${code}`}`,
       );
     }
 
-    return readBoundedBytes(response, limit, operation);
+    return bytes;
   }
 }
 
@@ -611,6 +614,17 @@ function normalizeBaseUrl(value: string): string {
 
 function authorizationHeaders(accessToken: string): Record<string, string> {
   return { Authorization: `Bearer ${accessToken}` };
+}
+
+function readProviderErrorCode(bytes: Uint8Array): number | undefined {
+  try {
+    const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return isRecord(payload) && Number.isSafeInteger(payload.code)
+      ? (payload.code as number)
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

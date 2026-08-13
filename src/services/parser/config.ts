@@ -51,7 +51,7 @@ export const defaultMarkItDownConfig: MarkItDownConfig = {
 
 export const defaultPaddleOcrConfig: PaddleOcrConfig = {
   baseUrl: "https://paddleocr.aistudio-app.com",
-  requestTimeoutMs: 30_000,
+  requestTimeoutMs: 120_000,
   jobTimeoutMs: 30 * 60 * 1000,
   pollIntervalMs: 5000,
   defaultModel: "PaddleOCR-VL-1.5",

@@ -572,7 +572,7 @@ Configure PaddleOCR with an AiStudio access token and optionally choose its
 default model:
 
 ```env
-BLIP_PADDLEOCR_ACCESS_TOKEN=...
+BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN=...
 BLIP_PADDLEOCR_MODEL=PaddleOCR-VL-1.5
 ```
 
@@ -1600,9 +1600,9 @@ BLIP_PARSER_PROVIDER             optional parser default: llamaparse, markitdown
 BLIP_LLAMA_CLOUD_API_KEY         optional Llama Cloud credential for LlamaParse
 BLIP_MARKITDOWN_BINARY           executable name or path, default: markitdown
 BLIP_MARKITDOWN_TIMEOUT_MS       positive integer, default: 300000
-BLIP_PADDLEOCR_ACCESS_TOKEN      optional Baidu AiStudio PaddleOCR token
+BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN optional Baidu AiStudio access token
 BLIP_PADDLEOCR_MODEL             optional default model, default: PaddleOCR-VL-1.5
-BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS positive integer, default: 30000
+BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS positive integer, default: 120000
 BLIP_PADDLEOCR_JOB_TIMEOUT_MS    positive integer, default: 1800000
 BLIP_PADDLEOCR_POLL_INTERVAL_MS  positive integer, default: 5000
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa

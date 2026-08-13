@@ -101,7 +101,7 @@ export type ParsedEnvironment = {
   newsDataApiKey?: string;
   newsDataTimeoutMs?: number;
   parserProvider?: ParserProvider;
-  paddleOcrAccessToken?: string;
+  baiduAiStudioAccessToken?: string;
   paddleOcrJobTimeoutMs?: number;
   paddleOcrModel?: PaddleOcrModel;
   paddleOcrPollIntervalMs?: number;
@@ -288,8 +288,8 @@ export function readEnvironment(
     parserProvider: readOptionalParserProvider(
       environment.BLIP_PARSER_PROVIDER,
     ),
-    paddleOcrAccessToken: readOptionalString(
-      environment.BLIP_PADDLEOCR_ACCESS_TOKEN,
+    baiduAiStudioAccessToken: readOptionalString(
+      environment.BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN,
     ),
     paddleOcrJobTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_PADDLEOCR_JOB_TIMEOUT_MS,

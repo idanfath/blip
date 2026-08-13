@@ -330,7 +330,7 @@ describe("diagnoseCredentials", () => {
     const configured = diagnoseCredentials(
       createAppConfig({
         BLIP_PARSER_PROVIDER: "paddleocr",
-        BLIP_PADDLEOCR_ACCESS_TOKEN: token,
+        BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: token,
       }),
     );
 

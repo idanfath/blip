@@ -265,7 +265,7 @@ export function createAppConfig(environment?: Environment): AppConfig {
       },
       paddleocr: {
         ...defaultPaddleOcrConfig,
-        accessToken: parsed.paddleOcrAccessToken,
+        accessToken: parsed.baiduAiStudioAccessToken,
         defaultModel:
           parsed.paddleOcrModel ?? defaultPaddleOcrConfig.defaultModel,
         requestTimeoutMs:
