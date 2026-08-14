@@ -116,6 +116,7 @@ describe("renderHelp", () => {
     expect(output).toContain("image");
     expect(output).toContain("map");
     expect(output).toContain("news");
+    expect(output).toContain("office");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
     expect(output).toContain("translate");
@@ -123,6 +124,21 @@ describe("renderHelp", () => {
     expect(output).toContain("video");
     expect(output).toContain("weather");
     expect(output).toContain("blip help [command [topic]]");
+  });
+
+  test("renders office conversion controls", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "office",
+      "convert",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("blip office convert <file> --to pdf");
+    expect(output).toContain("docx, pptx, xlsx");
+    expect(output).toContain("LibreOffice");
+    expect(output).toContain("--out <path>");
+    expect(output).toContain("--force");
   });
 
   test("renders fetch, crawl, and map controls", () => {

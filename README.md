@@ -16,6 +16,7 @@ rules, and contributor design guidance, read
 - [`Instaloader`](https://instaloader.github.io/) for Instagram images, videos, and carousel posts
 - `ffmpeg` and `ffprobe` for audio/video inspection, conversion, compression, editing, and yt-dlp post-processing
 - Ghostscript (`gs`) for PDF compression and page rendering
+- [LibreOffice](https://www.libreoffice.org/) is optional for DOCX, PPTX, and XLSX conversion to PDF
 - [`pdfcpu`](https://pdfcpu.io/) for PDF inspection, validation, metadata, page editing, image-to-PDF creation, merge, split, and rotation
 - `ffplay` is optional for `blip speak --play`
 - [`rembg`](https://github.com/danielgatis/rembg) is optional for `blip image rmbg`
@@ -582,7 +583,36 @@ await blip.documentProcessor.rotate({
 });
 ```
 
-Office-document conversion, OCR, forms, annotations, encryption, signing, watermarking, and the rest of pdfcpu's command surface remain outside this capability for now.
+OCR, forms, annotations, encryption, signing, watermarking, and the rest of
+pdfcpu's command surface remain outside this capability for now.
+
+## Office conversion
+
+Convert one DOCX, PPTX, or XLSX file to PDF with local LibreOffice:
+
+```bash
+bun run blip office convert report.docx --to pdf
+bun run blip office convert slides.pptx --to pdf --out deck.pdf
+bun run blip office convert budget.xlsx --to pdf --out budget.pdf --force
+```
+
+Without `--out`, output is written beside the source as `<source-name>.pdf`.
+Existing outputs are preserved. `--force` requires an explicit `--out`; source
+office files are never replaced. LibreOffice runs headlessly with a fresh
+temporary user profile for each conversion, so active desktop LibreOffice
+sessions and concurrent Blip conversions do not share profile locks or settings.
+Blip validates the produced PDF before atomically committing it and cleans all
+temporary profile and conversion files after success or failure. There is no
+provider flag or fallback.
+
+The same operation is available through TypeScript:
+
+```ts
+await blip.documentProcessor.convertOfficeToPdf({
+  inputPath: "report.docx",
+  outputPath: "report.pdf",
+});
+```
 
 ## Document parsing
 
@@ -1606,6 +1636,8 @@ BLIP_FFPROBE_BINARY              executable name or path, default: ffprobe
 BLIP_FFMPEG_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_GHOSTSCRIPT_BINARY          executable name or path, default: gs
 BLIP_GHOSTSCRIPT_TIMEOUT_MS      positive integer, default: 1800000
+BLIP_LIBREOFFICE_BINARY          executable name or path, default: libreoffice
+BLIP_LIBREOFFICE_TIMEOUT_MS      positive integer, default: 300000
 BLIP_PDFCPU_BINARY               executable name or path, default: pdfcpu
 BLIP_PDFCPU_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily

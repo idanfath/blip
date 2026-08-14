@@ -8,8 +8,14 @@ export type PdfcpuConfig = {
   timeoutMs: number;
 };
 
+export type LibreOfficeConfig = {
+  binary: string;
+  timeoutMs: number;
+};
+
 export type DocumentProcessorConfig = {
   ghostscript: GhostscriptConfig;
+  libreoffice: LibreOfficeConfig;
   pdfcpu: PdfcpuConfig;
 };
 
@@ -21,4 +27,9 @@ export const defaultGhostscriptConfig: GhostscriptConfig = {
 export const defaultPdfcpuConfig: PdfcpuConfig = {
   binary: "pdfcpu",
   timeoutMs: 30 * 60 * 1000,
+};
+
+export const defaultLibreOfficeConfig: LibreOfficeConfig = {
+  binary: "libreoffice",
+  timeoutMs: 5 * 60 * 1000,
 };

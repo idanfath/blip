@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { LibreOfficeProvider } from "@src/services/document-processor/index.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
+
+const directories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    directories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
+  );
+});
+
+describe("LibreOfficeProvider", () => {
+  test("converts through an isolated profile and commits a validated PDF", async () => {
+    const directory = await createTempDirectory();
+    const inputPath = join(directory, "quarterly report.docx");
+    await Bun.write(inputPath, "office fixture");
+    let capturedArgs: readonly string[] = [];
+    const provider = new LibreOfficeProvider(
+      { binary: "custom-libreoffice", timeoutMs: 1234 },
+      {
+        which: () => "/bin/custom-libreoffice",
+        async runProcess(command, args) {
+          expect(command).toBe("/bin/custom-libreoffice");
+          capturedArgs = args;
+          const outputIndex = args.indexOf("--outdir");
+          expect(outputIndex).toBeGreaterThan(-1);
+          await Bun.write(
+            join(args[outputIndex + 1]!, "quarterly report.pdf"),
+            "%PDF-1.7\n%%EOF\n",
+          );
+          return processResult(command, args);
+        },
+      },
+    );
+
+    const result = await provider.convertToPdf({ inputPath });
+
+    expect(result).toMatchObject({
+      provider: "libreoffice",
+      operation: "convert",
+      inputPath,
+      inputFormat: "docx",
+      outputPath: join(directory, "quarterly report.pdf"),
+      format: "pdf",
+    });
+    expect(await Bun.file(result.outputPath).text()).toStartWith("%PDF-");
+    expect(capturedArgs).toContain("--headless");
+    expect(capturedArgs).toContain("--convert-to");
+    expect(capturedArgs).toContain("pdf");
+    expect(
+      capturedArgs.some((arg) =>
+        arg.startsWith("-env:UserInstallation=file://"),
+      ),
+    ).toBe(true);
+    expect(capturedArgs.at(-1)).toBe(inputPath);
+  });
+
+  test("rejects unsupported inputs and unsafe overwrite before spawning", async () => {
+    const directory = await createTempDirectory();
+    const inputPath = join(directory, "notes.txt");
+    await Bun.write(inputPath, "notes");
+    let calls = 0;
+    const provider = new LibreOfficeProvider(
+      {},
+      {
+        which: () => "/bin/libreoffice",
+        async runProcess(command, args) {
+          calls += 1;
+          return processResult(command, args);
+        },
+      },
+    );
+
+    await expect(provider.convertToPdf({ inputPath })).rejects.toThrow(
+      "office input must use one of: docx, pptx, xlsx",
+    );
+    const validPath = join(directory, "report.docx");
+    await Bun.write(validPath, "office fixture");
+    await expect(
+      provider.convertToPdf({ inputPath: validPath, overwrite: true }),
+    ).rejects.toThrow("office overwrite requires an explicit output path");
+    expect(calls).toBe(0);
+  });
+
+  test("diagnoses the configured LibreOffice binary", async () => {
+    const provider = new LibreOfficeProvider(
+      { binary: "custom-libreoffice" },
+      {
+        which: () => "/usr/bin/libreoffice",
+        async runProcess(command, args) {
+          return {
+            ...processResult(command, args),
+            stdout: "LibreOffice 26.2.5.2\n",
+          };
+        },
+      },
+    );
+
+    await expect(provider.diagnose()).resolves.toEqual({
+      name: "libreoffice",
+      ok: true,
+      configuredBinary: "custom-libreoffice",
+      resolvedPath: "/usr/bin/libreoffice",
+      version: "LibreOffice 26.2.5.2",
+    });
+  });
+});
+
+async function createTempDirectory(): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "blip-libreoffice-test-"));
+  directories.push(directory);
+  return directory;
+}
+
+function processResult(
+  command: string,
+  args: readonly string[],
+): ProcessResult {
+  return {
+    command,
+    args,
+    exitCode: 0,
+    stdout: "",
+    stderr: "",
+    durationMs: 1,
+    timedOut: false,
+  };
+}

@@ -5,6 +5,7 @@ import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import {
   DocumentProcessorService,
   GhostscriptProvider,
+  LibreOfficeProvider,
   PdfcpuProvider,
 } from "@src/services/document-processor/index.ts";
 import {
@@ -77,8 +78,15 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const ghostscript = new GhostscriptProvider(
     config.documentProcessor.ghostscript,
   );
+  const libreoffice = new LibreOfficeProvider(
+    config.documentProcessor.libreoffice,
+  );
   const pdfcpu = new PdfcpuProvider(config.documentProcessor.pdfcpu);
-  const documentProcessor = new DocumentProcessorService(ghostscript, pdfcpu);
+  const documentProcessor = new DocumentProcessorService(
+    ghostscript,
+    libreoffice,
+    pdfcpu,
+  );
   const exaFetch = new ExaFetchProvider(config.fetch.exa);
   const tavilyFetch = new TavilyFetchProvider(config.fetch.tavily);
   const image = new VertexImageProvider(config.image.vertex);

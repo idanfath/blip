@@ -13,6 +13,9 @@ export type PdfRenderFormat = (typeof pdfRenderFormats)[number];
 export const pdfValidationModes = ["relaxed", "strict"] as const;
 export type PdfValidationMode = (typeof pdfValidationModes)[number];
 
+export const officeDocumentFormats = ["docx", "pptx", "xlsx"] as const;
+export type OfficeDocumentFormat = (typeof officeDocumentFormats)[number];
+
 export type DocumentTransformDestination = {
   outputPath?: string;
   overwrite?: boolean;
@@ -22,6 +25,12 @@ export type DocumentTransformDestination = {
 export type CompressPdfRequest = DocumentTransformDestination & {
   inputPath: string;
   level?: DocumentCompressionLevel;
+};
+
+export type ConvertOfficeDocumentRequest = {
+  inputPath: string;
+  outputPath?: string;
+  overwrite?: boolean;
 };
 
 export type RenderPdfRequest = {
@@ -110,6 +119,17 @@ export type CompressPdfResult = {
   outputPath: string;
   level: DocumentCompressionLevel;
   inputSizeBytes: number;
+  sizeBytes: number;
+  durationMs: number;
+};
+
+export type ConvertOfficeDocumentResult = {
+  provider: "libreoffice";
+  operation: "convert";
+  inputPath: string;
+  inputFormat: OfficeDocumentFormat;
+  outputPath: string;
+  format: "pdf";
   sizeBytes: number;
   durationMs: number;
 };
@@ -224,7 +244,7 @@ export type RotatePdfResult = {
 };
 
 export type DocumentToolDiagnostic = {
-  name: "ghostscript" | "pdfcpu";
+  name: "ghostscript" | "libreoffice" | "pdfcpu";
   ok: boolean;
   configuredBinary: string;
   resolvedPath?: string;

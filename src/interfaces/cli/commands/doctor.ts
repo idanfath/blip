@@ -42,6 +42,7 @@ export async function runDoctor(): Promise<number> {
     instaloader,
     audioPlayer,
     ghostscript,
+    libreoffice,
     pdfcpu,
     rembg,
     libheif,
@@ -53,6 +54,7 @@ export async function runDoctor(): Promise<number> {
     blip.mediaDownloader.instaloader.diagnose(),
     blip.audioPlayer.diagnose(),
     blip.documentProcessor.ghostscript.diagnose(),
+    blip.documentProcessor.libreoffice.diagnose(),
     blip.documentProcessor.pdfcpu.diagnose(),
     blip.mediaProcessor.rembg.diagnose(),
     blip.mediaProcessor.libheif.diagnose(),
@@ -68,6 +70,7 @@ export async function runDoctor(): Promise<number> {
 
   printDependencyDiagnostic(audioPlayer, true);
   printDependencyDiagnostic(ghostscript, true);
+  printDependencyDiagnostic(libreoffice, true);
   printDependencyDiagnostic(pdfcpu, true);
   printDependencyDiagnostic(rembg, true);
   for (const diagnostic of libheif) {

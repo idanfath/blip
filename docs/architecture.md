@@ -191,7 +191,7 @@ behavior belongs in the README.
 | Capability | Composition |
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
-| Document processing | `DocumentProcessorService` with Ghostscript PDF compression/rendering and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
+| Document processing | `DocumentProcessorService` with LibreOffice office-to-PDF conversion, Ghostscript PDF compression/rendering, and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
 | Document parsing | `ParserService` with LlamaParse and local MarkItDown providers |
 | Image generation | Direct `VertexImageProvider` |
 | Video generation | Direct `VertexVideoProvider` through Bifrost's asynchronous video API |
@@ -218,22 +218,23 @@ while inspection and transforms continue through `MediaProcessorService` and FFm
 Bifrost resolves the supported Veo aliases; Blip performs no model fallback.
 
 Document processing is intentionally separate from media processing. PDF
-compression and page rendering route directly to Ghostscript. Inspection,
-validation, metadata edits, selected-page extract, page removal and reordering,
-image-to-PDF creation, merge, fixed-span split, and page rotation route directly
-to pdfcpu. The operation determines the provider, so there is no provider
-selector or fallback. Mutating providers use structured subprocess arguments,
-write through temporary files or directories, validate produced outputs, and
-commit only after successful processing. Rendering signature-validates each
-PNG or JPEG before the temporary directory is committed. Metadata mutation
-operates on a temporary PDF copy; keyword replacement and metadata removal may
-require several deterministic pdfcpu commands before commit. Image-to-PDF input
-may contain explicit supported images or non-recursive directories; directory
-contents are naturally sorted before provider execution. pdfcpu runs with its
-user configuration disabled and offline mode enabled so application behavior
-does not depend on machine-local pdfcpu configuration or remote resources.
-Office document conversion remains outside the capability until a concrete
-provider and use case are selected.
+Office-to-PDF conversion routes directly to LibreOffice. Compression and page
+rendering route directly to Ghostscript. Inspection, validation, metadata edits,
+selected-page extract, page removal and reordering, image-to-PDF creation, merge,
+fixed-span split, and page rotation route directly to pdfcpu. The operation
+determines the provider, so there is no provider selector or fallback. Mutating
+providers use structured subprocess arguments, write through temporary files or
+directories, validate produced outputs, and commit only after successful
+processing. LibreOffice conversion accepts one explicit DOCX, PPTX, or XLSX file
+and runs with isolated temporary profile and output directories. Rendering
+signature-validates each PNG or JPEG before the temporary directory is committed.
+Metadata mutation operates on a temporary PDF copy; keyword replacement and
+metadata removal may require several deterministic pdfcpu commands before
+commit. Image-to-PDF input may contain explicit supported images or non-recursive
+directories; directory contents are naturally sorted before provider execution.
+pdfcpu runs with its user configuration disabled and offline mode enabled so
+application behavior does not depend on machine-local pdfcpu configuration or
+remote resources.
 
 Document parsing is intentionally separate from document processing. `ParserService`
 owns provider selection. `LlamaParseProvider` owns Llama Cloud upload, asynchronous V2

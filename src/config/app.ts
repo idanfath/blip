@@ -9,6 +9,7 @@ import {
 } from "@src/services/audio-player/index.ts";
 import {
   defaultGhostscriptConfig,
+  defaultLibreOfficeConfig,
   defaultPdfcpuConfig,
   type DocumentProcessorConfig,
 } from "@src/services/document-processor/index.ts";
@@ -139,6 +140,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
         binary: parsed.ghostscriptBinary ?? defaultGhostscriptConfig.binary,
         timeoutMs:
           parsed.ghostscriptTimeoutMs ?? defaultGhostscriptConfig.timeoutMs,
+      },
+      libreoffice: {
+        binary: parsed.libreOfficeBinary ?? defaultLibreOfficeConfig.binary,
+        timeoutMs:
+          parsed.libreOfficeTimeoutMs ?? defaultLibreOfficeConfig.timeoutMs,
       },
       pdfcpu: {
         binary: parsed.pdfcpuBinary ?? defaultPdfcpuConfig.binary,

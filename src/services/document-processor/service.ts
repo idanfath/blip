@@ -1,8 +1,11 @@
 import type { GhostscriptProvider } from "./providers/ghostscript.ts";
+import type { LibreOfficeProvider } from "./providers/libreoffice.ts";
 import type { PdfcpuProvider } from "./providers/pdfcpu.ts";
 import type {
   CompressPdfRequest,
   CompressPdfResult,
+  ConvertOfficeDocumentRequest,
+  ConvertOfficeDocumentResult,
   CreatePdfRequest,
   CreatePdfResult,
   ExtractPdfRequest,
@@ -29,6 +32,7 @@ import type {
 export class DocumentProcessorService {
   constructor(
     readonly ghostscript: GhostscriptProvider,
+    readonly libreoffice: LibreOfficeProvider,
     readonly pdfcpu: PdfcpuProvider,
   ) {}
 
@@ -38,6 +42,12 @@ export class DocumentProcessorService {
 
   render(request: RenderPdfRequest): Promise<RenderPdfResult> {
     return this.ghostscript.render(request);
+  }
+
+  convertOfficeToPdf(
+    request: ConvertOfficeDocumentRequest,
+  ): Promise<ConvertOfficeDocumentResult> {
+    return this.libreoffice.convertToPdf(request);
   }
 
   inspect(request: InspectPdfRequest): Promise<InspectPdfResult> {

@@ -1,19 +1,25 @@
 export {
   defaultGhostscriptConfig,
+  defaultLibreOfficeConfig,
   defaultPdfcpuConfig,
   type DocumentProcessorConfig,
   type GhostscriptConfig,
+  type LibreOfficeConfig,
   type PdfcpuConfig,
 } from "./config.ts";
 export { GhostscriptProvider } from "./providers/ghostscript.ts";
+export { LibreOfficeProvider } from "./providers/libreoffice.ts";
 export { PdfcpuProvider } from "./providers/pdfcpu.ts";
 export { DocumentProcessorService } from "./service.ts";
 export {
   documentCompressionLevels,
+  officeDocumentFormats,
   pdfRenderFormats,
   pdfValidationModes,
   type CompressPdfRequest,
   type CompressPdfResult,
+  type ConvertOfficeDocumentRequest,
+  type ConvertOfficeDocumentResult,
   type CreatePdfRequest,
   type CreatePdfResult,
   type DocumentCompressionLevel,
@@ -23,6 +29,7 @@ export {
   type InspectPdfResult,
   type MergePdfRequest,
   type MergePdfResult,
+  type OfficeDocumentFormat,
   type PdfCompressor,
   type PdfEditor,
   type PdfMetadataTransformResult,

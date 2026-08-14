@@ -82,6 +82,8 @@ export type ParsedEnvironment = {
   libheifDecoderBinary?: string;
   libheifEncoderBinary?: string;
   libheifTimeoutMs?: number;
+  libreOfficeBinary?: string;
+  libreOfficeTimeoutMs?: number;
   llamaCloudApiKey?: string;
   markItDownBinary?: string;
   markItDownTimeoutMs?: number;
@@ -229,6 +231,11 @@ export function readEnvironment(
     libheifTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_LIBHEIF_TIMEOUT_MS,
       "BLIP_LIBHEIF_TIMEOUT_MS",
+    ),
+    libreOfficeBinary: readOptionalString(environment.BLIP_LIBREOFFICE_BINARY),
+    libreOfficeTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_LIBREOFFICE_TIMEOUT_MS,
+      "BLIP_LIBREOFFICE_TIMEOUT_MS",
     ),
     llamaCloudApiKey: readOptionalString(environment.BLIP_LLAMA_CLOUD_API_KEY),
     markItDownBinary: readOptionalString(environment.BLIP_MARKITDOWN_BINARY),

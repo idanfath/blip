@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   DocumentProcessorService,
   type CompressPdfRequest,
+  type ConvertOfficeDocumentRequest,
   type CreatePdfRequest,
   type ExtractPdfRequest,
   type InspectPdfRequest,
@@ -50,6 +51,27 @@ describe("DocumentProcessorService", () => {
           outputPaths: ["rendered/page-001.png"],
           format: request.format ?? ("png" as const),
           dpi: request.dpi ?? 150,
+          durationMs: 1,
+        };
+      },
+    };
+    const libreoffice = {
+      config: { binary: "libreoffice", timeoutMs: 1 },
+      diagnose: async () => ({
+        name: "libreoffice" as const,
+        ok: true,
+        configuredBinary: "libreoffice",
+      }),
+      async convertToPdf(request: ConvertOfficeDocumentRequest) {
+        calls.push(`office-convert:${request.inputPath}`);
+        return {
+          provider: "libreoffice" as const,
+          operation: "convert" as const,
+          inputPath: request.inputPath,
+          inputFormat: "docx" as const,
+          outputPath: "report.pdf",
+          format: "pdf" as const,
+          sizeBytes: 10,
           durationMs: 1,
         };
       },
@@ -174,11 +196,13 @@ describe("DocumentProcessorService", () => {
     };
     const service = new DocumentProcessorService(
       ghostscript as never,
+      libreoffice as never,
       pdfcpu as never,
     );
 
     await service.compress({ inputPath: "a.pdf" });
     await service.render({ inputPath: "a.pdf" });
+    await service.convertOfficeToPdf({ inputPath: "report.docx" });
     await service.inspect({ inputPath: "a.pdf" });
     await service.metadata({ inputPath: "a.pdf" });
     await service.validate({ inputPath: "a.pdf", mode: "strict" });
@@ -201,6 +225,7 @@ describe("DocumentProcessorService", () => {
     expect(calls).toEqual([
       "compress:a.pdf",
       "render:a.pdf",
+      "office-convert:report.docx",
       "inspect:a.pdf",
       "inspect:a.pdf",
       "validate:strict",
