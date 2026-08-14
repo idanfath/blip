@@ -49,7 +49,9 @@ blip uninstall
 bun run uninstall-cli
 ```
 
-Uninstall removes the installed binary, its ownership manifest, and any shell completion files recorded by Blip. Configuration, credentials, SQLite data, cache, downloads, and generated files are preserved.
+Uninstall removes the installed binary, its ownership manifest, and any shell
+completion or agent skill files recorded by Blip. Configuration, credentials,
+SQLite data, cache, downloads, and generated files are preserved.
 
 Build without installing:
 
@@ -76,6 +78,30 @@ bun run blip help download instaloader
 ```
 
 Command help lists arguments, options, allowed values, defaults, notes, and examples. Provider-specific download topics expose the complete supported metadata-field lists.
+
+## Agent skills
+
+After installing the user CLI with `bun run install-cli`, Blip can install
+optional agent instructions separately. Automatic mode inspects supported
+home-directory targets and prompts before writing. Pass an explicit target for
+non-interactive use:
+
+```bash
+blip skill install
+blip skill install --target agents
+blip skill uninstall --target agents
+```
+
+The initial supported target is Agent Skills under `~/.agents/skills`. Unknown
+or undetected targets are rejected. Installed paths and content hashes are
+recorded in Blip's user installation manifest. A modified skill is preserved by
+`blip skill uninstall` unless `--force` is supplied; the top-level
+`blip uninstall` removes every tracked Blip installation artifact.
+
+No skill is installed with `install-cli`. The separately installed bundled
+skill teaches agents to discover the installed CLI through `blip help`, choose
+the correct command group, prefer structured output when supported, preserve
+existing files, and avoid exposing credentials or inventing provider fallback.
 
 ## Doctor
 

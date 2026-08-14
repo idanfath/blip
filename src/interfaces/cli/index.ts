@@ -12,6 +12,7 @@ import { runParse } from "./commands/parse.ts";
 import { runPdf } from "./commands/pdf.ts";
 import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
+import { runSkill } from "./commands/skill.ts";
 import { runSpeak } from "./commands/speak.ts";
 import { runTranscribe } from "./commands/transcribe.ts";
 import { runTranslate } from "./commands/translate.ts";
@@ -87,6 +88,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "search") {
       return await runSearch(args.slice(1));
+    }
+
+    if (command === "skill") {
+      return await runSkill(args.slice(1));
     }
 
     if (command === "speak") {

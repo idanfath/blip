@@ -470,6 +470,10 @@ when practical.
 
 Build and installation scripts own executable installation. Shared installation
 code records exact owned paths so uninstall removes only Blip-managed files.
+Optional agent skills use an explicit allowlist of supported home-directory
+targets. Their paths and content hashes live in the same user installation
+manifest as the binary and shell completions. Skill installation is a separate
+explicit command and never runs as an install-script side effect.
 Configuration, credentials, data, caches, downloads, and generated output are
 not installation artifacts and must survive uninstall.
 

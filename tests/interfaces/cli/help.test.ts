@@ -128,6 +128,7 @@ describe("renderHelp", () => {
     expect(output).toContain("map");
     expect(output).toContain("news");
     expect(output).toContain("office");
+    expect(output).toContain("skill");
     expect(output).toContain("speak");
     expect(output).toContain("transcribe");
     expect(output).toContain("translate");
@@ -358,8 +359,34 @@ describe("renderHelp", () => {
     const output = renderHelp(resolved!.command);
 
     expect(output).toContain("blip uninstall");
-    expect(output).toContain("user-installed Blip binary and completions");
+    expect(output).toContain(
+      "user-installed Blip binary, completions, and skills",
+    );
     expect(output).toContain("Configuration, credentials, SQLite data");
+  });
+
+  test("renders agent skill installation controls", () => {
+    const install = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "skill",
+      "install",
+    ]);
+    const uninstall = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "skill",
+      "uninstall",
+    ]);
+    const installOutput = renderHelp(install!.command);
+    const uninstallOutput = renderHelp(uninstall!.command);
+
+    expect(installOutput).toContain("blip skill install [options]");
+    expect(installOutput).toContain("--target <target>");
+    expect(installOutput).toContain("auto, agents");
+    expect(installOutput).toContain("bundled skill teaches agents");
+    expect(installOutput).toContain("installed Blip CLI");
+    expect(uninstallOutput).toContain("blip skill uninstall [options]");
+    expect(uninstallOutput).toContain("Modified skill files are preserved");
+    expect(uninstallOutput).toContain("--force");
   });
 
   test("renders text-to-speech models, formats, and playback", () => {
