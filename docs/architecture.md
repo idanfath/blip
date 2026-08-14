@@ -192,7 +192,7 @@ behavior belongs in the README.
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
 | Document processing | `DocumentProcessorService` with Ghostscript PDF compression/rendering and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
-| Document parsing | `ParserService` with LlamaParse, local MarkItDown, and Baidu AiStudio PaddleOCR providers |
+| Document parsing | `ParserService` with LlamaParse and local MarkItDown providers |
 | Image generation | Direct `VertexImageProvider` |
 | Video generation | Direct `VertexVideoProvider` through Bifrost's asynchronous video API |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
@@ -237,20 +237,17 @@ provider and use case are selected.
 
 Document parsing is intentionally separate from document processing. `ParserService`
 owns provider selection. `LlamaParseProvider` owns Llama Cloud upload, asynchronous V2
-jobs, and rich response normalization. `PaddleOcrProvider` owns Baidu AiStudio
-multipart upload, asynchronous polling, model validation, JSONL normalization, and
-embedded Markdown-image downloads. `MarkItDownProvider` owns bounded structured local
-process execution and reports document-level Markdown without inventing page metadata.
-The normalized discriminated union keeps only honest common projections while job,
-tier, version, and model metadata stay on their provider result members. Optional
-embedded-image extraction remains provider-owned through validated `Blob` assets; CLI
-output owns filesystem writes, metadata-only JSON serialization, and relative Markdown
+jobs, and rich response normalization. `MarkItDownProvider` owns bounded structured
+local process execution and reports document-level Markdown without inventing page
+metadata. The normalized discriminated union keeps only honest common projections
+while job, tier, and version metadata stay on the LlamaParse result. Optional embedded-
+image extraction remains provider-owned through validated `Blob` assets; CLI output
+owns filesystem writes, metadata-only JSON serialization, and relative Markdown
 reference rewriting. Screenshots and layout crops are not part of this contract. The
 interface does not expose raw provider JSON. Explicit provider selection, a configured
 default, or the sole available provider determines routing; provider failure never
-triggers fallback.
-Local files are uploaded remotely only when parsing is invoked, and credential values
-remain inside provider transport.
+triggers fallback. Local files are uploaded remotely only when LlamaParse is invoked,
+and credential values remain inside provider transport.
 
 Parser requests and results use provider-neutral bases plus provider-discriminated
 members. Automatic requests accept only common controls; provider-specific controls

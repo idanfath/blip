@@ -1,17 +1,5 @@
-export const parserProviders = [
-  "llamaparse",
-  "markitdown",
-  "paddleocr",
-] as const;
+export const parserProviders = ["llamaparse", "markitdown"] as const;
 export type ParserProvider = (typeof parserProviders)[number];
-
-export const paddleOcrModels = [
-  "PaddleOCR-VL",
-  "PaddleOCR-VL-1.5",
-  "PP-StructureV3",
-  "PP-OCRv5",
-] as const;
-export type PaddleOcrModel = (typeof paddleOcrModels)[number];
 
 export const llamaParseTiers = [
   "fast",
@@ -33,7 +21,6 @@ export type AutomaticParseDocumentRequest = BaseParseDocumentRequest & {
   tier?: never;
   version?: never;
   prompt?: never;
-  model?: never;
 };
 
 export type LlamaParseDocumentRequest = BaseParseDocumentRequest & {
@@ -41,7 +28,6 @@ export type LlamaParseDocumentRequest = BaseParseDocumentRequest & {
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
-  model?: never;
 };
 
 export type MarkItDownDocumentRequest = BaseParseDocumentRequest & {
@@ -49,22 +35,12 @@ export type MarkItDownDocumentRequest = BaseParseDocumentRequest & {
   tier?: never;
   version?: never;
   prompt?: never;
-  model?: never;
-};
-
-export type PaddleOcrDocumentRequest = BaseParseDocumentRequest & {
-  provider: "paddleocr";
-  tier?: never;
-  version?: never;
-  prompt?: never;
-  model?: PaddleOcrModel;
 };
 
 export type ParseDocumentRequest =
   | AutomaticParseDocumentRequest
   | LlamaParseDocumentRequest
-  | MarkItDownDocumentRequest
-  | PaddleOcrDocumentRequest;
+  | MarkItDownDocumentRequest;
 
 export type ProviderParseDocumentRequest = BaseParseDocumentRequest;
 
@@ -75,10 +51,6 @@ export type LlamaParseProviderRequest = ProviderParseDocumentRequest & {
 };
 
 export type MarkItDownProviderRequest = ProviderParseDocumentRequest;
-
-export type PaddleOcrProviderRequest = ProviderParseDocumentRequest & {
-  model?: PaddleOcrModel;
-};
 
 export type ParsedImageAsset = {
   index: number;
@@ -161,13 +133,4 @@ export type MarkItDownDocument = ParsedDocumentBase & {
   provider: "markitdown";
 };
 
-export type PaddleOcrDocument = ParsedDocumentBase & {
-  provider: "paddleocr";
-  jobId: string;
-  model: PaddleOcrModel;
-};
-
-export type ParsedDocument =
-  | LlamaParseDocument
-  | MarkItDownDocument
-  | PaddleOcrDocument;
+export type ParsedDocument = LlamaParseDocument | MarkItDownDocument;

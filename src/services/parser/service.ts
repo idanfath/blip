@@ -6,8 +6,6 @@ import {
   type MarkItDownProviderRequest,
   type ParseDocumentRequest,
   type ParsedDocument,
-  type PaddleOcrDocument,
-  type PaddleOcrProviderRequest,
   type ParserProvider,
 } from "./types.ts";
 import type { MarkItDownDiagnostic } from "./providers/markitdown.ts";
@@ -21,17 +19,12 @@ type MarkItDownParser = {
   diagnose(): Promise<MarkItDownDiagnostic>;
 };
 
-type PaddleOcrParser = {
-  parse(request: PaddleOcrProviderRequest): Promise<PaddleOcrDocument>;
-};
-
 export type ParserAvailability = Record<ParserProvider, boolean>;
 
 export class ParserService {
   constructor(
     readonly llamaparse: LlamaParser,
     readonly markitdown: MarkItDownParser,
-    readonly paddleocr: PaddleOcrParser,
     private readonly configured: ParserAvailability,
     readonly defaultProvider?: ParserProvider,
   ) {}
@@ -51,10 +44,6 @@ export class ParserService {
       return this.markitdown.parse(toCommonRequest(request));
     }
 
-    if (provider === "paddleocr") {
-      return this.paddleocr.parse(toPaddleOcrRequest(request));
-    }
-
     provider satisfies never;
     throw new Error(`unsupported parser provider: ${provider}`);
   }
@@ -72,18 +61,6 @@ function toLlamaParseRequest(
       ...(request.version !== undefined ? { version: request.version } : {}),
       ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
     };
-  }
-
-  return common;
-}
-
-function toPaddleOcrRequest(
-  request: ParseDocumentRequest,
-): PaddleOcrProviderRequest {
-  const common = toCommonRequest(request);
-
-  if (request.provider === "paddleocr" && request.model !== undefined) {
-    return { ...common, model: request.model };
   }
 
   return common;

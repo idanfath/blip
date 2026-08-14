@@ -588,11 +588,10 @@ Office-document conversion, OCR, forms, annotations, encryption, signing, waterm
 
 Document parsing is separate from PDF processing. Processing mutates or renders
 files; parsing converts one local file into normalized Markdown, text, pages,
-and optional embedded images. Blip supports three providers:
+and optional embedded images. Blip supports two providers:
 
 - `llamaparse`: hosted Llama Cloud V2 parsing with rich structure
 - `markitdown`: local conversion through Microsoft's MarkItDown executable
-- `paddleocr`: hosted Baidu AiStudio OCR and document parsing
 
 Configure LlamaParse with:
 
@@ -607,23 +606,12 @@ full official package is the simplest option:
 uv tool install 'markitdown[all]'
 ```
 
-Configure PaddleOCR with an AiStudio access token and optionally choose its
-default model:
-
-```env
-BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN=...
-BLIP_PADDLEOCR_MODEL=PaddleOCR-VL-1.5
-```
-
-The supported AiStudio asynchronous API model names are `PaddleOCR-VL`,
-`PaddleOCR-VL-1.5`, `PP-StructureV3`, and `PP-OCRv5`. This catalog follows
-Baidu's [asynchronous API guide](https://ai.baidu.com/ai-doc/AISTUDIO/fml7mozw5);
-Blip does not accept undocumented model identifiers. MarkItDown usage follows
+MarkItDown usage follows
 Microsoft's [official project documentation](https://github.com/microsoft/markitdown).
 
 Provider selection follows the normal Blip rule: explicit request, configured
 default, then sole available provider. MarkItDown is available when its
-executable is on `PATH`; hosted providers are available when their credential
+executable is on `PATH`; LlamaParse is available when its credential
 is configured. Set `BLIP_PARSER_PROVIDER` when more than one is available.
 Provider failure never falls back to another provider.
 
@@ -632,7 +620,6 @@ Parse a local file to Markdown, the default CLI representation:
 ```bash
 bun run blip parse report.pdf --provider llamaparse
 bun run blip parse deck.pptx --provider markitdown --out deck.md
-bun run blip parse scan.pdf --provider paddleocr --out scan.md
 ```
 
 Choose text or normalized structured JSON:
@@ -643,10 +630,9 @@ bun run blip parse report.pdf --format json --out report.json
 ```
 
 JSON is normalized rather than raw provider output. LlamaParse preserves its
-rich page and item structure. PaddleOCR document models return page-level
-Markdown; `PP-OCRv5` returns recognized text items. MarkItDown honestly returns
-document-level Markdown with `pages: []` because its CLI does not expose page
-boundaries. Its text projection is the same textual Markdown content.
+rich page and item structure. MarkItDown honestly returns document-level
+Markdown with `pages: []` because its CLI does not expose page boundaries. Its
+text projection is the same textual Markdown content.
 
 Save embedded raster images beside Markdown or JSON output with `--images`. Blip requests embedded images only, downloads them before their provider URLs expire, validates their metadata and content, and rewrites matching Markdown image references relative to the output file:
 
@@ -663,11 +649,8 @@ bun run blip parse report.pdf \
 
 JSON contains image metadata and local output paths, not encoded image bytes.
 `--images` requires `--out` and Markdown or JSON output. LlamaParse additionally
-requires a non-fast tier. PaddleOCR embedded-image extraction is supported by
-its three document models, not `PP-OCRv5`; only Markdown embedded images are
-downloaded, never page screenshots or layout visualizations. MarkItDown does
-not expose embedded-image extraction. Existing image directories are preserved
-unless `--force` is supplied.
+requires a non-fast tier. MarkItDown does not expose embedded-image extraction.
+Existing image directories are preserved unless `--force` is supplied.
 
 Limit parsing to selected 1-based pages:
 
@@ -675,8 +658,8 @@ Limit parsing to selected 1-based pages:
 bun run blip parse report.pdf --pages 1,3,5-8
 ```
 
-Page selection is supported by LlamaParse and PaddleOCR. MarkItDown does not
-expose page selection and rejects `--pages` explicitly.
+Page selection is supported by LlamaParse. MarkItDown does not expose page
+selection and rejects `--pages` explicitly.
 
 LlamaParse tiers are exposed directly. Blip defaults to `cost_effective` because the default Markdown output requires a non-fast tier. `fast` remains available for text and JSON output without embedded image extraction, while `agentic` and `agentic_plus` opt into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
 
@@ -694,16 +677,7 @@ bun run blip parse report.pdf \
 ```
 
 `--tier`, `--version`, and `--prompt` are LlamaParse controls and require
-`--provider llamaparse`. PaddleOCR model selection requires explicit provider
-selection:
-
-```bash
-bun run blip parse scan.pdf \
-  --provider paddleocr \
-  --model PP-StructureV3 \
-  --pages 1-10 \
-  --out scan.md
-```
+`--provider llamaparse`.
 
 Automatic provider selection accepts only common parse options. A selected
 provider still rejects common controls that it cannot honor.
@@ -728,18 +702,16 @@ console.log(parsed.images?.[0]?.image); // Blob
 
 Parsing accepts one explicit local file only. It does not accept URLs,
 directories, globs, or batches. LlamaParse uploads with the `parse` purpose;
-PaddleOCR uses AiStudio's multipart asynchronous job flow; MarkItDown runs a
-structured local process without enabling plugins. The library returns
-requested embedded images as validated `Blob` assets, while the CLI owns local
-image writes and Markdown path rewriting. Screenshots, layout crops,
-word-level grounding files, forms enrichment, and table XLSX artifacts are not
-exposed.
+MarkItDown runs a structured local process without enabling plugins. The
+library returns requested embedded images as validated `Blob` assets, while the
+CLI owns local image writes and Markdown path rewriting. Screenshots, layout
+crops, word-level grounding files, forms enrichment, and table XLSX artifacts
+are not exposed.
 
 Common results contain the input path, normalized pages, Markdown and text
 projections, optional embedded images, and duration. Provider-discriminated
 results retain provider metadata; LlamaParse results include the job ID, tier,
-and version; PaddleOCR results include the job ID and selected model;
-MarkItDown adds no metadata it cannot produce.
+and version; MarkItDown adds no metadata it cannot produce.
 
 ## Search
 
@@ -1638,15 +1610,10 @@ BLIP_PDFCPU_BINARY               executable name or path, default: pdfcpu
 BLIP_PDFCPU_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_FETCH_PROVIDER              optional fetch default: exa or tavily
 BLIP_FETCH_CACHE_TTL_MS          positive integer, default: 3600000
-BLIP_PARSER_PROVIDER             optional parser default: llamaparse, markitdown, or paddleocr
+BLIP_PARSER_PROVIDER             optional parser default: llamaparse or markitdown
 BLIP_LLAMA_CLOUD_API_KEY         optional Llama Cloud credential for LlamaParse
 BLIP_MARKITDOWN_BINARY           executable name or path, default: markitdown
 BLIP_MARKITDOWN_TIMEOUT_MS       positive integer, default: 300000
-BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN optional Baidu AiStudio access token
-BLIP_PADDLEOCR_MODEL             optional default model, default: PaddleOCR-VL-1.5
-BLIP_PADDLEOCR_REQUEST_TIMEOUT_MS positive integer, default: 120000
-BLIP_PADDLEOCR_JOB_TIMEOUT_MS    positive integer, default: 1800000
-BLIP_PADDLEOCR_POLL_INTERVAL_MS  positive integer, default: 5000
 BLIP_SEARCH_PROVIDER             optional search default: serper, tavily, or exa
 BLIP_SEARCH_CACHE_TTL_MS         positive integer, default: 300000
 BLIP_SERPER_API_KEY              optional Serper credential

@@ -235,15 +235,10 @@ function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
 function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.parser.defaultProvider;
   const llamaParseConfigured = Boolean(config.parser.llamaparse.apiKey?.trim());
-  const paddleOcrConfigured = Boolean(
-    config.parser.paddleocr.accessToken?.trim(),
-  );
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `LlamaParse: ${formatConfigured(llamaParseConfigured)}`,
     "MarkItDown: see executable diagnostic",
-    `PaddleOCR: ${formatConfigured(paddleOcrConfigured)}`,
-    `PaddleOCR default model: ${config.parser.paddleocr.defaultModel}`,
   ];
 
   if (defaultProvider === "llamaparse" && !llamaParseConfigured) {
@@ -255,31 +250,12 @@ function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
     };
   }
 
-  if (defaultProvider === "paddleocr" && !paddleOcrConfigured) {
-    return {
-      name: "parser",
-      status: "failed",
-      details,
-      message: "default parser provider is missing its token: paddleocr",
-    };
-  }
-
-  if (!llamaParseConfigured && !paddleOcrConfigured) {
+  if (!llamaParseConfigured) {
     return {
       name: "parser",
       status: "warning",
       details,
       message: "no remote parser providers are configured",
-    };
-  }
-
-  if (llamaParseConfigured && paddleOcrConfigured && !defaultProvider) {
-    return {
-      name: "parser",
-      status: "warning",
-      details,
-      message:
-        "multiple remote parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
     };
   }
 

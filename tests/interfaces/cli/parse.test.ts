@@ -36,7 +36,6 @@ describe("parse command", () => {
       version: "2026-07-15",
       pages: "1,3,5-8",
       prompt: "Preserve headings",
-      model: undefined,
       format: "json",
       outputPath: "report.json",
       imageOutputDir: "report-images",
@@ -53,23 +52,13 @@ describe("parse command", () => {
       tier: undefined,
       version: undefined,
       prompt: undefined,
-      model: undefined,
       outputPath: undefined,
       imageOutputDir: undefined,
       overwrite: false,
     });
   });
 
-  test("parses PaddleOCR model and MarkItDown selection", () => {
-    expect(
-      parseParseCommand([
-        "scan.pdf",
-        "--provider",
-        "paddleocr",
-        "--model",
-        "PP-StructureV3",
-      ]),
-    ).toMatchObject({ provider: "paddleocr", model: "PP-StructureV3" });
+  test("parses MarkItDown selection", () => {
     expect(
       parseParseCommand(["report.docx", "--provider", "markitdown"]),
     ).toMatchObject({ provider: "markitdown" });
@@ -99,7 +88,7 @@ describe("parse command", () => {
   test("rejects invalid and unsafe options", () => {
     expect(() => parseParseCommand([])).toThrow("requires an input file");
     expect(() =>
-      parseParseCommand(["report.pdf", "--provider", "other"]),
+      parseParseCommand(["report.pdf", "--provider", "paddleocr"]),
     ).toThrow("unknown parser provider");
     expect(() =>
       parseParseCommand(["report.pdf", "--tier", "premium"]),
@@ -125,17 +114,8 @@ describe("parse command", () => {
       parseParseCommand(["report.pdf", "--prompt", "custom"]),
     ).toThrow("require --provider llamaparse");
     expect(() =>
-      parseParseCommand(["report.pdf", "--model", "PaddleOCR-VL"]),
-    ).toThrow("requires --provider paddleocr");
-    expect(() =>
-      parseParseCommand([
-        "report.pdf",
-        "--provider",
-        "paddleocr",
-        "--model",
-        "unknown",
-      ]),
-    ).toThrow("--model must be one of");
+      parseParseCommand(["report.pdf", "--model", "unknown"]),
+    ).toThrow("unknown parse option: --model");
     expect(() =>
       parseParseCommand([
         "report.pdf",
