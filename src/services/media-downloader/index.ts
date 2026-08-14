@@ -2,12 +2,14 @@ export {
   defaultAria2cConfig,
   defaultBtchConfig,
   defaultInstaloaderConfig,
+  defaultTikwmConfig,
   defaultYtDlpConfig,
 } from "./config.ts";
 export type {
   Aria2cConfig,
   BtchConfig,
   InstaloaderConfig,
+  TikwmConfig,
   YtDlpConfig,
 } from "./config.ts";
 export {
@@ -23,6 +25,7 @@ export {
 export { Aria2cProvider } from "./providers/aria2c.ts";
 export { BtchProvider, detectBtchPlatform } from "./providers/btch.ts";
 export { InstaloaderProvider } from "./providers/instaloader.ts";
+export { isTikTokPostUrl, TikwmProvider } from "./providers/tikwm.ts";
 export { YtDlpProvider } from "./providers/yt-dlp.ts";
 export {
   isInstagramPostUrl,
@@ -36,6 +39,7 @@ export {
   defaultInstaloaderMetadataFields,
   defaultYtDlpMetadataFields,
   instaloaderMetadataFields,
+  tikwmVideoQualities,
   ytDlpMetadataFields,
 } from "./types.ts";
 export type {
@@ -72,6 +76,17 @@ export type {
   InstaloaderMetadataResult,
   MediaItemRange,
   MediaItemSelectionOptions,
+  TikwmAuthor,
+  TikwmDownloadRequest,
+  TikwmDownloadResult,
+  TikwmEngagement,
+  TikwmImage,
+  TikwmMetadata,
+  TikwmMetadataRequest,
+  TikwmMetadataResult,
+  TikwmMusic,
+  TikwmVideo,
+  TikwmVideoQuality,
   YtDlpComment,
   YtDlpDiagnostic,
   YtDlpDownloadRequest,

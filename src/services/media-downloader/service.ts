@@ -2,6 +2,7 @@ import type { Aria2cProvider } from "./providers/aria2c.ts";
 import { detectBtchPlatform, type BtchProvider } from "./providers/btch.ts";
 import type { InstaloaderProvider } from "./providers/instaloader.ts";
 import type { YtDlpProvider } from "./providers/yt-dlp.ts";
+import { isTikTokPostUrl, type TikwmProvider } from "./providers/tikwm.ts";
 import type {
   Aria2cDownloadRequest,
   BtchDownloadRequest,
@@ -9,6 +10,7 @@ import type {
   DownloadRequest,
   DownloadResult,
   InstaloaderDownloadRequest,
+  TikwmDownloadRequest,
   YtDlpDownloadRequest,
 } from "./types.ts";
 
@@ -25,6 +27,10 @@ type InstaloaderCapability = Pick<
   InstaloaderProvider,
   "config" | "diagnose" | "download" | "getMetadata"
 >;
+type TikwmCapability = Pick<
+  TikwmProvider,
+  "config" | "download" | "getMetadata"
+>;
 
 export class MediaDownloaderService {
   constructor(
@@ -32,6 +38,7 @@ export class MediaDownloaderService {
     readonly ytDlp: YtDlpCapability,
     readonly instaloader: InstaloaderCapability,
     readonly btch: BtchCapability,
+    readonly tikwm: TikwmCapability,
   ) {}
 
   async download(request: DownloadRequest): Promise<DownloadResult> {
@@ -45,7 +52,7 @@ export class MediaDownloaderService {
 
     if (hasItemFilter && !supportsMediaItemSelection(provider, request.url)) {
       throw new TypeError(
-        "item selection is supported only for Instagram and Threads downloads",
+        "item selection is supported only for Instagram, Threads, and TikTok photo downloads",
       );
     }
 
@@ -97,6 +104,21 @@ export class MediaDownloaderService {
       return this.btch.download(btchRequest);
     }
 
+    if (provider === "tikwm") {
+      const tikwmRequest: TikwmDownloadRequest = {
+        ...common,
+        videoQuality:
+          request.provider === "tikwm" ? request.videoQuality : undefined,
+        writeMetadata:
+          request.provider === "tikwm" ? request.writeMetadata : undefined,
+        downloadMusic:
+          request.provider === "tikwm" ? request.downloadMusic : undefined,
+        musicOnly: request.provider === "tikwm" ? request.musicOnly : undefined,
+        ...itemOptions,
+      };
+      return this.tikwm.download(tikwmRequest);
+    }
+
     const ytDlpRequest: YtDlpDownloadRequest = {
       ...common,
       outputTemplate:
@@ -124,7 +146,8 @@ function supportsMediaItemSelection(
 ): boolean {
   return (
     (provider === "instaloader" && isInstagramPostUrl(url)) ||
-    (provider === "btch" && detectBtchPlatform(url) === "threads")
+    (provider === "btch" && detectBtchPlatform(url) === "threads") ||
+    (provider === "tikwm" && isTikTokPostUrl(url))
   );
 }
 
@@ -141,6 +164,10 @@ export function selectDownloadProvider(
 
   if (detectBtchPlatform(request.url)) {
     return "btch";
+  }
+
+  if (isTikTokPostUrl(request.url)) {
+    return "tikwm";
   }
 
   return isYouTubeVideoUrl(request.url) ? "yt-dlp" : "aria2c";

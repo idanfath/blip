@@ -19,6 +19,12 @@ export type BtchConfig = {
   timeoutMs: number;
 };
 
+export type TikwmConfig = {
+  baseUrl: string;
+  downloadDir: string;
+  timeoutMs: number;
+};
+
 export type InstaloaderConfig = {
   binary: string;
   downloadDir: string;
@@ -46,6 +52,12 @@ export const defaultYtDlpConfig: YtDlpConfig = {
 
 export const defaultBtchConfig: BtchConfig = {
   baseUrl: "https://backend1.tioo.eu.org",
+  downloadDir: defaultDownloadDir,
+  timeoutMs: defaultTimeoutMs,
+};
+
+export const defaultTikwmConfig: TikwmConfig = {
+  baseUrl: "https://www.tikwm.com",
   downloadDir: defaultDownloadDir,
   timeoutMs: defaultTimeoutMs,
 };

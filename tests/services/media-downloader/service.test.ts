@@ -4,6 +4,7 @@ import {
   defaultAria2cConfig,
   defaultBtchConfig,
   defaultInstaloaderConfig,
+  defaultTikwmConfig,
   defaultYtDlpConfig,
   MediaDownloaderService,
   selectDownloadProvider,
@@ -36,7 +37,7 @@ describe("MediaDownloaderService", () => {
     expect(calls).toEqual(["instaloader"]);
   });
 
-  test("forwards automatic item selection to Instagram and Threads", async () => {
+  test("forwards automatic item selection to supported social posts", async () => {
     const itemSelection = [
       { start: 1, end: 1 },
       { start: 3, end: 4 },
@@ -46,6 +47,7 @@ describe("MediaDownloaderService", () => {
     for (const [url, expectedProvider] of [
       ["https://www.instagram.com/p/ABC123/", "instaloader"],
       ["https://www.threads.com/@person/post/ABC123", "btch"],
+      ["https://www.tiktok.com/@person/photo/7673483174386846984", "tikwm"],
     ] as const) {
       const calls: string[] = [];
       const requests: unknown[] = [];
@@ -84,7 +86,7 @@ describe("MediaDownloaderService", () => {
           itemExclusion: [{ start: 1, end: 1 }],
         }),
       ).rejects.toThrow(
-        "item selection is supported only for Instagram and Threads downloads",
+        "item selection is supported only for Instagram, Threads, and TikTok photo downloads",
       );
     }
 
@@ -104,6 +106,34 @@ describe("MediaDownloaderService", () => {
       expect(result.provider).toBe("btch");
       expect(calls).toEqual(["btch"]);
     }
+  });
+
+  test("routes TikTok post and short URLs to TikWM", async () => {
+    for (const url of [
+      "https://www.tiktok.com/@person/video/7673182947079474454",
+      "https://www.tiktok.com/@person/photo/7673483174386846984",
+      "https://vm.tiktok.com/ZMexample/",
+    ]) {
+      const calls: string[] = [];
+      const service = createService(calls);
+      const result = await service.download({ url, provider: "auto" });
+
+      expect(result.provider).toBe("tikwm");
+      expect(calls).toEqual(["tikwm"]);
+    }
+  });
+
+  test("does not fall back after an automatic TikWM failure", async () => {
+    const calls: string[] = [];
+    const service = createService(calls, [], new Error("TikWM unavailable"));
+
+    await expect(
+      service.download({
+        url: "https://www.tiktok.com/@person/video/7673182947079474454",
+        provider: "auto",
+      }),
+    ).rejects.toThrow("TikWM unavailable");
+    expect(calls).toEqual(["tikwm"]);
   });
 
   test("routes ordinary URLs to aria2c", async () => {
@@ -144,12 +174,19 @@ describe("MediaDownloaderService", () => {
         provider: "btch",
       }),
     ).toBe("btch");
+    expect(
+      selectDownloadProvider({
+        url: "https://example.com/file.zip",
+        provider: "tikwm",
+      }),
+    ).toBe("tikwm");
   });
 });
 
 function createService(
   calls: string[],
   requests: unknown[] = [],
+  tikwmError?: Error,
 ): MediaDownloaderService {
   return new MediaDownloaderService(
     {
@@ -238,6 +275,32 @@ function createService(
           type: "image",
           image: "https://example.com/post.jpg",
           media: [{ type: "image", url: "https://example.com/post.jpg" }],
+        },
+        durationMs: 1,
+      }),
+    },
+    {
+      config: defaultTikwmConfig,
+      download: async (request) => {
+        calls.push("tikwm");
+        requests.push(request);
+        if (tikwmError) throw tikwmError;
+        return {
+          provider: "tikwm",
+          outputDir: "/downloads",
+          outputPaths: ["/downloads/post.mp4"],
+          durationMs: 1,
+        };
+      },
+      getMetadata: async () => ({
+        provider: "tikwm",
+        metadata: {
+          platform: "tiktok",
+          postId: "1",
+          mediaType: "video",
+          isStory: false,
+          images: [],
+          video: { standardUrl: "https://example.com/post.mp4" },
         },
         durationMs: 1,
       }),

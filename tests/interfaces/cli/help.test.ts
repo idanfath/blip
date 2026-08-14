@@ -23,6 +23,10 @@ describe("resolveHelpRequest", () => {
       resolveHelpRequest(rootCommandSpec, ["help", "download", "yt-dlp"])
         ?.command.name,
     ).toBe("yt-dlp");
+    expect(
+      resolveHelpRequest(rootCommandSpec, ["help", "download", "tikwm"])
+        ?.command.name,
+    ).toBe("tikwm");
   });
 
   test("shows help for non-runnable command groups", () => {
@@ -114,6 +118,23 @@ describe("renderHelp", () => {
     expect(output).toContain("1,3-5");
     expect(output).toContain("Uses all items when --items is omitted");
     expect(output).toContain("Works with automatic provider selection");
+  });
+
+  test("renders TikWM media, music, and third-party behavior", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "download",
+      "tikwm",
+    ]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("--quality <quality>");
+    expect(output).toContain("hd, standard, watermarked");
+    expect(output).toContain("--music");
+    expect(output).toContain("--music-only");
+    expect(output).toContain("Stories are detected automatically");
+    expect(output).toContain("unofficial remote third-party service");
+    expect(output).toContain("never fall back");
   });
 
   test("renders root commands and help guidance", () => {

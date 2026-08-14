@@ -184,6 +184,73 @@ describe("parseDownloadCommand", () => {
     });
   });
 
+  test("parses TikWM video quality, music, and metadata options", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--quality",
+        "watermarked",
+        "--music",
+        "--with-metadata",
+        "--dir",
+        "storage/tiktok",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.tiktok.com/@person/video/7673182947079474454",
+        outputDir: "storage/tiktok",
+        provider: "tikwm",
+        videoQuality: "watermarked",
+        writeMetadata: true,
+        downloadMusic: true,
+        musicOnly: false,
+      },
+    });
+  });
+
+  test("parses TikWM music-only and metadata-only operations", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--music-only",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.tiktok.com/@person/video/7673182947079474454",
+        outputDir: undefined,
+        provider: "tikwm",
+        videoQuality: undefined,
+        writeMetadata: false,
+        downloadMusic: false,
+        musicOnly: true,
+      },
+    });
+
+    expect(
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/photo/7673483174386846984",
+        "--provider",
+        "tikwm",
+        "--metadata-only",
+        "--dir",
+        "storage/metadata",
+      ]),
+    ).toEqual({
+      action: "metadata",
+      provider: "tikwm",
+      request: {
+        url: "https://www.tiktok.com/@person/photo/7673483174386846984",
+        outputDir: "storage/metadata",
+      },
+    });
+  });
+
   test("parses Instaloader downloads with an existing session", () => {
     expect(
       parseDownloadCommand([
@@ -268,7 +335,7 @@ describe("parseDownloadCommand", () => {
         "1",
       ]),
     ).toThrow(
-      "--items and --exclude-items are supported only by Instagram and Threads downloads",
+      "--items and --exclude-items are supported only by Instagram, Threads, and TikTok photo downloads",
     );
     expect(() =>
       parseDownloadCommand([
@@ -353,6 +420,69 @@ describe("parseDownloadCommand", () => {
         "title",
       ]),
     ).toThrow(CliUsageError);
+  });
+
+  test("rejects incompatible TikWM options", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--quality",
+        "ultra",
+      ]),
+    ).toThrow("--quality must be one of: hd, standard, watermarked");
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--music",
+        "--music-only",
+      ]),
+    ).toThrow("--music and --music-only cannot be used together");
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--metadata-only",
+        "--music",
+      ]),
+    ).toThrow("--metadata-only does not accept");
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/video/7673182947079474454",
+        "--provider",
+        "tikwm",
+        "--quality",
+        "hd",
+        "--music-only",
+      ]),
+    ).toThrow("--quality cannot be used with --music-only");
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--provider",
+        "yt-dlp",
+        "--music",
+      ]),
+    ).toThrow("TikWM options require --provider tikwm");
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.tiktok.com/@person/photo/7673483174386846984",
+        "--provider",
+        "tikwm",
+        "--metadata-only",
+        "--meta",
+        "title",
+      ]),
+    ).toThrow("--meta is not supported by TikWM");
   });
 
   test("rejects a missing URL", () => {

@@ -121,6 +121,7 @@ export type ParsedEnvironment = {
   telegramBotToken?: string;
   telegramChatId?: string;
   telegramTimeoutMs?: number;
+  tikwmTimeoutMs?: number;
   textToSpeechOutputDir?: string;
   textToSpeechProvider?: TextToSpeechProvider;
   textToSpeechModelCacheTtlMs?: number;
@@ -335,6 +336,10 @@ export function readEnvironment(
     telegramTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_TELEGRAM_TIMEOUT_MS,
       "BLIP_TELEGRAM_TIMEOUT_MS",
+    ),
+    tikwmTimeoutMs: readOptionalPositiveInteger(
+      environment.BLIP_TIKWM_TIMEOUT_MS,
+      "BLIP_TIKWM_TIMEOUT_MS",
     ),
     textToSpeechOutputDir: readOptionalString(environment.BLIP_TTS_OUTPUT_DIR),
     textToSpeechProvider: readOptionalTextToSpeechProvider(

@@ -8,6 +8,10 @@ describe("bundled Blip skill", () => {
     expect(bundledBlipSkill).toContain("blip help <command>");
     expect(bundledBlipSkill).toContain("Do not invent fallback");
     expect(bundledBlipSkill).toContain("Use `--force` or `--replace` only");
+    expect(bundledBlipSkill).toContain("blip help download tikwm");
+    expect(bundledBlipSkill).toContain("--music-only");
+    expect(bundledBlipSkill).toContain("Do not add a story flag");
+    expect(bundledBlipSkill).toContain("unofficial remote service");
     expect(bundledBlipSkill).not.toContain("createBlip");
   });
 });

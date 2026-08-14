@@ -11,6 +11,7 @@ describe("createAppConfig", () => {
     expect(config.mediaDownloader.aria2c.downloadDir).toBe(".");
     expect(config.mediaDownloader.btch.downloadDir).toBe(".");
     expect(config.mediaDownloader.instaloader.downloadDir).toBe(".");
+    expect(config.mediaDownloader.tikwm.downloadDir).toBe(".");
     expect(config.mediaDownloader.ytDlp.downloadDir).toBe(".");
     expect(config.mediaProcessor.ffmpeg).toEqual({
       binary: "ffmpeg",
@@ -50,6 +51,25 @@ describe("createAppConfig", () => {
       baseUrl: "https://backend1.tioo.eu.org",
       timeoutMs: 45000,
     });
+  });
+
+  test("loads TikWM downloader configuration from the environment", () => {
+    const config = createAppConfig({
+      BLIP_TIKWM_TIMEOUT_MS: "45000",
+      BLIP_DOWNLOAD_DIR: " storage/tiktok ",
+    });
+
+    expect(config.mediaDownloader.tikwm).toEqual({
+      baseUrl: "https://www.tikwm.com",
+      downloadDir: "storage/tiktok",
+      timeoutMs: 45000,
+    });
+  });
+
+  test("rejects invalid TikWM timeout configuration", () => {
+    expect(() => createAppConfig({ BLIP_TIKWM_TIMEOUT_MS: "0" })).toThrow(
+      "BLIP_TIKWM_TIMEOUT_MS must be a positive integer",
+    );
   });
 
   test("loads the yt-dlp cookies file from the environment", () => {

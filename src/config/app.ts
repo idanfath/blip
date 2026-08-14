@@ -27,10 +27,12 @@ import {
   defaultAria2cConfig,
   defaultBtchConfig,
   defaultInstaloaderConfig,
+  defaultTikwmConfig,
   defaultYtDlpConfig,
   type Aria2cConfig,
   type BtchConfig,
   type InstaloaderConfig,
+  type TikwmConfig,
   type YtDlpConfig,
 } from "@src/services/media-downloader/index.ts";
 import {
@@ -101,6 +103,7 @@ export type AppConfig = {
     aria2c: Aria2cConfig;
     btch: BtchConfig;
     instaloader: InstaloaderConfig;
+    tikwm: TikwmConfig;
     ytDlp: YtDlpConfig;
   };
   mediaProcessor: MediaProcessorConfig;
@@ -209,6 +212,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
         timeoutMs:
           parsed.instaloaderTimeoutMs ?? defaultInstaloaderConfig.timeoutMs,
         username: parsed.instaloaderUsername,
+      },
+      tikwm: {
+        ...defaultTikwmConfig,
+        downloadDir: parsed.downloadDir ?? defaultTikwmConfig.downloadDir,
+        timeoutMs: parsed.tikwmTimeoutMs ?? defaultTikwmConfig.timeoutMs,
       },
       ytDlp: {
         ...defaultYtDlpConfig,

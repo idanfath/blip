@@ -3,6 +3,7 @@ export const downloadProviders = [
   "aria2c",
   "yt-dlp",
   "instaloader",
+  "tikwm",
   "btch",
 ] as const;
 export type DownloadProvider = (typeof downloadProviders)[number];
@@ -152,6 +153,19 @@ export type InstaloaderDownloadRequest = BaseDownloadRequest &
 export type InstaloaderMetadataRequest = InstaloaderMetadataOptions &
   BaseDownloadRequest;
 
+export const tikwmVideoQualities = ["hd", "standard", "watermarked"] as const;
+export type TikwmVideoQuality = (typeof tikwmVideoQualities)[number];
+
+export type TikwmDownloadRequest = BaseDownloadRequest &
+  MediaItemSelectionOptions & {
+    videoQuality?: TikwmVideoQuality;
+    writeMetadata?: boolean;
+    downloadMusic?: boolean;
+    musicOnly?: boolean;
+  };
+
+export type TikwmMetadataRequest = BaseDownloadRequest;
+
 export const btchPlatforms = ["xiaohongshu", "threads", "spotify"] as const;
 export type BtchPlatform = (typeof btchPlatforms)[number];
 
@@ -175,6 +189,9 @@ export type DownloadRequest =
     })
   | (InstaloaderDownloadRequest & {
       provider: "instaloader";
+    })
+  | (TikwmDownloadRequest & {
+      provider: "tikwm";
     })
   | (BtchDownloadRequest & {
       provider: "btch";
@@ -302,6 +319,94 @@ export type InstaloaderDownloadResult = {
   durationMs: number;
 };
 
+export type TikwmAuthor = {
+  id?: string;
+  username?: string;
+  nickname?: string;
+  avatar?: string;
+};
+
+export type TikwmVideo = {
+  standardUrl?: string;
+  watermarkedUrl?: string;
+  hdUrl?: string;
+  standardSize?: number;
+  watermarkedSize?: number;
+  hdSize?: number;
+};
+
+export type TikwmImage = {
+  index: number;
+  url: string;
+};
+
+export type TikwmMusic = {
+  id?: string;
+  title?: string;
+  author?: string;
+  album?: string;
+  durationSeconds?: number;
+  original?: boolean;
+  cover?: string;
+  url: string;
+};
+
+export type TikwmEngagement = {
+  views?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+  downloads?: number;
+  collects?: number;
+};
+
+type TikwmMetadataBase = {
+  platform: "tiktok";
+  postId: string;
+  isStory: boolean;
+  caption?: string;
+  contentDescription?: string[];
+  region?: string;
+  durationSeconds?: number;
+  createdAt?: number;
+  cover?: string;
+  dynamicCover?: string;
+  originalCover?: string;
+  author?: TikwmAuthor;
+  music?: TikwmMusic;
+  engagement?: TikwmEngagement;
+};
+
+export type TikwmMetadata = TikwmMetadataBase &
+  (
+    | {
+        mediaType: "video";
+        images: [];
+        video: TikwmVideo;
+      }
+    | {
+        mediaType: "carousel";
+        images: TikwmImage[];
+        video?: never;
+      }
+  );
+
+export type TikwmMetadataResult = {
+  provider: "tikwm";
+  metadata: TikwmMetadata;
+  outputPath?: string;
+  durationMs: number;
+};
+
+export type TikwmDownloadResult = {
+  provider: "tikwm";
+  outputDir: string;
+  outputPaths: string[];
+  metadata?: TikwmMetadata;
+  metadataFileWritten?: boolean;
+  durationMs: number;
+};
+
 export type BtchXiaohongshuAuthor = {
   id?: string;
   nickname?: string;
@@ -393,6 +498,7 @@ export type DownloadResult =
   | Aria2cDownloadResult
   | YtDlpDownloadResult
   | InstaloaderDownloadResult
+  | TikwmDownloadResult
   | BtchDownloadResult;
 
 export type Aria2cDiagnostic = {

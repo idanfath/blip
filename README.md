@@ -1388,19 +1388,21 @@ Webhook URLs and bot credentials are read by root configuration, never accepted 
 
 ## Download
 
-Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized Xiaohongshu posts, Threads posts, and Spotify track URLs to BTCH, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
+Automatic provider selection routes recognized Instagram post URLs to Instaloader, recognized TikTok post and short-link URLs to TikWM, recognized Xiaohongshu posts, Threads posts, and Spotify track URLs to BTCH, recognized YouTube video URLs to yt-dlp, and other URLs to aria2c:
 
 ```bash
 bun run blip download https://example.com/file.zip
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID"
 bun run blip download "https://www.instagram.com/p/SHORTCODE/"
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID"
+bun run blip download "https://www.tiktok.com/@USERNAME/photo/PHOTO_ID"
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID"
 bun run blip download "https://www.threads.com/t/POST_ID"
 bun run blip download "https://www.xiaohongshu.com/explore/NOTE_ID"
 bun run blip download "https://open.spotify.com/track/TRACK_ID"
 ```
 
-yt-dlp accepts HTTP and HTTPS URLs. aria2c accepts HTTP, HTTPS, FTP, and SFTP URLs. Invalid URLs are rejected before starting either process.
+TikWM accepts public TikTok video, photo, story, and short-link HTTP or HTTPS URLs. yt-dlp accepts HTTP and HTTPS URLs. aria2c accepts HTTP, HTTPS, FTP, and SFTP URLs. Invalid URLs are rejected before starting provider work.
 
 Choose a provider explicitly:
 
@@ -1408,6 +1410,7 @@ Choose a provider explicitly:
 bun run blip download https://example.com/file.zip --provider aria2c
 bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" --provider yt-dlp
 bun run blip download "https://www.instagram.com/p/SHORTCODE/" --provider instaloader
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID" --provider tikwm
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --provider btch
 ```
 
@@ -1417,16 +1420,17 @@ Choose a shared destination directory:
 bun run blip download https://example.com/file.zip --dir storage/downloads
 ```
 
-Select one-based media items from Instagram or Threads posts without choosing a provider explicitly:
+Select one-based media items from Instagram, Threads, or TikTok photo posts without choosing a provider explicitly:
 
 ```bash
 bun run blip download "https://www.instagram.com/p/SHORTCODE/" --items 1-3
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --items 1,3-5
+bun run blip download "https://www.tiktok.com/@USERNAME/photo/PHOTO_ID" --items 1,3-5
 bun run blip download "https://www.instagram.com/p/SHORTCODE/" --exclude-items 4
 bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --items 1-15 --exclude-items 3-5
 ```
 
-`--items` and `--exclude-items` accept comma-separated item numbers and inclusive ranges. Exclusions are applied after inclusions; without `--items`, exclusions start from every available item. Duplicate and overlapping selections are collapsed, and media keeps its original post order. Invalid, descending, out-of-range, or empty resulting selections fail instead of silently selecting different media. Item selection affects downloaded media only; retained metadata still describes the complete post. Other download providers reject both options before starting a download.
+`--items` and `--exclude-items` accept comma-separated item numbers and inclusive ranges. Exclusions are applied after inclusions; without `--items`, exclusions start from every available item. Duplicate and overlapping selections are collapsed, and media keeps its original post order. Invalid, descending, out-of-range, or empty resulting selections fail instead of silently selecting different media. Item selection affects downloaded media only; retained metadata still describes the complete post. TikTok video posts reject item selection after TikWM identifies the post media; the story marker does not change video or carousel behavior. Other download providers reject both options before starting a download.
 
 aria2c accepts a literal output filename:
 
@@ -1452,7 +1456,7 @@ bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
   --template "%(title)s [%(id)s].%(ext)s"
 ```
 
-Provider-specific options require an explicit provider. `--items` and `--exclude-items` are provider-neutral and work with automatic Instagram and Threads routing. Automatic routing never retries with another provider after a failure.
+Provider-specific options require an explicit provider. `--items` and `--exclude-items` are provider-neutral and work with automatic Instagram, Threads, and TikTok routing. Automatic routing never retries with another provider after a failure.
 
 ### Instagram
 
@@ -1464,6 +1468,43 @@ bun run blip download "https://www.instagram.com/p/SHORTCODE/" \
 ```
 
 Image posts produce an image file, video posts produce a video file, and carousel posts may produce several image and video files. Profile, hashtag, story, highlight, feed, and saved-post collection targets are not supported.
+
+### TikWM
+
+TikWM is a narrow, credential-free remote provider for public TikTok video, photo, story, and short-link URLs. Blip sends the target URL to the unofficial third-party TikWM service, validates normalized metadata and returned remote URLs, then downloads media immediately. No TikWM package or local executable is installed.
+
+```bash
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID"
+bun run blip download "https://www.tiktok.com/@USERNAME/photo/PHOTO_ID" --items 1,3
+```
+
+Video and story posts download HD without a watermark by default, falling back to the standard no-watermark variant only when TikWM omits HD. Select another exposed variant explicitly:
+
+```bash
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID" \
+  --provider tikwm \
+  --quality standard
+
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID" \
+  --provider tikwm \
+  --quality watermarked
+```
+
+Photo posts download every URL in TikWM's `images` array by default. Non-empty `images` determines carousel media before video fields are considered because TikWM may place the photo post's soundtrack in its `play` fields. `is_story` is retained as metadata; stories are detected automatically and do not use a CLI flag.
+
+TikWM exposes source music separately from audio mixed into a post video. Add the full source soundtrack to normal media, or download only that soundtrack:
+
+```bash
+bun run blip download "https://www.tiktok.com/@USERNAME/photo/PHOTO_ID" \
+  --provider tikwm \
+  --music
+
+bun run blip download "https://www.tiktok.com/@USERNAME/video/VIDEO_ID" \
+  --provider tikwm \
+  --music-only
+```
+
+`--with-metadata` writes normalized post, author, media, music, engagement, region, timestamp, and story data beside downloads. `--metadata-only` prints it or saves it under `--dir`; TikWM does not expose `--meta` field filtering. Returned CDN URLs are signed and temporary. Blip detects output extensions from response MIME types, preserves existing files with numeric suffixes, makes one TikWM API request per operation, does not retry rate limits, and never falls back to another provider. Third-party reports disagree on the daily free limit but consistently describe an approximately one-request-per-second limit; treat both limits and source-quality availability as service-controlled behavior.
 
 ### BTCH
 
@@ -1652,6 +1693,7 @@ BLIP_DATABASE_PATH               SQLite cache database path, default: XDG data d
 BLIP_DATABASE_BUSY_TIMEOUT_MS    SQLite busy timeout, default: 5000
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_BTCH_TIMEOUT_MS             positive integer, default: 30000
+BLIP_TIKWM_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_YTDLP_TIMEOUT_MS            positive integer, default: 1800000
 BLIP_INSTALOADER_TIMEOUT_MS      positive integer, default: 1800000
 BLIP_BIFROST_BASE_URL            Bifrost API root, default: https://llm.notpa.id/v1
@@ -1832,6 +1874,13 @@ const instagramPost = await blip.mediaDownloader.instaloader.download({
 const instagramInfo = await blip.mediaDownloader.instaloader.getMetadata({
   url: "https://www.instagram.com/p/SHORTCODE/",
   metadataFields: ["shortcode", "mediaCount"],
+});
+
+const tikTokPost = await blip.mediaDownloader.tikwm.download({
+  url: "https://www.tiktok.com/@USERNAME/photo/PHOTO_ID",
+  itemSelection: [{ start: 1, end: 3 }],
+  downloadMusic: true,
+  writeMetadata: true,
 });
 ```
 

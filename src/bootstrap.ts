@@ -19,6 +19,7 @@ import {
   BtchProvider,
   InstaloaderProvider,
   MediaDownloaderService,
+  TikwmProvider,
   YtDlpProvider,
 } from "@src/services/media-downloader/index.ts";
 import {
@@ -96,6 +97,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const instaloader = new InstaloaderProvider(
     config.mediaDownloader.instaloader,
   );
+  const tikwm = new TikwmProvider(config.mediaDownloader.tikwm);
   const ffmpeg = new FfmpegProvider(config.mediaProcessor.ffmpeg);
   const sharp = new SharpProvider();
   const libheif = new LibheifHeicProvider(config.mediaProcessor.libheif);
@@ -162,7 +164,13 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       { cache, cacheTtlMs: config.fetch.cacheTtlMs },
     ),
     image,
-    mediaDownloader: new MediaDownloaderService(aria2c, ytDlp, instaloader, btch),
+    mediaDownloader: new MediaDownloaderService(
+      aria2c,
+      ytDlp,
+      instaloader,
+      btch,
+      tikwm,
+    ),
     mediaProcessor,
     news: new NewsService(
       gnews,

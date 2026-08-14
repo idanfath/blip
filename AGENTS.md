@@ -97,3 +97,9 @@ Update documentation when a change affects:
 - setup, dependencies, or deployment.
 
 Do not update documentation for internal refactors that preserve documented behavior. Keep documentation changes in the same change set as the code they describe.
+
+## Bundled skills
+
+When CLI commands, capabilities, providers, or safety behavior change, review
+bundled skills under `skills/`. Update affected skills or explicitly report why
+no skill change is needed.

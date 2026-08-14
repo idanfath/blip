@@ -43,6 +43,21 @@ Use `blip help <command> <operation>` for nested commands, such as
 | Generate QR codes | `blip qr` |
 | Diagnose setup | `blip doctor` |
 
+## TikTok downloads
+
+Public TikTok video, photo, story, and short-link URLs route automatically to
+TikWM. Run `blip help download tikwm` before using provider-specific controls.
+
+- Use `--provider tikwm --quality hd|standard|watermarked` to choose a video
+  variant. HD is the default.
+- Use `--items` or `--exclude-items` for photo carousel selection.
+- Use `--provider tikwm --music` to include source music, or `--music-only` to
+  download only that soundtrack. Source music can differ from video audio.
+- Use `--with-metadata` or `--metadata-only` for normalized post metadata.
+- Do not add a story flag. Blip detects stories from TikWM metadata.
+- TikWM is an unofficial remote service that receives the target URL. Never
+  claim it is TikTok's official API or silently fall back after failure.
+
 ## Invocation rules
 
 - Quote prompts, URLs, and file paths so the shell passes each as one argument.

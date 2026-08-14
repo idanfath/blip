@@ -2,6 +2,7 @@ import { createBlip } from "@src/bootstrap.ts";
 import {
   downloadProviders,
   instaloaderMetadataFields,
+  tikwmVideoQualities,
   ytDlpMetadataFields,
   type BtchMetadataRequest,
   type DownloadProvider,
@@ -9,6 +10,8 @@ import {
   type InstaloaderMetadataField,
   type InstaloaderMetadataRequest,
   type MediaItemRange,
+  type TikwmMetadataRequest,
+  type TikwmVideoQuality,
   type YtDlpMetadataField,
   type YtDlpMetadataRequest,
 } from "@src/services/media-downloader/index.ts";
@@ -34,6 +37,11 @@ export type ParsedDownloadCommand =
       action: "metadata";
       provider: "btch";
       request: BtchMetadataRequest;
+    }
+  | {
+      action: "metadata";
+      provider: "tikwm";
+      request: TikwmMetadataRequest;
     };
 
 export async function runDownload(args: readonly string[]): Promise<number> {
@@ -55,7 +63,10 @@ export async function runDownload(args: readonly string[]): Promise<number> {
       return 0;
     }
 
-    const result = await mediaDownloader.btch.getMetadata(command.request);
+    const result =
+      command.provider === "tikwm"
+        ? await mediaDownloader.tikwm.getMetadata(command.request)
+        : await mediaDownloader.btch.getMetadata(command.request);
     printMetadataResult(result);
     return 0;
   }
@@ -90,7 +101,7 @@ export async function runDownload(args: readonly string[]): Promise<number> {
 }
 
 function printMetadataResult(result: {
-  provider: "yt-dlp" | "instaloader" | "btch";
+  provider: "yt-dlp" | "instaloader" | "btch" | "tikwm";
   metadata: unknown;
   outputPath?: string;
   durationMs: number;
@@ -130,6 +141,9 @@ export function parseDownloadCommand(
   let cookiesFile: string | undefined;
   let username: string | undefined;
   let sessionFile: string | undefined;
+  let videoQuality: TikwmVideoQuality | undefined;
+  let downloadMusic = false;
+  let musicOnly = false;
 
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
@@ -223,6 +237,23 @@ export function parseDownloadCommand(
       continue;
     }
 
+    if (option === "--quality") {
+      videoQuality = readTikwmVideoQuality(
+        readOptionValue(args, ++index, option),
+      );
+      continue;
+    }
+
+    if (option === "--music") {
+      downloadMusic = true;
+      continue;
+    }
+
+    if (option === "--music-only") {
+      musicOnly = true;
+      continue;
+    }
+
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
@@ -230,6 +261,20 @@ export function parseDownloadCommand(
     throw new CliUsageError(
       "--with-metadata and --metadata-only cannot be used together",
     );
+  }
+
+  if (downloadMusic && musicOnly) {
+    throw new CliUsageError("--music and --music-only cannot be used together");
+  }
+
+  if (metadataOnly && (downloadMusic || musicOnly || videoQuality)) {
+    throw new CliUsageError(
+      "--metadata-only does not accept --quality, --music, or --music-only",
+    );
+  }
+
+  if (musicOnly && videoQuality) {
+    throw new CliUsageError("--quality cannot be used with --music-only");
   }
 
   const hasItemFilter =
@@ -245,10 +290,11 @@ export function parseDownloadCommand(
     hasItemFilter &&
     provider !== "auto" &&
     provider !== "instaloader" &&
-    provider !== "btch"
+    provider !== "btch" &&
+    provider !== "tikwm"
   ) {
     throw new CliUsageError(
-      "--items and --exclude-items are supported only by Instagram and Threads downloads",
+      "--items and --exclude-items are supported only by Instagram, Threads, and TikTok photo downloads",
     );
   }
 
@@ -256,6 +302,12 @@ export function parseDownloadCommand(
     ...(itemSelection ? { itemSelection } : {}),
     ...(itemExclusion ? { itemExclusion } : {}),
   };
+
+  if (hasItemFilter && musicOnly) {
+    throw new CliUsageError(
+      "--items and --exclude-items cannot be used with --music-only",
+    );
+  }
 
   if (commentLimit !== undefined && !includeComments) {
     throw new CliUsageError("--comment-limit requires --comments");
@@ -288,7 +340,10 @@ export function parseDownloadCommand(
       hasMetadataOptions ||
       cookiesFile ||
       username ||
-      sessionFile
+      sessionFile ||
+      videoQuality ||
+      downloadMusic ||
+      musicOnly
     ) {
       throw new CliUsageError(
         "provider-specific options require an explicit provider",
@@ -315,7 +370,10 @@ export function parseDownloadCommand(
       hasMetadataOptions ||
       cookiesFile ||
       username ||
-      sessionFile
+      sessionFile ||
+      videoQuality ||
+      downloadMusic ||
+      musicOnly
     ) {
       throw new CliUsageError(
         "metadata and provider options are not supported by aria2c",
@@ -333,6 +391,9 @@ export function parseDownloadCommand(
   }
 
   if (provider === "yt-dlp") {
+    if (videoQuality || downloadMusic || musicOnly) {
+      throw new CliUsageError("TikWM options require --provider tikwm");
+    }
     if (username || sessionFile) {
       throw new CliUsageError(
         "--username and --session-file require --provider instaloader",
@@ -398,6 +459,9 @@ export function parseDownloadCommand(
   }
 
   if (provider === "btch") {
+    if (videoQuality || downloadMusic || musicOnly) {
+      throw new CliUsageError("TikWM options require --provider tikwm");
+    }
     if (metadataFieldNames !== undefined) {
       throw new CliUsageError("--meta is not supported by BTCH");
     }
@@ -423,6 +487,41 @@ export function parseDownloadCommand(
         ...itemOptions,
       },
     };
+  }
+
+  if (provider === "tikwm") {
+    if (metadataFieldNames !== undefined) {
+      throw new CliUsageError("--meta is not supported by TikWM");
+    }
+    if (username || sessionFile) {
+      throw new CliUsageError(
+        "--username and --session-file require --provider instaloader",
+      );
+    }
+    if (metadataOnly) {
+      return {
+        action: "metadata",
+        provider,
+        request: { url, outputDir },
+      };
+    }
+    return {
+      action: "download",
+      request: {
+        url,
+        outputDir,
+        provider,
+        videoQuality,
+        writeMetadata,
+        downloadMusic,
+        musicOnly,
+        ...itemOptions,
+      },
+    };
+  }
+
+  if (videoQuality || downloadMusic || musicOnly) {
+    throw new CliUsageError("TikWM options require --provider tikwm");
   }
 
   const metadataFields = metadataFieldNames
@@ -508,6 +607,16 @@ function readInstaloaderMetadataFields(
   }
 
   return fields;
+}
+
+function readTikwmVideoQuality(value: string): TikwmVideoQuality {
+  if ((tikwmVideoQualities as readonly string[]).includes(value)) {
+    return value as TikwmVideoQuality;
+  }
+
+  throw new CliUsageError(
+    `--quality must be one of: ${tikwmVideoQualities.join(", ")}`,
+  );
 }
 
 function readMediaItemSelection(

@@ -195,7 +195,7 @@ behavior belongs in the README.
 | Document parsing | `ParserService` with LlamaParse and local MarkItDown providers |
 | Image generation | Direct `VertexImageProvider` |
 | Video generation | Direct `VertexVideoProvider` through Bifrost's asynchronous video API |
-| Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote BTCH support for Xiaohongshu posts, Threads posts, and Spotify tracks |
+| Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote TikWM and BTCH support |
 | Media processing | `MediaProcessorService` with Sharp, narrow libheif HEIC conversion, FFmpeg audio/video processing, rembg, and remove.bg |
 | News | `NewsService` with GNews, Currents, and NewsData |
 | Notifications | `NotifierService` with Discord and Telegram |
@@ -315,6 +315,14 @@ CLI taxonomy remains independent from service composition. Public `audio` and
 `video` command groups share `MediaProcessorService` and the FFmpeg provider;
 interfaces restrict operations and output formats for each user-facing domain.
 Do not duplicate providers or services merely because CLI namespaces overlap.
+
+Media downloading also uses deterministic URL routing.
+Recognized public TikTok post and short-link URLs route to the narrow TikWM
+provider. TikWM owns its unofficial remote API transport, defensive metadata
+normalization, video/photo/story classification, source-music handling,
+carousel item selection, MIME-based output extensions, and collision-safe
+writes. The story marker remains metadata rather than a separate media type.
+TikWM failure never invokes yt-dlp, aria2c, or another downloader.
 
 ## Shared code
 
