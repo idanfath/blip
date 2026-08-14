@@ -36,6 +36,61 @@ describe("MediaDownloaderService", () => {
     expect(calls).toEqual(["instaloader"]);
   });
 
+  test("forwards automatic item selection to Instagram and Threads", async () => {
+    const itemSelection = [
+      { start: 1, end: 1 },
+      { start: 3, end: 4 },
+    ];
+    const itemExclusion = [{ start: 3, end: 3 }];
+
+    for (const [url, expectedProvider] of [
+      ["https://www.instagram.com/p/ABC123/", "instaloader"],
+      ["https://www.threads.com/@person/post/ABC123", "btch"],
+    ] as const) {
+      const calls: string[] = [];
+      const requests: unknown[] = [];
+      const service = createService(calls, requests);
+
+      await service.download({
+        url,
+        provider: "auto",
+        itemSelection,
+        itemExclusion,
+      });
+
+      expect(calls).toEqual([expectedProvider]);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        url,
+        itemSelection,
+        itemExclusion,
+      });
+    }
+  });
+
+  test("rejects automatic item selection for unsupported downloads", async () => {
+    const calls: string[] = [];
+    const service = createService(calls);
+
+    for (const url of [
+      "https://www.youtube.com/watch?v=video",
+      "https://www.xiaohongshu.com/explore/ABC123",
+      "https://example.com/file.zip",
+    ]) {
+      await expect(
+        service.download({
+          url,
+          provider: "auto",
+          itemExclusion: [{ start: 1, end: 1 }],
+        }),
+      ).rejects.toThrow(
+        "item selection is supported only for Instagram and Threads downloads",
+      );
+    }
+
+    expect(calls).toEqual([]);
+  });
+
   test("routes BTCH-supported URLs to BTCH", async () => {
     for (const url of [
       "https://www.threads.com/@person/post/ABC123",
@@ -92,7 +147,10 @@ describe("MediaDownloaderService", () => {
   });
 });
 
-function createService(calls: string[]): MediaDownloaderService {
+function createService(
+  calls: string[],
+  requests: unknown[] = [],
+): MediaDownloaderService {
   return new MediaDownloaderService(
     {
       config: defaultAria2cConfig,
@@ -101,8 +159,9 @@ function createService(calls: string[]): MediaDownloaderService {
         ok: true,
         configuredBinary: "aria2c",
       }),
-      download: async () => {
+      download: async (request) => {
         calls.push("aria2c");
+        requests.push(request);
         return {
           provider: "aria2c",
           outputDir: "/downloads",
@@ -118,8 +177,9 @@ function createService(calls: string[]): MediaDownloaderService {
         configuredBinary: "yt-dlp",
         warnings: [],
       }),
-      download: async () => {
+      download: async (request) => {
         calls.push("yt-dlp");
+        requests.push(request);
         return {
           provider: "yt-dlp",
           outputDir: "/downloads",
@@ -141,8 +201,9 @@ function createService(calls: string[]): MediaDownloaderService {
         configuredBinary: "instaloader",
         warnings: [],
       }),
-      download: async () => {
+      download: async (request) => {
         calls.push("instaloader");
+        requests.push(request);
         return {
           provider: "instaloader",
           outputDir: "/downloads",
@@ -158,8 +219,9 @@ function createService(calls: string[]): MediaDownloaderService {
     },
     {
       config: defaultBtchConfig,
-      download: async () => {
+      download: async (request) => {
         calls.push("btch");
+        requests.push(request);
         return {
           provider: "btch",
           platform: "threads",

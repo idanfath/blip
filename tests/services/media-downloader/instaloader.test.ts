@@ -80,6 +80,70 @@ describe("InstaloaderProvider", () => {
     ]);
   });
 
+  test("downloads included ranges after exclusions with native slide selection", async () => {
+    const outputDir = resolve("storage/instagram");
+    const invocations: string[][] = [];
+    const provider = createProvider({
+      listDirectory: async (path) =>
+        path === outputDir
+          ? [
+              "ABC123_1.jpg",
+              "ABC123_2.jpg",
+              "ABC123_3.mp4",
+              "ABC123_4.jpg",
+              "ABC123_10.jpg",
+            ]
+          : ["ABC123.json"],
+      readTextFile: async () => carouselMetadataJson,
+      runProcess: async (_command, args) => {
+        invocations.push([...args]);
+        return successfulResult();
+      },
+    });
+
+    const result = await provider.download({
+      url: "https://www.instagram.com/p/ABC123/",
+      outputDir,
+      itemSelection: [{ start: 1, end: 4 }],
+      itemExclusion: [{ start: 2, end: 2 }],
+    });
+
+    expect(
+      invocations
+        .filter((args) => args.includes("--slide"))
+        .map((args) => args[args.indexOf("--slide") + 1]),
+    ).toEqual(["1", "3-4"]);
+    expect(invocations[0]).toContain("--no-pictures");
+    expect(result.outputPaths).toEqual([
+      join(outputDir, "ABC123_1.jpg"),
+      join(outputDir, "ABC123_3.mp4"),
+      join(outputDir, "ABC123_4.jpg"),
+    ]);
+    expect(result.durationMs).toBe(30);
+  });
+
+  test("rejects media item selection beyond the carousel length", async () => {
+    let invocations = 0;
+    const provider = createProvider({
+      listDirectory: async () => ["ABC123.json"],
+      readTextFile: async () => metadataJson,
+      runProcess: async () => {
+        invocations += 1;
+        return successfulResult();
+      },
+    });
+
+    await expect(
+      provider.download({
+        url: "https://www.instagram.com/p/ABC123/",
+        itemSelection: [{ start: 3, end: 3 }],
+      }),
+    ).rejects.toThrow(
+      "media item selection requests item 3, but only 2 items are available",
+    );
+    expect(invocations).toBe(1);
+  });
+
   test("extracts selected metadata without downloading media", async () => {
     let args: readonly string[] = [];
     let removed = false;
@@ -271,6 +335,15 @@ const metadataJson = JSON.stringify({
           },
         },
       ],
+    },
+  },
+});
+
+const carouselMetadataJson = JSON.stringify({
+  node: {
+    __typename: "GraphSidecar",
+    edge_sidecar_to_children: {
+      edges: [{ node: {} }, { node: {} }, { node: {} }, { node: {} }],
     },
   },
 });

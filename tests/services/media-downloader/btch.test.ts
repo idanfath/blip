@@ -221,6 +221,71 @@ describe("BtchProvider", () => {
     });
   });
 
+  test("downloads only selected Threads carousel items", async () => {
+    const outputDir = await makeTemporaryDirectory();
+    const downloaded: string[] = [];
+    const provider = createProvider(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://backend.example/threads?")) {
+        return Response.json({
+          status: true,
+          type: "image",
+          image: "https://cdn.example/media/first.webp",
+        });
+      }
+      if (url === "https://www.threads.com/t/ABC123/embed/") {
+        return new Response(
+          ["first", "second", "third"]
+            .map(
+              (name) =>
+                `<div class="MediaScrollImageContainer"><img class="img" src="https://cdn.example/media/${name}.webp" /></div>`,
+            )
+            .join(""),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith("https://cdn.example/media/")) {
+        downloaded.push(url);
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+      }
+      throw new Error(`unexpected request: ${url}`);
+    });
+
+    const result = await provider.download({
+      url: "https://www.threads.com/@person/post/ABC123",
+      outputDir,
+      itemSelection: [{ start: 1, end: 3 }],
+      itemExclusion: [{ start: 1, end: 1 }],
+    });
+
+    expect(downloaded).toEqual([
+      "https://cdn.example/media/second.webp",
+      "https://cdn.example/media/third.webp",
+    ]);
+    expect(result.outputPaths).toEqual([
+      join(outputDir, "threads-ABC123-2.webp"),
+      join(outputDir, "threads-ABC123-3.webp"),
+    ]);
+  });
+
+  test("rejects item selection for other BTCH platforms before fetching", async () => {
+    let fetched = false;
+    const provider = createProvider(async () => {
+      fetched = true;
+      throw new Error("unexpected request");
+    });
+
+    await expect(
+      provider.download({
+        url: "https://www.xiaohongshu.com/explore/ABC123",
+        itemExclusion: [{ start: 1, end: 1 }],
+      }),
+    ).rejects.toThrow(
+      "media item selection is supported only for Threads downloads",
+    );
+    expect(fetched).toBe(false);
+  });
+
   test("rejects local media URLs returned by BTCH", async () => {
     const provider = createProvider(async () =>
       Response.json({

@@ -105,6 +105,17 @@ describe("renderHelp", () => {
     expect(output).toContain("comments metadata field requires --comments");
   });
 
+  test("renders automatic media item selection", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "download"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("--items");
+    expect(output).toContain("--exclude-items");
+    expect(output).toContain("1,3-5");
+    expect(output).toContain("Uses all items when --items is omitted");
+    expect(output).toContain("Works with automatic provider selection");
+  });
+
   test("renders root commands and help guidance", () => {
     const output = renderHelp(rootCommandSpec);
 

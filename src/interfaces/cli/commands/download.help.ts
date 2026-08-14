@@ -99,6 +99,18 @@ const btchHelp: CliCommandSpec = {
       description: "Choose the destination directory",
     },
     {
+      flags: ["--items"],
+      valueName: "selection",
+      description: "Select one-based Threads media items",
+      notes: ["Accepts values such as 1, 1-3, or 1,3-5"],
+    },
+    {
+      flags: ["--exclude-items"],
+      valueName: "selection",
+      description: "Exclude one-based Threads media items",
+      notes: ["Uses all items when --items is omitted"],
+    },
+    {
       flags: ["--with-metadata"],
       description: "Download media and keep normalized metadata",
     },
@@ -127,6 +139,18 @@ const instaloaderHelp: CliCommandSpec = {
       flags: ["--dir"],
       valueName: "path",
       description: "Choose the destination directory",
+    },
+    {
+      flags: ["--items"],
+      valueName: "selection",
+      description: "Select one-based Instagram media items",
+      notes: ["Accepts values such as 1, 1-3, or 1,3-5"],
+    },
+    {
+      flags: ["--exclude-items"],
+      valueName: "selection",
+      description: "Exclude one-based Instagram media items",
+      notes: ["Uses all items when --items is omitted"],
     },
     {
       flags: ["--with-metadata"],
@@ -179,6 +203,24 @@ export const downloadHelp: CliCommandSpec = {
       flags: ["--dir"],
       valueName: "path",
       description: "Choose the destination directory",
+    },
+    {
+      flags: ["--items"],
+      valueName: "selection",
+      description: "Select one-based Instagram or Threads media items",
+      notes: [
+        "Accepts values such as 1, 1-3, or 1,3-5",
+        "Works with automatic provider selection",
+      ],
+    },
+    {
+      flags: ["--exclude-items"],
+      valueName: "selection",
+      description: "Exclude one-based Instagram or Threads media items",
+      notes: [
+        "Uses all items when --items is omitted",
+        "Works with automatic provider selection",
+      ],
     },
     {
       flags: ["--out"],
@@ -248,7 +290,7 @@ export const downloadHelp: CliCommandSpec = {
   ],
   topics: [aria2cHelp, ytDlpHelp, instaloaderHelp, btchHelp],
   notes: [
-    "Provider-specific options require an explicit provider.",
+    "Provider-specific options require an explicit provider; --items and --exclude-items work with automatic Instagram and Threads routing.",
     "Use blip help download <provider> for focused provider details.",
   ],
 };

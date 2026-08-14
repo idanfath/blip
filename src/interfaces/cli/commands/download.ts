@@ -8,6 +8,7 @@ import {
   type DownloadRequest,
   type InstaloaderMetadataField,
   type InstaloaderMetadataRequest,
+  type MediaItemRange,
   type YtDlpMetadataField,
   type YtDlpMetadataRequest,
 } from "@src/services/media-downloader/index.ts";
@@ -116,6 +117,8 @@ export function parseDownloadCommand(
 
   let provider: DownloadProvider = "auto";
   let outputDir: string | undefined;
+  let itemSelection: MediaItemRange[] | undefined;
+  let itemExclusion: MediaItemRange[] | undefined;
   let fileName: string | undefined;
   let outputTemplate: string | undefined;
   let maxResolution: number | undefined;
@@ -138,6 +141,22 @@ export function parseDownloadCommand(
 
     if (option === "--dir") {
       outputDir = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--items") {
+      itemSelection = readMediaItemSelection(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--exclude-items") {
+      itemExclusion = readMediaItemSelection(
+        readOptionValue(args, ++index, option),
+        option,
+      );
       continue;
     }
 
@@ -213,6 +232,31 @@ export function parseDownloadCommand(
     );
   }
 
+  const hasItemFilter =
+    itemSelection !== undefined || itemExclusion !== undefined;
+
+  if (hasItemFilter && metadataOnly) {
+    throw new CliUsageError(
+      "--items and --exclude-items cannot be used with --metadata-only",
+    );
+  }
+
+  if (
+    hasItemFilter &&
+    provider !== "auto" &&
+    provider !== "instaloader" &&
+    provider !== "btch"
+  ) {
+    throw new CliUsageError(
+      "--items and --exclude-items are supported only by Instagram and Threads downloads",
+    );
+  }
+
+  const itemOptions = {
+    ...(itemSelection ? { itemSelection } : {}),
+    ...(itemExclusion ? { itemExclusion } : {}),
+  };
+
   if (commentLimit !== undefined && !includeComments) {
     throw new CliUsageError("--comment-limit requires --comments");
   }
@@ -253,7 +297,12 @@ export function parseDownloadCommand(
 
     return {
       action: "download",
-      request: { url, outputDir, provider },
+      request: {
+        url,
+        outputDir,
+        provider,
+        ...itemOptions,
+      },
     };
   }
 
@@ -366,7 +415,13 @@ export function parseDownloadCommand(
     }
     return {
       action: "download",
-      request: { url, outputDir, provider, writeMetadata },
+      request: {
+        url,
+        outputDir,
+        provider,
+        writeMetadata,
+        ...itemOptions,
+      },
     };
   }
 
@@ -398,6 +453,7 @@ export function parseDownloadCommand(
       metadataFields,
       username,
       sessionFile,
+      ...itemOptions,
     },
   };
 }
@@ -452,6 +508,33 @@ function readInstaloaderMetadataFields(
   }
 
   return fields;
+}
+
+function readMediaItemSelection(
+  value: string,
+  option: "--items" | "--exclude-items",
+): MediaItemRange[] {
+  const ranges = value.split(",").map((part) => {
+    const match = /^([1-9]\d*)(?:-([1-9]\d*))?$/.exec(part.trim());
+    if (!match) {
+      throw new CliUsageError(
+        `${option} must use positive item numbers or ranges like 1,3-5`,
+      );
+    }
+
+    const start = Number(match[1]);
+    const end = Number(match[2] ?? match[1]);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+      throw new CliUsageError(`${option} values must be safe integers`);
+    }
+    if (start > end) {
+      throw new CliUsageError(`${option} ranges must be ascending`);
+    }
+
+    return { start, end };
+  });
+
+  return ranges;
 }
 
 function readPositiveInteger(value: string, option: string): number {

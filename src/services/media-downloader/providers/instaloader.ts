@@ -23,6 +23,11 @@ import {
   InstaloaderProcessError,
 } from "../errors.ts";
 import {
+  mediaItemIsSelected,
+  normalizeMediaItemSelection,
+  resolveMediaItemSelection,
+} from "../item-selection.ts";
+import {
   defaultInstaloaderMetadataFields,
   instaloaderMetadataFields,
   type InstaloaderDiagnostic,
@@ -34,6 +39,7 @@ import {
   type InstaloaderMetadataField,
   type InstaloaderMetadataRequest,
   type InstaloaderMetadataResult,
+  type MediaItemRange,
 } from "../types.ts";
 
 type ProcessRunner = (
@@ -104,6 +110,13 @@ export class InstaloaderProvider {
     request: InstaloaderDownloadRequest,
   ): Promise<InstaloaderDownloadResult> {
     const shortcode = extractInstagramShortcode(request.url);
+    const requestedItemSelection = request.itemSelection
+      ? normalizeMediaItemSelection(request.itemSelection)
+      : undefined;
+    const itemExclusion = request.itemExclusion
+      ? normalizeMediaItemSelection(request.itemExclusion)
+      : undefined;
+    let itemSelection: MediaItemRange[] | undefined;
     if (request.metadataFields !== undefined && !request.writeMetadata) {
       throw new TypeError("metadata fields require metadata output");
     }
@@ -111,19 +124,52 @@ export class InstaloaderProvider {
     const fields = request.writeMetadata
       ? resolveMetadataFields(request.metadataFields)
       : undefined;
+    let durationMs = 0;
+
+    if (requestedItemSelection || itemExclusion) {
+      const metadataResult = await this.getMetadata({
+        url: request.url,
+        metadataFields: ["mediaCount"],
+        username: request.username,
+        sessionFile: request.sessionFile,
+      });
+      const itemCount = metadataResult.metadata.mediaCount;
+      if (!itemCount) {
+        throw new InstaloaderOutputError(
+          "instaloader metadata did not include a media item count",
+        );
+      }
+      itemSelection = resolveMediaItemSelection(
+        itemCount,
+        requestedItemSelection,
+        itemExclusion,
+      );
+      durationMs += metadataResult.durationMs;
+    }
+
     const binary = this.resolveBinary();
     const auth = await this.resolveAuth(request.username, request.sessionFile);
     const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
 
     await this.dependencies.ensureDirectory(outputDir);
 
-    const args = buildArgs(shortcode, outputDir, auth, {
-      downloadMedia: true,
-      writeMetadata: request.writeMetadata === true,
-    });
-    const processResult = await this.execute(binary, args, auth.sessionPath);
+    for (const itemRange of itemSelection ?? [undefined]) {
+      const args = buildArgs(shortcode, outputDir, auth, {
+        downloadMedia: true,
+        writeMetadata: request.writeMetadata === true,
+        itemRange,
+      });
+      const processResult = await this.execute(binary, args, auth.sessionPath);
+      durationMs += processResult.durationMs;
+    }
+
     const names = await this.dependencies.listDirectory(outputDir);
-    const outputPaths = collectMediaPaths(names, outputDir, shortcode);
+    const outputPaths = collectMediaPaths(
+      names,
+      outputDir,
+      shortcode,
+      itemSelection,
+    );
 
     if (outputPaths.length === 0) {
       throw new InstaloaderOutputError(
@@ -135,7 +181,7 @@ export class InstaloaderProvider {
       provider: "instaloader",
       outputDir,
       outputPaths,
-      durationMs: processResult.durationMs,
+      durationMs,
     };
 
     if (fields) {
@@ -419,7 +465,11 @@ function buildArgs(
   shortcode: string,
   outputDir: string,
   auth: ResolvedAuth,
-  options: { downloadMedia: boolean; writeMetadata: boolean },
+  options: {
+    downloadMedia: boolean;
+    writeMetadata: boolean;
+    itemRange?: MediaItemRange;
+  },
 ): string[] {
   const args = [
     "--quiet",
@@ -443,6 +493,11 @@ function buildArgs(
     args.push("--no-metadata-json");
   }
 
+  if (options.itemRange) {
+    const { start, end } = options.itemRange;
+    args.push("--slide", start === end ? String(start) : `${start}-${end}`);
+  }
+
   if (auth.username && auth.sessionPath) {
     args.push("--login", auth.username, "--sessionfile", auth.sessionPath);
   }
@@ -455,14 +510,52 @@ function collectMediaPaths(
   names: readonly string[],
   outputDir: string,
   shortcode: string,
+  itemSelection?: readonly MediaItemRange[],
 ): string[] {
   return names
-    .filter((name) => {
+    .map((name) => {
       const extension = extname(name).toLowerCase();
-      return name.startsWith(shortcode) && mediaExtensions.has(extension);
+      if (!mediaExtensions.has(extension)) {
+        return undefined;
+      }
+
+      const itemIndex = readMediaItemIndex(name, shortcode, extension);
+      if (
+        itemIndex === undefined ||
+        (itemSelection && !mediaItemIsSelected(itemIndex, itemSelection))
+      ) {
+        return undefined;
+      }
+
+      return { itemIndex, name };
     })
-    .sort()
-    .map((name) => resolve(outputDir, name));
+    .filter(
+      (item): item is { itemIndex: number; name: string } => item !== undefined,
+    )
+    .sort(
+      (left, right) =>
+        left.itemIndex - right.itemIndex || left.name.localeCompare(right.name),
+    )
+    .map(({ name }) => resolve(outputDir, name));
+}
+
+function readMediaItemIndex(
+  name: string,
+  shortcode: string,
+  extension: string,
+): number | undefined {
+  const stem = name.slice(0, -extension.length);
+  if (stem === shortcode) {
+    return 1;
+  }
+
+  const prefix = `${shortcode}_`;
+  if (!stem.startsWith(prefix)) {
+    return undefined;
+  }
+
+  const index = Number(stem.slice(prefix.length));
+  return Number.isSafeInteger(index) && index > 0 ? index : undefined;
 }
 
 function selectMetadataFile(

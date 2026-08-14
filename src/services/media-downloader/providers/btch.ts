@@ -9,6 +9,11 @@ import {
   writeOutputFile,
 } from "@src/shared/files/write-output-file.ts";
 import { defaultBtchConfig, type BtchConfig } from "../config.ts";
+import {
+  mediaItemIsSelected,
+  normalizeMediaItemSelection,
+  resolveMediaItemSelection,
+} from "../item-selection.ts";
 import type {
   BtchDownloadRequest,
   BtchDownloadResult,
@@ -22,6 +27,7 @@ import type {
   BtchThreadsMetadata,
   BtchXiaohongshuDownload,
   BtchXiaohongshuMetadata,
+  MediaItemRange,
 } from "../types.ts";
 
 const btchClientVersion = "6.0.37";
@@ -58,9 +64,32 @@ export class BtchProvider {
 
   async download(request: BtchDownloadRequest): Promise<BtchDownloadResult> {
     const startedAt = performance.now();
+    const requestedItemSelection = request.itemSelection
+      ? normalizeMediaItemSelection(request.itemSelection)
+      : undefined;
+    const itemExclusion = request.itemExclusion
+      ? normalizeMediaItemSelection(request.itemExclusion)
+      : undefined;
+    const hasItemFilter =
+      requestedItemSelection !== undefined || itemExclusion !== undefined;
+    if (hasItemFilter && detectBtchPlatform(request.url) !== "threads") {
+      throw new TypeError(
+        "media item selection is supported only for Threads downloads",
+      );
+    }
     const resolvedMetadata = await this.resolveMetadata(request.url);
     const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
-    const media = selectMedia(resolvedMetadata);
+    const availableMedia = selectMedia(resolvedMetadata);
+    const itemSelection = hasItemFilter
+      ? resolveMediaItemSelection(
+          availableMedia.length,
+          requestedItemSelection,
+          itemExclusion,
+        )
+      : undefined;
+    const media = itemSelection
+      ? selectMediaItems(availableMedia, itemSelection)
+      : availableMedia;
     const outputPaths: string[] = [];
 
     for (const item of media) {
@@ -620,6 +649,13 @@ function parseSpotify(payload: unknown): BtchSpotifyMetadata {
   }
 
   return metadata;
+}
+
+function selectMediaItems(
+  media: readonly MediaDownload[],
+  selection: readonly MediaItemRange[],
+): MediaDownload[] {
+  return media.filter((_, index) => mediaItemIsSelected(index + 1, selection));
 }
 
 function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {

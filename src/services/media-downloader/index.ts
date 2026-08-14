@@ -70,6 +70,8 @@ export type {
   InstaloaderMetadataOptions,
   InstaloaderMetadataRequest,
   InstaloaderMetadataResult,
+  MediaItemRange,
+  MediaItemSelectionOptions,
   YtDlpComment,
   YtDlpDiagnostic,
   YtDlpDownloadRequest,

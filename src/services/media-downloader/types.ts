@@ -107,6 +107,16 @@ export type BaseDownloadRequest = {
   outputDir?: string;
 };
 
+export type MediaItemRange = {
+  start: number;
+  end: number;
+};
+
+export type MediaItemSelectionOptions = {
+  itemSelection?: readonly MediaItemRange[];
+  itemExclusion?: readonly MediaItemRange[];
+};
+
 export type Aria2cDownloadRequest = BaseDownloadRequest & {
   fileName?: string;
 };
@@ -134,6 +144,7 @@ export type InstaloaderMetadataOptions = {
 };
 
 export type InstaloaderDownloadRequest = BaseDownloadRequest &
+  MediaItemSelectionOptions &
   InstaloaderMetadataOptions & {
     writeMetadata?: boolean;
   };
@@ -144,16 +155,18 @@ export type InstaloaderMetadataRequest = InstaloaderMetadataOptions &
 export const btchPlatforms = ["xiaohongshu", "threads", "spotify"] as const;
 export type BtchPlatform = (typeof btchPlatforms)[number];
 
-export type BtchDownloadRequest = BaseDownloadRequest & {
-  writeMetadata?: boolean;
-};
+export type BtchDownloadRequest = BaseDownloadRequest &
+  MediaItemSelectionOptions & {
+    writeMetadata?: boolean;
+  };
 
 export type BtchMetadataRequest = BaseDownloadRequest;
 
 export type DownloadRequest =
-  | (BaseDownloadRequest & {
-      provider?: "auto";
-    })
+  | (BaseDownloadRequest &
+      MediaItemSelectionOptions & {
+        provider?: "auto";
+      })
   | (Aria2cDownloadRequest & {
       provider: "aria2c";
     })

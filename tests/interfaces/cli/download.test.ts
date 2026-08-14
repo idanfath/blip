@@ -21,6 +21,48 @@ describe("parseDownloadCommand", () => {
     });
   });
 
+  test("parses automatic media item selection", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.instagram.com/p/ABC123/",
+        "--items",
+        "1,3-5",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.instagram.com/p/ABC123/",
+        outputDir: undefined,
+        provider: "auto",
+        itemSelection: [
+          { start: 1, end: 1 },
+          { start: 3, end: 5 },
+        ],
+      },
+    });
+  });
+
+  test("parses automatic media item exclusion", () => {
+    expect(
+      parseDownloadCommand([
+        "https://www.threads.com/@person/post/ABC123",
+        "--exclude-items",
+        "2,4-5",
+      ]),
+    ).toEqual({
+      action: "download",
+      request: {
+        url: "https://www.threads.com/@person/post/ABC123",
+        outputDir: undefined,
+        provider: "auto",
+        itemExclusion: [
+          { start: 2, end: 2 },
+          { start: 4, end: 5 },
+        ],
+      },
+    });
+  });
+
   test("parses aria2c literal output names", () => {
     expect(
       parseDownloadCommand([
@@ -204,6 +246,51 @@ describe("parseDownloadCommand", () => {
         "--metadata-only",
       ]),
     ).toThrow(CliUsageError);
+  });
+
+  test("rejects invalid or unsupported media item selection", () => {
+    for (const value of ["", "0", "3-1", "1,,3", "1-", "1,!3"]) {
+      expect(() =>
+        parseDownloadCommand([
+          "https://www.instagram.com/p/ABC123/",
+          "--items",
+          value,
+        ]),
+      ).toThrow(CliUsageError);
+    }
+
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=video",
+        "--provider",
+        "yt-dlp",
+        "--items",
+        "1",
+      ]),
+    ).toThrow(
+      "--items and --exclude-items are supported only by Instagram and Threads downloads",
+    );
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.instagram.com/p/ABC123/",
+        "--provider",
+        "instaloader",
+        "--metadata-only",
+        "--items",
+        "1",
+      ]),
+    ).toThrow(
+      "--items and --exclude-items cannot be used with --metadata-only",
+    );
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.threads.com/@person/post/ABC123",
+        "--exclude-items",
+        "!3",
+      ]),
+    ).toThrow(
+      "--exclude-items must use positive item numbers or ranges like 1,3-5",
+    );
   });
 
   test("rejects comments without metadata output", () => {

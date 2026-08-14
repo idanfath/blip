@@ -36,6 +36,24 @@ export class MediaDownloaderService {
 
   async download(request: DownloadRequest): Promise<DownloadResult> {
     const provider = selectDownloadProvider(request);
+    const itemSelection =
+      "itemSelection" in request ? request.itemSelection : undefined;
+    const itemExclusion =
+      "itemExclusion" in request ? request.itemExclusion : undefined;
+    const hasItemFilter =
+      itemSelection !== undefined || itemExclusion !== undefined;
+
+    if (hasItemFilter && !supportsMediaItemSelection(provider, request.url)) {
+      throw new TypeError(
+        "item selection is supported only for Instagram and Threads downloads",
+      );
+    }
+
+    const itemOptions = {
+      ...(itemSelection ? { itemSelection } : {}),
+      ...(itemExclusion ? { itemExclusion } : {}),
+    };
+
     const common = {
       url: request.url,
       outputDir: request.outputDir,
@@ -64,6 +82,7 @@ export class MediaDownloaderService {
           request.provider === "instaloader" ? request.username : undefined,
         sessionFile:
           request.provider === "instaloader" ? request.sessionFile : undefined,
+        ...itemOptions,
       };
       return this.instaloader.download(instaloaderRequest);
     }
@@ -73,6 +92,7 @@ export class MediaDownloaderService {
         ...common,
         writeMetadata:
           request.provider === "btch" ? request.writeMetadata : undefined,
+        ...itemOptions,
       };
       return this.btch.download(btchRequest);
     }
@@ -96,6 +116,16 @@ export class MediaDownloaderService {
     };
     return this.ytDlp.download(ytDlpRequest);
   }
+}
+
+function supportsMediaItemSelection(
+  provider: Exclude<DownloadProvider, "auto">,
+  url: string,
+): boolean {
+  return (
+    (provider === "instaloader" && isInstagramPostUrl(url)) ||
+    (provider === "btch" && detectBtchPlatform(url) === "threads")
+  );
 }
 
 export function selectDownloadProvider(

@@ -1391,6 +1391,17 @@ Choose a shared destination directory:
 bun run blip download https://example.com/file.zip --dir storage/downloads
 ```
 
+Select one-based media items from Instagram or Threads posts without choosing a provider explicitly:
+
+```bash
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" --items 1-3
+bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --items 1,3-5
+bun run blip download "https://www.instagram.com/p/SHORTCODE/" --exclude-items 4
+bun run blip download "https://www.threads.com/@USERNAME/post/POST_ID" --items 1-15 --exclude-items 3-5
+```
+
+`--items` and `--exclude-items` accept comma-separated item numbers and inclusive ranges. Exclusions are applied after inclusions; without `--items`, exclusions start from every available item. Duplicate and overlapping selections are collapsed, and media keeps its original post order. Invalid, descending, out-of-range, or empty resulting selections fail instead of silently selecting different media. Item selection affects downloaded media only; retained metadata still describes the complete post. Other download providers reject both options before starting a download.
+
 aria2c accepts a literal output filename:
 
 ```bash
@@ -1415,7 +1426,7 @@ bun run blip download "https://www.youtube.com/watch?v=VIDEO_ID" \
   --template "%(title)s [%(id)s].%(ext)s"
 ```
 
-Provider-specific options require an explicit provider. Automatic routing never retries with another provider after a failure.
+Provider-specific options require an explicit provider. `--items` and `--exclude-items` are provider-neutral and work with automatic Instagram and Threads routing. Automatic routing never retries with another provider after a failure.
 
 ### Instagram
 
