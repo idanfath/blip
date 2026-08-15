@@ -293,6 +293,8 @@ describe("renderHelp", () => {
     expect(videoConvertOutput).not.toContain("mp3");
     expect(audioConvertOutput).toContain("mp3, m4a, opus, flac, wav");
     expect(audioConvertOutput).toContain("audio or video input");
+    expect(audioConvertOutput).toContain("--trim-silence");
+    expect(videoConvertOutput).not.toContain("--trim-silence");
     expect(audioConvertOutput).not.toContain("mp4, webm");
     expect(compressOutput).toContain("light, balanced, strong");
     expect(compressOutput).toContain("Default: balanced");
@@ -468,7 +470,7 @@ describe("renderHelp", () => {
     ]);
     const output = renderHelp(resolved!.command);
 
-    expect(output).toContain("blip transcribe <audio-path> [options]");
+    expect(output).toContain("blip transcribe <media-path> [options]");
     expect(output).toContain("groq");
     expect(output).toContain("whisper-large-v3-turbo");
     expect(output).toContain("whisper-large-v3");
@@ -479,6 +481,11 @@ describe("renderHelp", () => {
     expect(output).toContain("dg/<model> are also accepted");
     expect(output).toContain("segment, word");
     expect(output).toContain("--timestamps <values>");
+    expect(output).toContain("--trim-silence");
+    expect(output).toContain("preserves silence between spoken sections");
+    expect(output).toContain("processed audio timeline");
+    expect(output).toContain("--out <path>");
+    expect(output).toContain("--force");
     expect(output).toContain("--format <format>");
   });
 });

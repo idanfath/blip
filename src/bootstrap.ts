@@ -72,6 +72,7 @@ import {
   WeatherService,
 } from "@src/services/weather/index.ts";
 import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
+import { TranscribeWorkflow } from "@src/workflows/transcribe.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
   const database = openSqliteDatabase(config.database);
@@ -155,6 +156,12 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const openMeteo = new OpenMeteoProvider(config.weather.openMeteo);
   const weatherApi = new WeatherApiProvider(config.weather.weatherApi);
 
+  const speechToText = new SpeechToTextService(
+    groqSpeechToText,
+    nineRouterSpeechToText,
+    config.speechToText.defaultProvider,
+  );
+
   return {
     audioPlayer,
     documentProcessor,
@@ -196,11 +203,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       { cache, cacheTtlMs: config.search.cacheTtlMs },
     ),
     scriptRegistry,
-    speechToText: new SpeechToTextService(
-      groqSpeechToText,
-      nineRouterSpeechToText,
-      config.speechToText.defaultProvider,
-    ),
+    speechToText,
     textToSpeech,
     translation,
     video,
@@ -214,6 +217,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
     ),
     workflows: {
       speakAndPlay: new SpeakAndPlayWorkflow(textToSpeech, audioPlayer),
+      transcribe: new TranscribeWorkflow(mediaProcessor, speechToText),
     },
   };
 }

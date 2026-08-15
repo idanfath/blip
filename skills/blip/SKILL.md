@@ -38,7 +38,7 @@ Use `blip help <command> <operation>` for nested commands, such as
 | Convert office files to PDF | `blip office` |
 | Parse documents into text, Markdown, or JSON | `blip parse` |
 | Download files or supported media | `blip download` |
-| Transcribe audio | `blip transcribe` |
+| Transcribe local audio or video | `blip transcribe` |
 | Synthesize or play speech | `blip speak` |
 | Send notifications | `blip notify` |
 | Generate QR codes | `blip qr` |
@@ -87,6 +87,27 @@ TikWM. Run `blip help download tikwm` before using provider-specific controls.
 - Do not add a story flag. Blip detects stories from TikWM metadata.
 - TikWM is an unofficial remote service that receives the target URL. Never
   claim it is TikTok's official API or silently fall back after failure.
+
+## Transcription
+
+Run `blip help transcribe` before using provider models, timestamps, or media
+preprocessing. Audio in supported speech formats uploads directly. Video and
+other local media require FFmpeg to extract temporary WAV audio.
+
+- Use `--trim-silence` only when leading and trailing silence should be removed.
+  Internal pauses remain intact.
+- Timestamps combined with `--trim-silence` reference processed audio, not the
+  original media timeline.
+- Use `--out` to save `.txt` or `.json` transcripts. Existing files require
+  explicit `--force`.
+- Do not claim that the speech-to-text provider accepts video. Blip converts it
+  locally before making one provider request.
+
+To save trimmed audio before a separate timestamped transcription, use:
+
+```bash
+blip audio convert input.mp4 --to wav --trim-silence --out trimmed.wav
+```
 
 ## Invocation rules
 

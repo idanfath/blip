@@ -24,3 +24,4 @@ export * from "./services/translation/index.ts";
 export * from "./services/video/index.ts";
 export * from "./services/weather/index.ts";
 export * from "./workflows/speak-and-play.ts";
+export * from "./workflows/transcribe.ts";

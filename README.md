@@ -375,9 +375,16 @@ bun run blip audio convert song.wav --to m4a
 bun run blip audio convert song.wav --to opus
 bun run blip audio convert song.wav --to flac
 bun run blip audio convert song.wav --to wav
+bun run blip audio convert recording.mp4 --to wav --trim-silence --out trimmed.wav
 ```
 
-Audio targets are MP3, M4A, Opus, FLAC, and WAV. Audio conversion selects the first audio stream. Video, subtitles, data streams, and attachments are not copied. The command namespaces classify user intent and output; both use the same media-processing service and FFmpeg provider internally.
+Audio targets are MP3, M4A, Opus, FLAC, and WAV. Audio conversion selects the
+first audio stream. `--trim-silence` removes leading and trailing silence while
+preserving internal pauses. It uses the same -50 dB, 0.1-second detection preset
+and 0.05-second edge padding as transcription preprocessing. Video, subtitles,
+data streams, and attachments are not copied. The command namespaces classify
+user intent and output; both use the same media-processing service and FFmpeg
+provider internally.
 
 Compress any input containing video to MP4:
 
@@ -1162,10 +1169,42 @@ News results normalize article and source identifiers, titles, HTTP or HTTPS URL
 
 Configure direct Groq transcription with `BLIP_GROQ_API_KEY`, or configure 9Router with `BLIP_9ROUTER_BASE_URL`, `BLIP_9ROUTER_API_KEY`, and an optional `BLIP_9ROUTER_STT_MODEL`. `BLIP_STT_PROVIDER` accepts `groq` or `9router`. Groq uses its fixed Whisper model list. 9Router accepts configured `groq/<model>` and `dg/<model>` route IDs such as `groq/whisper-large-v3` or `dg/nova-3`.
 
-Transcribe with the configured or sole available provider:
+Transcribe audio with the configured or sole available provider:
 
 ```bash
 bun run blip transcribe recording.mp3
+```
+
+Video and audio formats outside the direct speech-to-text input set are
+converted to temporary WAV audio with FFmpeg. The first audio stream is used,
+and the temporary file is removed after success or failure:
+
+```bash
+bun run blip transcribe interview.mp4
+```
+
+Optionally trim leading and trailing silence before transcription. Internal
+pauses remain intact. Blip detects silence below -50 dB for at least 0.1 seconds
+and keeps 0.05 seconds of padding at each trimmed edge:
+
+```bash
+bun run blip transcribe interview.mp4 --trim-silence
+```
+
+`--trim-silence` may be combined with `--timestamps`. Those timestamps are
+relative to the processed audio timeline, not the original media timeline.
+Video timestamps without silence trimming are relative to the extracted audio
+timeline.
+
+Write text or JSON directly with `--out`. Existing files are preserved unless
+`--force` is supplied:
+
+```bash
+bun run blip transcribe interview.mp4 \
+  --trim-silence \
+  --timestamps segment \
+  --format json \
+  --out transcript.json
 ```
 
 Select direct Groq and provide a language hint:
@@ -1204,9 +1243,23 @@ const result = await blip.speechToText.transcribe({
   language: "id",
   timestamps: ["segment"],
 });
+
+const videoResult = await blip.workflows.transcribe.run({
+  inputPath: "interview.mp4",
+  trimSilence: true,
+  provider: "groq",
+});
 ```
 
-The service accepts audio only. Initial supported extensions are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. URLs, video containers, downloading, audio extraction, conversion, translation, streaming, diarization, retries, Blip-level fallback, caching, and transcript persistence are outside this operation. Blip makes one request to the selected provider. 9Router route modules only adapt request and response differences; 9Router remains responsible for its own connection selection and internal account routing.
+The speech-to-text service accepts audio Blobs only. Initial direct extensions
+are `.flac`, `.mp3`, `.mpga`, `.m4a`, `.ogg`, and `.wav`. The transcription
+workflow adds local path validation, video audio extraction, format conversion,
+optional edge-silence trimming, and temporary-file cleanup. URLs, downloading,
+translation, streaming, diarization, retries, Blip-level fallback, caching, and
+transcript persistence remain outside this operation. Blip makes one request to
+the selected provider. 9Router route modules only adapt request and response
+differences; 9Router remains responsible for its own connection selection and
+internal account routing.
 
 Results normalize the selected provider and requested model, full transcript text, optional detected language, supported requested timestamps in integer milliseconds, optional audio duration, and processing duration. Unrequested timestamp arrays are omitted even when a provider returns them. Unsupported or missing requested data fails instead of silently returning a weaker result.
 

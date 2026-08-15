@@ -78,6 +78,7 @@ describe("audio and video commands", () => {
       operation: "convert",
       inputPath: "clip.mkv",
       format: "webm",
+      trimSilence: false,
       outputPath: "result.webm",
       overwrite: true,
       replace: false,
@@ -89,14 +90,33 @@ describe("audio and video commands", () => {
       parseVideoCommand(["convert", "clip.mkv", "--to", "mp4"]),
     ).toMatchObject({ operation: "convert", format: "mp4" });
     expect(
-      parseAudioCommand(["convert", "clip.mp4", "--to", "mp3"]),
-    ).toMatchObject({ operation: "convert", format: "mp3" });
+      parseAudioCommand([
+        "convert",
+        "clip.mp4",
+        "--to",
+        "wav",
+        "--trim-silence",
+      ]),
+    ).toMatchObject({
+      operation: "convert",
+      format: "wav",
+      trimSilence: true,
+    });
     expect(() =>
       parseVideoCommand(["convert", "clip.mp4", "--to", "mp3"]),
     ).toThrow("mp4, webm");
     expect(() =>
       parseAudioCommand(["convert", "song.wav", "--to", "mp4"]),
     ).toThrow("mp3, m4a, opus, flac, wav");
+    expect(() =>
+      parseVideoCommand([
+        "convert",
+        "clip.mp4",
+        "--to",
+        "mp4",
+        "--trim-silence",
+      ]),
+    ).toThrow("supported only by audio convert");
   });
 
   test("parses video compression levels", () => {

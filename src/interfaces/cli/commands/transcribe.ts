@@ -1,7 +1,8 @@
-import { stat } from "node:fs/promises";
-import { basename } from "node:path";
-
 import { createBlip } from "@src/bootstrap.ts";
+import {
+  isFileExistsError,
+  writeOutputFile,
+} from "@src/shared/files/write-output-file.ts";
 import {
   groqSpeechToTextModels,
   readNineRouterSpeechToTextRoute,
@@ -13,6 +14,7 @@ import {
   type SpeechToTextProvider,
   type SpeechTranscriptionResult,
 } from "@src/services/speech-to-text/index.ts";
+import { extname, resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
 
@@ -24,7 +26,10 @@ type ParsedTranscribeCommandBase = {
   inputPath: string;
   language?: string;
   timestamps?: SpeechTimestampGranularity[];
+  trimSilence: boolean;
   format: TranscriptionOutputFormat;
+  outputPath?: string;
+  overwrite: boolean;
 };
 
 export type ParsedTranscribeCommand =
@@ -43,39 +48,40 @@ export type ParsedTranscribeCommand =
 
 export async function runTranscribe(args: readonly string[]): Promise<number> {
   const parsed = parseTranscribeCommand(args);
-  const input = await readAudioFile(parsed.inputPath);
-
-  if (!input.isFile()) {
-    throw new Error(
-      `transcription input must be a regular audio file: ${parsed.inputPath}`,
-    );
-  }
-
+  const outputPath = parsed.outputPath
+    ? resolveTranscriptionOutputPath(parsed.outputPath, parsed.format)
+    : undefined;
   const blip = createBlip();
   const common = {
-    audio: {
-      content: Bun.file(parsed.inputPath),
-      fileName: basename(parsed.inputPath),
-    },
+    inputPath: parsed.inputPath,
     language: parsed.language,
     timestamps: parsed.timestamps,
+    trimSilence: parsed.trimSilence,
   };
   const result =
     parsed.provider === "groq"
-      ? await blip.speechToText.transcribe({
+      ? await blip.workflows.transcribe.run({
           ...common,
           provider: "groq",
           model: parsed.model,
         })
       : parsed.provider === "9router"
-        ? await blip.speechToText.transcribe({
+        ? await blip.workflows.transcribe.run({
             ...common,
             provider: "9router",
             model: parsed.model,
           })
-        : await blip.speechToText.transcribe(common);
+        : await blip.workflows.transcribe.run(common);
 
-  process.stdout.write(formatSpeechTranscriptionResult(result, parsed.format));
+  const output = formatSpeechTranscriptionResult(result, parsed.format);
+
+  if (!outputPath) {
+    process.stdout.write(output);
+    return 0;
+  }
+
+  await writeSpeechTranscriptionOutput(outputPath, output, parsed.overwrite);
+  process.stdout.write(`${outputPath}\n`);
   return 0;
 }
 
@@ -85,14 +91,17 @@ export function parseTranscribeCommand(
   const inputPath = args[0];
 
   if (!inputPath) {
-    throw new CliUsageError("transcription audio path is required");
+    throw new CliUsageError("transcription media path is required");
   }
 
   let provider: SpeechToTextProvider | undefined;
   let rawModel: string | undefined;
   let language: string | undefined;
   let timestamps: SpeechTimestampGranularity[] | undefined;
+  let trimSilence = false;
   let format: TranscriptionOutputFormat = "text";
+  let outputPath: string | undefined;
+  let overwrite = false;
 
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
@@ -117,8 +126,23 @@ export function parseTranscribeCommand(
       continue;
     }
 
+    if (option === "--trim-silence") {
+      trimSilence = true;
+      continue;
+    }
+
     if (option === "--format") {
       format = readOutputFormat(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--out") {
+      outputPath = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--force") {
+      overwrite = true;
       continue;
     }
 
@@ -133,11 +157,18 @@ export function parseTranscribeCommand(
     throw new CliUsageError("--timestamps requires --format json");
   }
 
+  if (overwrite && outputPath === undefined) {
+    throw new CliUsageError("--force requires --out");
+  }
+
   const common = {
     inputPath,
     language,
     timestamps,
+    trimSilence,
     format,
+    outputPath,
+    overwrite,
   };
 
   if (provider === "groq") {
@@ -185,11 +216,36 @@ export function formatSpeechTranscriptionResult(
   return result.text.endsWith("\n") ? result.text : `${result.text}\n`;
 }
 
-async function readAudioFile(inputPath: string) {
+export function resolveTranscriptionOutputPath(
+  value: string,
+  format: TranscriptionOutputFormat,
+): string {
+  const outputPath = resolve(value.trim());
+  const expectedExtension = format === "json" ? ".json" : ".txt";
+
+  if (extname(outputPath).toLowerCase() !== expectedExtension) {
+    throw new CliUsageError(
+      `--out must use ${expectedExtension} for ${format} output`,
+    );
+  }
+
+  return outputPath;
+}
+
+export async function writeSpeechTranscriptionOutput(
+  outputPath: string,
+  output: string,
+  overwrite: boolean,
+): Promise<void> {
   try {
-    return await stat(inputPath);
-  } catch {
-    throw new Error(`transcription audio file was not found: ${inputPath}`);
+    await writeOutputFile(outputPath, output, { overwrite });
+  } catch (error) {
+    if (isFileExistsError(error)) {
+      throw new Error(
+        `transcription output file already exists: ${outputPath}`,
+      );
+    }
+    throw error;
   }
 }
 

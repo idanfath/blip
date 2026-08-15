@@ -11,12 +11,12 @@ import { transcriptionOutputFormats } from "./transcribe.ts";
 
 export const transcribeHelp: CliCommandSpec = {
   name: "transcribe",
-  summary: "Transcribe a local audio file",
-  usage: ["blip transcribe <audio-path> [options]"],
+  summary: "Transcribe a local audio or video file",
+  usage: ["blip transcribe <media-path> [options]"],
   arguments: [
     {
-      name: "audio-path",
-      description: "Path to a supported local audio file",
+      name: "media-path",
+      description: "Path to a local audio or video file",
     },
   ],
   options: [
@@ -50,9 +50,18 @@ export const transcribeHelp: CliCommandSpec = {
       choices: speechTimestampGranularities,
       notes: [
         "Requires --format json",
+        "With --trim-silence, timestamps reference the processed audio timeline",
         "Direct Groq: segment, word",
         "9Router groq/*: segment",
         "9Router dg/*: unsupported",
+      ],
+    },
+    {
+      flags: ["--trim-silence"],
+      description: "Trim leading and trailing silence before transcription",
+      notes: [
+        "Uses FFmpeg and preserves silence between spoken sections",
+        "Requested timestamps reference the processed audio timeline",
       ],
     },
     {
@@ -62,13 +71,29 @@ export const transcribeHelp: CliCommandSpec = {
       choices: transcriptionOutputFormats,
       defaultValue: "text",
     },
+    {
+      flags: ["--out"],
+      valueName: "path",
+      description: "Write the transcript to a .txt or .json file",
+    },
+    {
+      flags: ["--force"],
+      description: "Overwrite an existing --out destination",
+      notes: ["Requires --out"],
+    },
   ],
   notes: [
-    "The speech-to-text service accepts audio only; downloading and media conversion belong to separate workflows.",
+    "Audio in a supported speech format is uploaded directly unless --trim-silence is used. Other media is converted to temporary WAV audio with FFmpeg.",
+    "Temporary audio is removed after transcription. The speech-to-text service itself remains audio-only.",
+    "Existing transcript files are preserved unless --force is used with --out.",
     "9Router models depend on models configured in the connected 9Router instance. Listed models are known examples, not a complete allowlist.",
   ],
   examples: [
     { command: "blip transcribe recording.mp3" },
+    {
+      command:
+        "blip transcribe interview.mp4 --trim-silence --timestamps segment --format json --out transcript.json",
+    },
     {
       command:
         "blip transcribe recording.wav --provider groq --model whisper-large-v3 --language id",

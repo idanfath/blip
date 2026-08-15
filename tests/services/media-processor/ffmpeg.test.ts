@@ -101,6 +101,54 @@ describe("FfmpegProvider", () => {
     expect(ffmpegCall?.args).toContain("-vn");
   });
 
+  test("trims only detected leading and trailing silence during audio conversion", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    await provider.convert({ inputPath, format: "wav", trimSilence: true });
+    const detectionCall = calls.find((call) =>
+      call.args.some((arg) => arg.startsWith("silencedetect=")),
+    );
+    const conversionCall = calls.find((call) =>
+      call.args.includes("pcm_s16le"),
+    );
+    const filter = conversionCall?.args[conversionCall.args.indexOf("-af") + 1];
+
+    expect(detectionCall?.args).toContain("0:a:0");
+    expect(filter).toBe("atrim=start=0.95:end=4.05,asetpts=PTS-STARTPTS");
+    expect(filter).not.toContain("silenceremove");
+  });
+
+  test("uses the selected audio stream duration for trailing silence", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "long-video.mp4");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    await provider.convert({ inputPath, format: "wav", trimSilence: true });
+    const conversionCall = calls.find((call) =>
+      call.args.includes("pcm_s16le"),
+    );
+    const filter = conversionCall?.args[conversionCall.args.indexOf("-af") + 1];
+
+    expect(filter).toBe("atrim=start=0.95:end=4.05,asetpts=PTS-STARTPTS");
+  });
+
+  test("rejects silence trimming with video output", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100));
+    const provider = createProvider([]);
+
+    await expect(
+      provider.convert({ inputPath, format: "mp4", trimSilence: true }),
+    ).rejects.toThrow("silence trimming requires an audio output format");
+  });
+
   test("compresses video with the requested preset only when output is smaller", async () => {
     const directory = await makeTemporaryDirectory();
     const inputPath = join(directory, "clip.mov");
@@ -340,6 +388,9 @@ describe("FfmpegProvider", () => {
               " .. setsar V->V",
               " .S transpose V->V",
               " T. vflip V->V",
+              " .. asetpts A->A",
+              " .. atrim A->A",
+              " .. silencedetect A->A",
             ].join("\n"),
           );
         }
@@ -369,6 +420,22 @@ function createProvider(calls: ProcessCall[], outputSize = 60): FfmpegProvider {
         return processResult(command, args, probeJson(args.at(-1)!));
       }
 
+      if (args.some((arg) => arg.startsWith("silencedetect="))) {
+        return processResult(
+          command,
+          args,
+          "",
+          [
+            "silence_start: 0",
+            "silence_end: 1 | silence_duration: 1",
+            "silence_start: 2",
+            "silence_end: 3 | silence_duration: 1",
+            "silence_start: 4",
+            "silence_end: 5 | silence_duration: 1",
+          ].join("\n"),
+        );
+      }
+
       const outputPath = args.at(-1)!;
       await writeFile(outputPath, new Uint8Array(outputSize));
       return processResult(command, args);
@@ -387,7 +454,7 @@ function probeJson(path: string): string {
     format: {
       format_name: extension === ".mkv" ? "matroska,webm" : extension.slice(1),
       format_long_name: "fixture media",
-      duration: "5.000000",
+      duration: path.includes("long-video") ? "10.000000" : "5.000000",
       bit_rate: "160000",
     },
   });
@@ -427,13 +494,14 @@ function processResult(
   command: string,
   args: readonly string[],
   stdout = "",
+  stderr = "",
 ): ProcessResult {
   return {
     command,
     args,
     exitCode: 0,
     stdout,
-    stderr: "",
+    stderr,
     durationMs: 1,
     timedOut: false,
   };

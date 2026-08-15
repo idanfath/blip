@@ -74,6 +74,11 @@ type FfmpegTransformOperation =
   | "crop"
   | "rotate";
 
+type SilenceTrimRange = {
+  startSeconds: number;
+  endSeconds: number;
+};
+
 const doctorTimeoutMs = 5000;
 const maxProcessOutputBytes = 256 * 1024;
 const maxProbeStreams = 128;
@@ -94,15 +99,22 @@ const requiredEncoders = [
   "png",
   "pcm_s16le",
 ] as const;
-const requiredVideoFilters = [
+const requiredFilters = [
+  "asetpts",
+  "atrim",
   "crop",
   "hflip",
   "rotate",
   "scale",
   "setsar",
+  "silencedetect",
   "transpose",
   "vflip",
 ] as const;
+const silenceThreshold = "-50dB";
+const silenceDurationSeconds = 0.1;
+const silenceEdgeToleranceSeconds = 0.05;
+const silencePaddingSeconds = 0.05;
 
 const compressionPresets = {
   light: { crf: "23", audioBitrate: "160k" },
@@ -142,8 +154,30 @@ export class FfmpegProvider {
     const startedAt = performance.now();
     const input = await validateInput(request.inputPath);
     const format = validateConvertFormat(request.format);
-    const inspection = await this.probe(input.path, input.sizeBytes);
+
+    if (
+      request.trimSilence === true &&
+      (mediaVideoFormats as readonly string[]).includes(format)
+    ) {
+      throw new TypeError("silence trimming requires an audio output format");
+    }
+
+    const inspection = await this.probe(
+      input.path,
+      input.sizeBytes,
+      request.signal,
+    );
     validateRequiredStream(inspection, format);
+    const binary = this.resolveBinary(this.config.binary, "FFmpeg");
+    const silenceTrimRange =
+      request.trimSilence === true
+        ? await this.detectSilenceTrimRange(
+            binary,
+            input.path,
+            inspection,
+            request.signal,
+          )
+        : undefined;
     const prepared = await prepareOutput(input.path, {
       ...request,
       format,
@@ -151,13 +185,18 @@ export class FfmpegProvider {
     });
 
     try {
-      const binary = this.resolveBinary(this.config.binary, "FFmpeg");
-      const args = buildConvertArgs(input.path, prepared.temporaryPath, format);
-      await this.execute(binary, args, "FFmpeg conversion");
+      const args = buildConvertArgs(
+        input.path,
+        prepared.temporaryPath,
+        format,
+        silenceTrimRange,
+      );
+      await this.execute(binary, args, "FFmpeg conversion", request.signal);
       const output = await validateOutputFile(prepared.temporaryPath);
       const outputInspection = await this.probe(
         prepared.temporaryPath,
         output.sizeBytes,
+        request.signal,
       );
       validateRequiredStream(outputInspection, format);
       await commitOutput(prepared, input.path, request.overwrite === true);
@@ -507,6 +546,7 @@ export class FfmpegProvider {
   private async probe(
     inputPath: string,
     sizeBytes: number,
+    signal?: AbortSignal,
   ): Promise<InspectMediaResult> {
     const startedAt = performance.now();
     const binary = this.resolveBinary(this.config.probeBinary, "ffprobe");
@@ -523,6 +563,7 @@ export class FfmpegProvider {
         inputPath,
       ],
       "ffprobe inspection",
+      signal,
     );
 
     return parseProbeResult(
@@ -533,10 +574,45 @@ export class FfmpegProvider {
     );
   }
 
+  private async detectSilenceTrimRange(
+    binary: string,
+    inputPath: string,
+    inspection: InspectMediaResult,
+    signal?: AbortSignal,
+  ): Promise<SilenceTrimRange | undefined> {
+    const durationSeconds = readAudioDuration(inspection);
+    const result = await this.execute(
+      binary,
+      [
+        "-hide_banner",
+        "-loglevel",
+        "info",
+        "-nostdin",
+        "-i",
+        inputPath,
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-sn",
+        "-dn",
+        "-af",
+        `silencedetect=noise=${silenceThreshold}:d=${silenceDurationSeconds}`,
+        "-f",
+        "null",
+        "-",
+      ],
+      "FFmpeg silence detection",
+      signal,
+    );
+
+    return findSilenceTrimRange(result.stderr, durationSeconds);
+  }
+
   private async execute(
     binary: string,
     args: readonly string[],
     label: string,
+    signal?: AbortSignal,
   ): Promise<ProcessResult> {
     let result: ProcessResult;
 
@@ -544,8 +620,13 @@ export class FfmpegProvider {
       result = await this.dependencies.runProcess(binary, args, {
         maxOutputBytes: maxProcessOutputBytes,
         timeoutMs: this.config.timeoutMs,
+        signal,
       });
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) {
+        throw signal.reason ?? new DOMException("Aborted", "AbortError");
+      }
+
       throw new Error(`${label} could not be started`);
     }
 
@@ -638,7 +719,7 @@ export class FfmpegProvider {
           ["-hide_banner", "-filters"],
           options,
         );
-        const missingFilters = requiredVideoFilters.filter(
+        const missingFilters = requiredFilters.filter(
           (filter) => !hasFilter(filterResult.stdout, filter),
         );
 
@@ -652,8 +733,8 @@ export class FfmpegProvider {
             configuredBinary,
             resolvedPath,
             missingFilters.length > 0
-              ? `required video filters unavailable: ${missingFilters.join(", ")}`
-              : "video filter capability check failed",
+              ? `required filters unavailable: ${missingFilters.join(", ")}`
+              : "filter capability check failed",
             version,
           );
         }
@@ -681,8 +762,12 @@ function buildConvertArgs(
   inputPath: string,
   outputPath: string,
   format: MediaConvertFormat,
+  silenceTrimRange?: SilenceTrimRange,
 ): string[] {
   const args = ffmpegPrefix(inputPath);
+  const audioFilter = silenceTrimRange
+    ? buildAudioTrimFilter(silenceTrimRange)
+    : undefined;
 
   switch (format) {
     case "mp4":
@@ -692,19 +777,19 @@ function buildConvertArgs(
       args.push(...webmArgs());
       break;
     case "mp3":
-      args.push(...audioArgs("libmp3lame", ["-q:a", "2"]));
+      args.push(...audioArgs("libmp3lame", ["-q:a", "2"], audioFilter));
       break;
     case "m4a":
-      args.push(...audioArgs("aac", ["-b:a", "192k"]));
+      args.push(...audioArgs("aac", ["-b:a", "192k"], audioFilter));
       break;
     case "opus":
-      args.push(...audioArgs("libopus", ["-b:a", "128k"]));
+      args.push(...audioArgs("libopus", ["-b:a", "128k"], audioFilter));
       break;
     case "flac":
-      args.push(...audioArgs("flac"));
+      args.push(...audioArgs("flac", [], audioFilter));
       break;
     case "wav":
-      args.push(...audioArgs("pcm_s16le"));
+      args.push(...audioArgs("pcm_s16le", [], audioFilter));
       break;
   }
 
@@ -893,8 +978,96 @@ function webmArgs(): string[] {
   ];
 }
 
-function audioArgs(codec: string, options: readonly string[] = []): string[] {
-  return ["-map", "0:a:0", "-vn", "-sn", "-dn", "-c:a", codec, ...options];
+function audioArgs(
+  codec: string,
+  options: readonly string[] = [],
+  filter?: string,
+): string[] {
+  return [
+    "-map",
+    "0:a:0",
+    "-vn",
+    "-sn",
+    "-dn",
+    ...(filter ? ["-af", filter] : []),
+    "-c:a",
+    codec,
+    ...options,
+  ];
+}
+
+function buildAudioTrimFilter(range: SilenceTrimRange): string {
+  return `atrim=start=${formatSeconds(range.startSeconds)}:end=${formatSeconds(range.endSeconds)},asetpts=PTS-STARTPTS`;
+}
+
+function readAudioDuration(inspection: InspectMediaResult): number {
+  const streamDuration = inspection.streams.find(
+    (stream) => stream.type === "audio",
+  )?.durationSeconds;
+  const duration =
+    streamDuration !== undefined && streamDuration > 0
+      ? streamDuration
+      : inspection.durationSeconds;
+
+  if (duration === undefined || duration <= 0) {
+    throw new Error("silence trimming requires media with a known duration");
+  }
+
+  return duration;
+}
+
+function findSilenceTrimRange(
+  output: string,
+  durationSeconds: number,
+): SilenceTrimRange | undefined {
+  const intervals: SilenceTrimRange[] = [];
+  const eventPattern =
+    /silence_(start|end):\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/gi;
+  let currentStart: number | undefined;
+
+  for (const match of output.matchAll(eventPattern)) {
+    const value = Number(match[2]);
+
+    if (!Number.isFinite(value)) {
+      continue;
+    }
+
+    if (match[1] === "start") {
+      currentStart = value;
+      continue;
+    }
+
+    if (currentStart !== undefined && value >= currentStart) {
+      intervals.push({ startSeconds: currentStart, endSeconds: value });
+      currentStart = undefined;
+    }
+  }
+
+  const first = intervals[0];
+  const last = intervals.at(-1);
+  const leadingEnd =
+    first && first.startSeconds <= silenceEdgeToleranceSeconds
+      ? first.endSeconds
+      : 0;
+  const trailingStart =
+    last && last.endSeconds >= durationSeconds - silenceEdgeToleranceSeconds
+      ? last.startSeconds
+      : durationSeconds;
+  const startSeconds = Math.max(0, leadingEnd - silencePaddingSeconds);
+  const endSeconds = Math.min(
+    durationSeconds,
+    trailingStart + silencePaddingSeconds,
+  );
+
+  if (endSeconds - startSeconds < 0.001) {
+    throw new Error("media input contains no non-silent audio");
+  }
+
+  if (startSeconds === 0 && endSeconds === durationSeconds) {
+    return undefined;
+  }
+
+  return { startSeconds, endSeconds };
 }
 
 async function validateInput(value: string): Promise<ValidatedInput> {

@@ -1,10 +1,25 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import {
   formatSpeechTranscriptionResult,
   parseTranscribeCommand,
+  resolveTranscriptionOutputPath,
+  writeSpeechTranscriptionOutput,
 } from "@src/interfaces/cli/commands/transcribe.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
+
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
+  );
+});
 
 describe("parseTranscribeCommand", () => {
   test("parses explicit Groq and JSON timestamp options", () => {
@@ -21,6 +36,9 @@ describe("parseTranscribeCommand", () => {
         "segment,word,segment",
         "--format",
         "json",
+        "--out",
+        "transcript.json",
+        "--force",
       ]),
     ).toEqual({
       inputPath: "recording.wav",
@@ -28,7 +46,10 @@ describe("parseTranscribeCommand", () => {
       model: "whisper-large-v3",
       language: "id",
       timestamps: ["segment", "word"],
+      trimSilence: false,
       format: "json",
+      outputPath: "transcript.json",
+      overwrite: true,
     });
   });
 
@@ -51,7 +72,10 @@ describe("parseTranscribeCommand", () => {
       model: "groq/whisper-large-v3",
       language: undefined,
       timestamps: ["segment"],
+      trimSilence: false,
       format: "json",
+      outputPath: undefined,
+      overwrite: false,
     });
     expect(
       parseTranscribeCommand([
@@ -69,7 +93,10 @@ describe("parseTranscribeCommand", () => {
       model: "dg/nova-3",
       language: "en",
       timestamps: undefined,
+      trimSilence: false,
       format: "text",
+      outputPath: undefined,
+      overwrite: false,
     });
   });
 
@@ -80,7 +107,33 @@ describe("parseTranscribeCommand", () => {
       model: undefined,
       language: undefined,
       timestamps: undefined,
+      trimSilence: false,
       format: "text",
+      outputPath: undefined,
+      overwrite: false,
+    });
+  });
+
+  test("allows timestamps with leading and trailing silence trimming", () => {
+    expect(
+      parseTranscribeCommand([
+        "interview.mp4",
+        "--trim-silence",
+        "--timestamps",
+        "segment",
+        "--format",
+        "json",
+      ]),
+    ).toEqual({
+      inputPath: "interview.mp4",
+      provider: undefined,
+      model: undefined,
+      language: undefined,
+      timestamps: ["segment"],
+      trimSilence: true,
+      format: "json",
+      outputPath: undefined,
+      overwrite: false,
     });
   });
 
@@ -91,6 +144,9 @@ describe("parseTranscribeCommand", () => {
     expect(() =>
       parseTranscribeCommand(["recording.wav", "--timestamps", "word"]),
     ).toThrow("--timestamps requires --format json");
+    expect(() => parseTranscribeCommand(["recording.wav", "--force"])).toThrow(
+      "--force requires --out",
+    );
     expect(() =>
       parseTranscribeCommand([
         "recording.wav",
@@ -137,4 +193,29 @@ describe("formatSpeechTranscriptionResult", () => {
       `${JSON.stringify(result, null, 2)}\n`,
     );
   });
+
+  test("writes output safely and overwrites only when requested", async () => {
+    const directory = await makeTemporaryDirectory();
+    const outputPath = join(directory, "transcript.txt");
+
+    expect(resolveTranscriptionOutputPath(outputPath, "text")).toBe(
+      resolve(outputPath),
+    );
+    expect(() =>
+      resolveTranscriptionOutputPath("transcript.txt", "json"),
+    ).toThrow("--out must use .json");
+
+    await writeSpeechTranscriptionOutput(outputPath, "first\n", false);
+    await expect(
+      writeSpeechTranscriptionOutput(outputPath, "second\n", false),
+    ).rejects.toThrow("transcription output file already exists");
+    await writeSpeechTranscriptionOutput(outputPath, "second\n", true);
+    expect(await readFile(outputPath, "utf8")).toBe("second\n");
+  });
 });
+
+async function makeTemporaryDirectory(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "blip-transcribe-cli-test-"));
+  temporaryDirectories.push(path);
+  return path;
+}

@@ -78,6 +78,8 @@ type MediaTransformDestination = {
 export type ConvertMediaRequest = MediaTransformDestination & {
   inputPath: string;
   format: MediaConvertFormat;
+  trimSilence?: boolean;
+  signal?: AbortSignal;
 };
 
 export type CompressMediaRequest = MediaTransformDestination & {

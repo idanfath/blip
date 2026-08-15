@@ -125,6 +125,20 @@ test.skipIf(!ffmpeg || !ffprobe)(
       ).toBe(true);
     }
 
+    const silenceInputPath = join(temporaryDirectory, "silence.wav");
+    await generateSilenceFixture(silenceInputPath);
+    const silenceTrimmed = await provider.convert({
+      inputPath: silenceInputPath,
+      outputPath: join(temporaryDirectory, "silence-trimmed.wav"),
+      format: "wav",
+      trimSilence: true,
+    });
+    const silenceTrimmedInspection = await provider.inspect({
+      inputPath: silenceTrimmed.outputPath,
+    });
+    expect(silenceTrimmedInspection.durationSeconds).toBeGreaterThan(2.9);
+    expect(silenceTrimmedInspection.durationSeconds).toBeLessThan(3.2);
+
     const compressed = await provider.compress({
       inputPath,
       level: "strong",
@@ -190,6 +204,50 @@ async function generateFixture(outputPath: string): Promise<void> {
   if (exitCode !== 0) {
     throw new Error(
       `FFmpeg fixture generation failed with exit code ${exitCode}`,
+    );
+  }
+}
+
+async function generateSilenceFixture(outputPath: string): Promise<void> {
+  const process = Bun.spawn(
+    [
+      ffmpeg!,
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-nostdin",
+      "-f",
+      "lavfi",
+      "-i",
+      "aevalsrc=0:d=1:s=16000",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=1000:duration=1:sample_rate=16000",
+      "-f",
+      "lavfi",
+      "-i",
+      "aevalsrc=0:d=1:s=16000",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=1000:duration=1:sample_rate=16000",
+      "-f",
+      "lavfi",
+      "-i",
+      "aevalsrc=0:d=1:s=16000",
+      "-filter_complex",
+      "[0:a][1:a][2:a][3:a][4:a]concat=n=5:v=0:a=1",
+      "-y",
+      outputPath,
+    ],
+    { stdin: "ignore", stdout: "ignore", stderr: "pipe" },
+  );
+  const exitCode = await process.exited;
+
+  if (exitCode !== 0) {
+    throw new Error(
+      `FFmpeg silence fixture generation failed with exit code ${exitCode}`,
     );
   }
 }

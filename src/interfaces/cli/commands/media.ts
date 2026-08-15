@@ -56,6 +56,7 @@ export type ParsedConvertMediaCommand = ParsedDestination & {
   operation: "convert";
   inputPath: string;
   format: MediaConvertFormat;
+  trimSilence: boolean;
 };
 
 export type ParsedCompressMediaCommand = ParsedDestination & {
@@ -188,6 +189,7 @@ async function runMedia(
         ...destination,
         inputPath: parsed.inputPath,
         format: parsed.format,
+        trimSilence: parsed.trimSilence,
       });
       break;
     case "compress":
@@ -449,22 +451,47 @@ function parseConvert(
 ): ParsedConvertMediaCommand {
   const inputPath = readRequiredInput(args, domain);
   let format: MediaConvertFormat | undefined;
-  const destination = parseDestination(args, (option, value) => {
-    if (option === "--to") {
-      format = readFormat(
-        value,
-        domain === "video" ? mediaVideoFormats : mediaAudioFormats,
-      );
+  let trimSilence = false;
+  const destination = parseDestination(
+    args,
+    (option, value) => {
+      if (option === "--to") {
+        format = readFormat(
+          value,
+          domain === "video" ? mediaVideoFormats : mediaAudioFormats,
+        );
+        return true;
+      }
+      return false;
+    },
+    true,
+    (option) => {
+      if (option !== "--trim-silence") {
+        return false;
+      }
+
+      if (domain !== "audio") {
+        throw new CliUsageError(
+          "--trim-silence is supported only by audio convert",
+        );
+      }
+
+      trimSilence = true;
       return true;
-    }
-    return false;
-  });
+    },
+  );
 
   if (!format) {
     throw new CliUsageError(`${domain} convert requires --to`);
   }
 
-  return { operation: "convert", inputPath, format, ...destination };
+  return {
+    operation: "convert",
+    inputPath,
+    format,
+    trimSilence,
+    ...destination,
+  };
 }
 
 function parseCompress(args: readonly string[]): ParsedCompressMediaCommand {
@@ -691,6 +718,7 @@ function parseDestination(
   args: readonly string[],
   parseSpecific: (option: string, value: string) => boolean,
   allowReplace = true,
+  parseSpecificFlag: (option: string) => boolean = () => false,
 ): ParsedDestination {
   let outputPath: string | undefined;
   let overwrite = false;
@@ -708,6 +736,8 @@ function parseDestination(
         throw new CliUsageError("--replace is not supported for thumbnails");
       }
       replace = true;
+    } else if (parseSpecificFlag(option)) {
+      continue;
     } else {
       const value = readOptionValue(args, ++index, option);
       if (!parseSpecific(option, value)) {

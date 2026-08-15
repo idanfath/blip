@@ -73,6 +73,15 @@ function createConvertHelp(domain: MediaCommandDomain): CliCommandSpec {
         description: `Select output ${domain} format`,
         choices: video ? mediaVideoFormats : mediaAudioFormats,
       },
+      ...(video
+        ? []
+        : [
+            {
+              flags: ["--trim-silence"],
+              description:
+                "Trim leading and trailing silence while preserving internal pauses",
+            },
+          ]),
       ...destinationOptions,
     ],
     notes: video
@@ -83,6 +92,7 @@ function createConvertHelp(domain: MediaCommandDomain): CliCommandSpec {
         ]
       : [
           "First audio stream is selected from audio or video input.",
+          "Silence trimming detects audio below -50 dB for at least 0.1 seconds and keeps 0.05 seconds of edge padding.",
           "Video, subtitles, data, and attachments are not copied.",
         ],
     examples: video
@@ -91,7 +101,10 @@ function createConvertHelp(domain: MediaCommandDomain): CliCommandSpec {
           { command: "blip video convert recording.mp4 --to webm" },
         ]
       : [
-          { command: "blip audio convert recording.mp4 --to mp3" },
+          {
+            command:
+              "blip audio convert recording.mp4 --to wav --trim-silence --out trimmed.wav",
+          },
           { command: "blip audio convert song.wav --to opus" },
         ],
   };

@@ -180,6 +180,13 @@ A workflow represents one user goal that requires several services.
 then passes the returned Blob to audio playback. Saving and playing reuse the
 same synthesis result.
 
+`TranscribeWorkflow` accepts one local audio or video path. Supported speech
+audio goes directly to `SpeechToTextService`; video, unsupported audio formats,
+and silence-trimmed input pass through `MediaProcessorService` as temporary WAV
+audio first. The workflow owns temporary-file cleanup. Leading and trailing
+silence trimming uses bounded FFmpeg detection and preserves internal pauses.
+The speech-to-text service remains an audio-Blob capability.
+
 A single service call is not a workflow. Keep orchestration in an interface
 only when it is interface translation rather than reusable application logic.
 
@@ -208,6 +215,7 @@ behavior belongs in the README.
 | Translation | Direct `GoogleWebTranslationProvider` |
 | Weather | `WeatherService` with Open-Meteo and WeatherAPI |
 | Speak and play | Workflow combining text to speech and audio playback |
+| Media transcription | Workflow combining media processing and speech to text |
 
 Update this table when composition changes. Do not duplicate provider option
 lists or command examples here.
