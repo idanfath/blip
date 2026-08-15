@@ -34,6 +34,9 @@ export type MediaConvertFormat = (typeof mediaConvertFormats)[number];
 export const mediaCompressionLevels = ["light", "balanced", "strong"] as const;
 export type MediaCompressionLevel = (typeof mediaCompressionLevels)[number];
 
+export const mediaSplitStrategies = ["fixed", "silence-before"] as const;
+export type MediaSplitStrategy = (typeof mediaSplitStrategies)[number];
+
 export const mediaRemuxFormats = ["mp4", "mkv", "webm"] as const;
 export type MediaRemuxFormat = (typeof mediaRemuxFormats)[number];
 
@@ -95,7 +98,20 @@ export type TrimMediaRequest = MediaTransformDestination & {
   inputPath: string;
   startSeconds: number;
   endSeconds: number;
-  format?: MediaVideoFormat;
+  format?: MediaConvertFormat;
+  signal?: AbortSignal;
+};
+
+export type SplitMediaRequest = {
+  inputPath: string;
+  targetDurationSeconds: number;
+  strategy?: MediaSplitStrategy;
+  searchWindowSeconds?: number;
+  minimumSilenceSeconds?: number;
+  silenceThresholdDb?: number;
+  outputDir?: string;
+  overwrite?: boolean;
+  signal?: AbortSignal;
 };
 
 export type RemuxMediaRequest = MediaTransformDestination & {
@@ -276,6 +292,37 @@ export type MediaTransformResult = {
   startSeconds?: number;
   endSeconds?: number;
   timestampSeconds?: number;
+  durationMs: number;
+};
+
+export type MediaSplitManifestPart = {
+  index: number;
+  file: string;
+  startMs: number;
+  endMs: number;
+  durationMs: number;
+};
+
+export type MediaSplitManifest = {
+  version: 1;
+  inputPath: string;
+  format: MediaAudioFormat;
+  strategy: MediaSplitStrategy;
+  targetDurationMs: number;
+  searchWindowMs: number;
+  minimumSilenceMs: number;
+  silenceThresholdDb: number;
+  parts: MediaSplitManifestPart[];
+};
+
+export type SplitMediaResult = {
+  provider: "ffmpeg";
+  operation: "split";
+  inputPath: string;
+  outputDir: string;
+  outputPaths: string[];
+  manifestPath: string;
+  manifest: MediaSplitManifest;
   durationMs: number;
 };
 

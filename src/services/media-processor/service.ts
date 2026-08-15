@@ -32,6 +32,8 @@ import type {
   ResizeMediaRequest,
   RotateImageRequest,
   RotateMediaRequest,
+  SplitMediaRequest,
+  SplitMediaResult,
   ThumbnailMediaRequest,
   TrimMediaRequest,
 } from "./types.ts";
@@ -63,6 +65,7 @@ type FfmpegCapabilities = Pick<
   | "remux"
   | "resize"
   | "rotate"
+  | "split"
   | "thumbnail"
   | "trim"
 >;
@@ -149,6 +152,10 @@ export class MediaProcessorService {
 
   trimMedia(request: TrimMediaRequest): Promise<MediaTransformResult> {
     return this.ffmpeg.trim(request);
+  }
+
+  splitMedia(request: SplitMediaRequest): Promise<SplitMediaResult> {
+    return this.ffmpeg.split(request);
   }
 
   async removeBackground(

@@ -109,6 +109,20 @@ To save trimmed audio before a separate timestamped transcription, use:
 blip audio convert input.mp4 --to wav --trim-silence --out trimmed.wav
 ```
 
+## Audio trimming and splitting
+
+Use `blip audio trim` for explicit start/end ranges and select the output format
+with `--to`. Use `blip audio split --duration <time>` for fixed-size chunks, or
+add `--strategy silence-before` to choose nearby silence without exceeding the
+requested duration.
+
+- Splitting preserves supported input format and always writes `manifest.json`.
+- Use manifest part order and `startMs` offsets instead of scanning directory
+  filenames or assuming exact target durations.
+- Existing output directories are allowed. Unrelated files are never removed.
+- Without `--force`, generated filename collisions fail. With `--force`, only
+  colliding generated parts and manifest are replaced.
+
 ## Invocation rules
 
 - Quote prompts, URLs, and file paths so the shell passes each as one argument.

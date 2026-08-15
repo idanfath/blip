@@ -1,18 +1,22 @@
 import { createBlip } from "@src/bootstrap.ts";
 import { createAppConfig } from "@src/config/index.ts";
 import {
+  defaultMediaSplitOptions,
   mediaAudioFormats,
   mediaCompressionLevels,
   mediaRemuxFormats,
+  mediaSplitStrategies,
   mediaThumbnailFormats,
   mediaVideoFormats,
   type InspectMediaResult,
   type MediaCompressionLevel,
   type MediaConvertFormat,
   type MediaRemuxFormat,
+  type MediaSplitStrategy,
   type MediaStreamInfo,
   type MediaThumbnailFormat,
   type MediaVideoFormat,
+  type SplitMediaResult,
 } from "@src/services/media-processor/index.ts";
 import {
   vertexVideoModels,
@@ -70,7 +74,20 @@ export type ParsedTrimMediaCommand = ParsedDestination & {
   inputPath: string;
   startSeconds: number;
   endSeconds: number;
-  format: MediaVideoFormat;
+  format: MediaConvertFormat;
+};
+
+export type ParsedSplitAudioCommand = {
+  operation: "split";
+  inputPath: string;
+  targetDurationSeconds: number;
+  strategy: MediaSplitStrategy;
+  searchWindowSeconds: number;
+  minimumSilenceSeconds: number;
+  silenceThresholdDb: number;
+  outputDir?: string;
+  overwrite: boolean;
+  json: boolean;
 };
 
 export type ParsedRemuxMediaCommand = ParsedDestination & {
@@ -117,6 +134,7 @@ export type ParsedMediaCommand =
   | ParsedConvertMediaCommand
   | ParsedCompressMediaCommand
   | ParsedTrimMediaCommand
+  | ParsedSplitAudioCommand
   | ParsedRemuxMediaCommand
   | ParsedThumbnailMediaCommand
   | ParsedResizeMediaCommand
@@ -172,6 +190,25 @@ async function runMedia(
       parsed.json
         ? formatMediaInspectionJson(result)
         : formatMediaInspection(result),
+    );
+    return 0;
+  }
+
+  if (parsed.operation === "split") {
+    const result = await mediaProcessor.splitMedia({
+      inputPath: parsed.inputPath,
+      targetDurationSeconds: parsed.targetDurationSeconds,
+      strategy: parsed.strategy,
+      searchWindowSeconds: parsed.searchWindowSeconds,
+      minimumSilenceSeconds: parsed.minimumSilenceSeconds,
+      silenceThresholdDb: parsed.silenceThresholdDb,
+      outputDir: parsed.outputDir,
+      overwrite: parsed.overwrite,
+    });
+    process.stdout.write(
+      parsed.json
+        ? formatAudioSplitJson(result)
+        : formatAudioSplitResult(result),
     );
     return 0;
   }
@@ -289,8 +326,10 @@ function parseMediaCommand(
       }
       break;
     case "trim":
-      if (domain === "video") {
-        return parseTrim(operationArgs);
+      return parseTrim(domain, operationArgs);
+    case "split":
+      if (domain === "audio") {
+        return parseSplitAudio(operationArgs);
       }
       break;
     case "remux":
@@ -369,6 +408,19 @@ export function formatMediaInspection(result: InspectMediaResult): string {
   }
 
   return `${lines.join("\n")}\n`;
+}
+
+export function formatAudioSplitJson(result: SplitMediaResult): string {
+  return `${JSON.stringify(result.manifest, null, 2)}\n`;
+}
+
+export function formatAudioSplitResult(result: SplitMediaResult): string {
+  return [
+    `${result.outputPaths.length} audio parts written`,
+    `  directory: ${result.outputDir}`,
+    `  manifest: ${result.manifestPath}`,
+    "",
+  ].join("\n");
 }
 
 function parseGenerateVideo(
@@ -508,11 +560,15 @@ function parseCompress(args: readonly string[]): ParsedCompressMediaCommand {
   return { operation: "compress", inputPath, level, ...destination };
 }
 
-function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
-  const inputPath = readRequiredInput(args, "video");
+function parseTrim(
+  domain: MediaCommandDomain,
+  args: readonly string[],
+): ParsedTrimMediaCommand {
+  const inputPath = readRequiredInput(args, domain);
   let startSeconds: number | undefined;
   let endSeconds: number | undefined;
-  let format: MediaVideoFormat = "mp4";
+  let format: MediaConvertFormat | undefined =
+    domain === "video" ? "mp4" : undefined;
   const destination = parseDestination(args, (option, value) => {
     if (option === "--start") {
       startSeconds = parseMediaTimestamp(value, option);
@@ -523,18 +579,25 @@ function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
       return true;
     }
     if (option === "--to") {
-      format = readVideoFormat(value);
+      format = readFormat(
+        value,
+        domain === "video" ? mediaVideoFormats : mediaAudioFormats,
+      );
       return true;
     }
     return false;
   });
 
   if (startSeconds === undefined || endSeconds === undefined) {
-    throw new CliUsageError("video trim requires --start and --end");
+    throw new CliUsageError(`${domain} trim requires --start and --end`);
   }
 
   if (endSeconds <= startSeconds) {
     throw new CliUsageError("--end must be after --start");
+  }
+
+  if (format === undefined) {
+    throw new CliUsageError("audio trim requires --to");
   }
 
   return {
@@ -544,6 +607,94 @@ function parseTrim(args: readonly string[]): ParsedTrimMediaCommand {
     endSeconds,
     format,
     ...destination,
+  };
+}
+
+function parseSplitAudio(args: readonly string[]): ParsedSplitAudioCommand {
+  const inputPath = readRequiredInput(args, "audio");
+  let targetDurationSeconds: number | undefined;
+  let strategy: MediaSplitStrategy = defaultMediaSplitOptions.strategy;
+  let searchWindowSeconds: number =
+    defaultMediaSplitOptions.searchWindowSeconds;
+  let minimumSilenceSeconds: number =
+    defaultMediaSplitOptions.minimumSilenceSeconds;
+  let silenceThresholdDb: number = defaultMediaSplitOptions.silenceThresholdDb;
+  let outputDir: string | undefined;
+  let overwrite = false;
+  let json = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+
+    if (option === "--duration") {
+      targetDurationSeconds = parsePositiveDuration(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--strategy") {
+      strategy = readSplitStrategy(readOptionValue(args, ++index, option));
+      continue;
+    }
+
+    if (option === "--search-window") {
+      searchWindowSeconds = parsePositiveDuration(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--min-silence") {
+      minimumSilenceSeconds = parsePositiveDuration(
+        readOptionValue(args, ++index, option),
+        option,
+      );
+      continue;
+    }
+
+    if (option === "--silence-threshold") {
+      silenceThresholdDb = readSilenceThreshold(
+        readSignedOptionValue(args, ++index, option),
+      );
+      continue;
+    }
+
+    if (option === "--out-dir") {
+      outputDir = readOptionValue(args, ++index, option);
+      continue;
+    }
+
+    if (option === "--force") {
+      overwrite = true;
+      continue;
+    }
+
+    if (option === "--json") {
+      json = true;
+      continue;
+    }
+
+    throw new CliUsageError(`unknown audio split option: ${option}`);
+  }
+
+  if (targetDurationSeconds === undefined) {
+    throw new CliUsageError("audio split requires --duration");
+  }
+
+  return {
+    operation: "split",
+    inputPath,
+    targetDurationSeconds,
+    strategy,
+    searchWindowSeconds,
+    minimumSilenceSeconds,
+    silenceThresholdDb,
+    outputDir,
+    overwrite,
+    json,
   };
 }
 
@@ -810,7 +961,7 @@ function operationsForDomain(domain: MediaCommandDomain): readonly string[] {
         "crop",
         "rotate",
       ]
-    : ["inspect", "convert", "remux"];
+    : ["inspect", "convert", "trim", "split", "remux"];
 }
 
 function readVertexVideoModel(value: string): VertexVideoModel {
@@ -927,6 +1078,18 @@ export function parseMediaTimestamp(
   value: string,
   option = "timestamp",
 ): number {
+  const durationMatch = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/i.exec(value);
+  if (durationMatch) {
+    const amount = Number(durationMatch[1]);
+    const multiplier = {
+      ms: 0.001,
+      s: 1,
+      m: 60,
+      h: 3600,
+    }[durationMatch[2]!.toLowerCase()]!;
+    return amount * multiplier;
+  }
+
   if (/^\d+(?:\.\d+)?$/.test(value)) {
     const seconds = Number(value);
     if (Number.isFinite(seconds)) {
@@ -952,7 +1115,55 @@ export function parseMediaTimestamp(
     }
   }
 
-  throw new CliUsageError(`${option} must use seconds or [HH:]MM:SS[.sss]`);
+  throw new CliUsageError(
+    `${option} must use seconds, a duration suffix, or [HH:]MM:SS[.sss]`,
+  );
+}
+
+function parsePositiveDuration(value: string, option: string): number {
+  const duration = parseMediaTimestamp(value, option);
+
+  if (duration <= 0) {
+    throw new CliUsageError(`${option} must be greater than zero`);
+  }
+
+  return duration;
+}
+
+function readSplitStrategy(value: string): MediaSplitStrategy {
+  if ((mediaSplitStrategies as readonly string[]).includes(value)) {
+    return value as MediaSplitStrategy;
+  }
+
+  throw new CliUsageError(
+    `--strategy must be one of: ${mediaSplitStrategies.join(", ")}`,
+  );
+}
+
+function readSilenceThreshold(value: string): number {
+  const threshold = Number(value);
+
+  if (!Number.isFinite(threshold) || threshold < -100 || threshold >= 0) {
+    throw new CliUsageError(
+      "--silence-threshold must be between -100 and 0 dB",
+    );
+  }
+
+  return threshold;
+}
+
+function readSignedOptionValue(
+  args: readonly string[],
+  index: number,
+  option: string,
+): string {
+  const value = args[index];
+
+  if (!value || value.startsWith("--")) {
+    throw new CliUsageError(`${option} requires a value`);
+  }
+
+  return value;
 }
 
 function formatStream(stream: MediaStreamInfo): string {

@@ -1,7 +1,9 @@
 import {
+  defaultMediaSplitOptions,
   mediaAudioFormats,
   mediaCompressionLevels,
   mediaRemuxFormats,
+  mediaSplitStrategies,
   mediaThumbnailFormats,
   mediaVideoFormats,
 } from "@src/services/media-processor/index.ts";
@@ -216,42 +218,123 @@ const compressHelp: CliCommandSpec = {
   ],
 };
 
-const trimHelp: CliCommandSpec = {
-  name: "trim",
-  summary: "Accurately cut video by re-encoding the selected range",
-  usage: ["blip video trim <file> --start <time> --end <time> [options]"],
-  arguments: [{ name: "file", description: "Source video path" }],
+function createTrimHelp(domain: MediaCommandDomain): CliCommandSpec {
+  const video = domain === "video";
+  return {
+    name: "trim",
+    summary: `Accurately cut ${domain} by re-encoding the selected range`,
+    usage: [`blip ${domain} trim <file> --start <time> --end <time> [options]`],
+    arguments: [{ name: "file", description: `Source ${domain} path` }],
+    options: [
+      {
+        flags: ["--start"],
+        valueName: "time",
+        description: "Set inclusive start timestamp",
+      },
+      {
+        flags: ["--end"],
+        valueName: "time",
+        description: "Set exclusive end timestamp",
+      },
+      {
+        flags: ["--to"],
+        valueName: "format",
+        description: `Select output ${domain} format`,
+        choices: video ? mediaVideoFormats : mediaAudioFormats,
+        ...(video ? { defaultValue: "mp4" } : {}),
+      },
+      ...destinationOptions,
+    ],
+    notes: [
+      "Times accept seconds, suffixes such as 90s or 20m, or [HH:]MM:SS[.sss].",
+      "Trim re-encodes for accurate cuts; it is not stream copy.",
+      ...(video
+        ? ["MP4 uses H.264/AAC; WebM uses VP9/Opus."]
+        : ["Audio trim requires an explicit --to format."]),
+    ],
+    examples: video
+      ? [
+          {
+            command:
+              "blip video trim recording.mp4 --start 00:01:20 --end 00:02:10",
+          },
+          {
+            command:
+              "blip video trim recording.mkv --start 15.5 --end 45 --to webm",
+          },
+        ]
+      : [
+          {
+            command:
+              "blip audio trim recording.wav --start 30s --end 20m --to flac",
+          },
+        ],
+  };
+}
+
+const splitAudioHelp: CliCommandSpec = {
+  name: "split",
+  summary: "Split audio at fixed times or nearby silence",
+  usage: ["blip audio split <file> --duration <time> [options]"],
+  arguments: [{ name: "file", description: "Source audio path" }],
   options: [
     {
-      flags: ["--start"],
+      flags: ["--duration"],
       valueName: "time",
-      description: "Set inclusive start timestamp",
+      description: "Set target and maximum part duration",
     },
     {
-      flags: ["--end"],
-      valueName: "time",
-      description: "Set exclusive end timestamp",
+      flags: ["--strategy"],
+      valueName: "strategy",
+      description: "Choose exact or silence-aware boundaries",
+      choices: mediaSplitStrategies,
+      defaultValue: defaultMediaSplitOptions.strategy,
     },
     {
-      flags: ["--to"],
-      valueName: "format",
-      description: "Select output video format",
-      choices: mediaVideoFormats,
-      defaultValue: "mp4",
+      flags: ["--search-window"],
+      valueName: "time",
+      description: "Search this far before each target for silence",
+      defaultValue: `${defaultMediaSplitOptions.searchWindowSeconds}s`,
     },
-    ...destinationOptions,
+    {
+      flags: ["--min-silence"],
+      valueName: "time",
+      description: "Require at least this much silence",
+      defaultValue: `${defaultMediaSplitOptions.minimumSilenceSeconds}s`,
+    },
+    {
+      flags: ["--silence-threshold"],
+      valueName: "db",
+      description: "Treat audio below this dB level as silence",
+      defaultValue: String(defaultMediaSplitOptions.silenceThresholdDb),
+    },
+    {
+      flags: ["--out-dir"],
+      valueName: "dir",
+      description: "Write parts and manifest into this directory",
+    },
+    {
+      flags: ["--force"],
+      description: "Overwrite only colliding generated parts and manifest",
+    },
+    {
+      flags: ["--json"],
+      description: "Print the written manifest as JSON",
+    },
   ],
   notes: [
-    "Times accept seconds or [HH:]MM:SS[.sss].",
-    "Trim re-encodes for accurate cuts; it is not stream copy.",
-    "MP4 uses H.264/AAC; WebM uses VP9/Opus.",
+    "Without --out-dir, output goes to <source-name>-parts beside the source.",
+    "Existing directories and unrelated files are preserved.",
+    "Without --force, only planned filename collisions fail the command.",
+    "manifest.json is always written and is authoritative for part ordering and offsets.",
+    "silence-before never exceeds --duration; it falls back to an exact boundary when no qualifying silence is nearby.",
+    `Supported input formats: ${mediaAudioFormats.join(", ")}.`,
   ],
   examples: [
+    { command: "blip audio split speech.flac --duration 20m" },
     {
-      command: "blip video trim recording.mp4 --start 00:01:20 --end 00:02:10",
-    },
-    {
-      command: "blip video trim recording.mkv --start 15.5 --end 45 --to webm",
+      command:
+        "blip audio split speech.flac --duration 20m --strategy silence-before --out-dir chunks --json",
     },
   ],
 };
@@ -408,6 +491,8 @@ export const audioHelp: CliCommandSpec = {
   subcommands: [
     createInspectHelp("audio"),
     createConvertHelp("audio"),
+    createTrimHelp("audio"),
+    splitAudioHelp,
     createRemuxHelp("audio"),
   ],
 };
@@ -422,7 +507,7 @@ export const videoHelp: CliCommandSpec = {
     createInspectHelp("video"),
     createConvertHelp("video"),
     compressHelp,
-    trimHelp,
+    createTrimHelp("video"),
     createRemuxHelp("video"),
     thumbnailHelp,
     resizeHelp,

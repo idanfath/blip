@@ -386,6 +386,46 @@ data streams, and attachments are not copied. The command namespaces classify
 user intent and output; both use the same media-processing service and FFmpeg
 provider internally.
 
+Trim an audio range by re-encoding to an explicit output format. Times accept
+seconds, `[HH:]MM:SS[.sss]`, or suffixes such as `30s` and `20m`:
+
+```bash
+bun run blip audio trim recording.wav \
+  --start 30s \
+  --end 20m \
+  --to flac \
+  --out excerpt.flac
+```
+
+Split supported audio while preserving its format. Fixed splitting cuts exactly
+at the requested maximum duration:
+
+```bash
+bun run blip audio split speech.flac --duration 20m
+```
+
+`silence-before` searches backward from each target for qualifying silence and
+normally splits at its midpoint. When the target already lies inside silence, it
+uses the target itself. It never exceeds `--duration` and falls back to the exact
+target when no silence is found in the search window:
+
+```bash
+bun run blip audio split speech.flac \
+  --duration 20m \
+  --strategy silence-before \
+  --search-window 90s \
+  --min-silence 700ms \
+  --silence-threshold -50 \
+  --out-dir chunks
+```
+
+Without `--out-dir`, parts go to `<source-name>-parts` beside the input. The
+directory may already exist and unrelated files remain untouched. Planned part
+or `manifest.json` collisions fail unless `--force` is used; force overwrites
+only those colliding targets. Old unlisted files remain untouched, so consumers
+must use the always-written manifest as the authoritative ordered part list and
+source-time offset map. `--json` prints that same manifest to stdout.
+
 Compress any input containing video to MP4:
 
 ```bash

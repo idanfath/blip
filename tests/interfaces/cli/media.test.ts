@@ -172,6 +172,27 @@ describe("audio and video commands", () => {
       parseAudioCommand(["remux", "song.webm", "--to", "mkv"]),
     ).toMatchObject({ operation: "remux", format: "mkv" });
     expect(
+      parseAudioCommand([
+        "trim",
+        "speech.wav",
+        "--start",
+        "30s",
+        "--end",
+        "20m",
+        "--to",
+        "flac",
+      ]),
+    ).toEqual({
+      operation: "trim",
+      inputPath: "speech.wav",
+      startSeconds: 30,
+      endSeconds: 1200,
+      format: "flac",
+      outputPath: undefined,
+      overwrite: false,
+      replace: false,
+    });
+    expect(
       parseVideoCommand([
         "thumbnail",
         "clip.mp4",
@@ -252,11 +273,61 @@ describe("audio and video commands", () => {
 
   test("parses supported timestamp forms", () => {
     expect(parseMediaTimestamp("55")).toBe(55);
+    expect(parseMediaTimestamp("700ms")).toBeCloseTo(0.7);
+    expect(parseMediaTimestamp("20m")).toBe(1200);
     expect(parseMediaTimestamp("01:30.5")).toBe(90.5);
     expect(parseMediaTimestamp("12:03:45")).toBe(43_425);
     expect(() => parseMediaTimestamp("00:60:00")).toThrow(
-      "seconds or [HH:]MM:SS",
+      "seconds, a duration suffix, or [HH:]MM:SS",
     );
+  });
+
+  test("parses fixed and silence-aware audio splitting", () => {
+    expect(
+      parseAudioCommand(["split", "speech.flac", "--duration", "20m"]),
+    ).toEqual({
+      operation: "split",
+      inputPath: "speech.flac",
+      targetDurationSeconds: 1200,
+      strategy: "fixed",
+      searchWindowSeconds: 90,
+      minimumSilenceSeconds: 0.7,
+      silenceThresholdDb: -50,
+      outputDir: undefined,
+      overwrite: false,
+      json: false,
+    });
+    expect(
+      parseAudioCommand([
+        "split",
+        "speech.flac",
+        "--duration",
+        "20m",
+        "--strategy",
+        "silence-before",
+        "--search-window",
+        "2m",
+        "--min-silence",
+        "500ms",
+        "--silence-threshold",
+        "-45",
+        "--out-dir",
+        "chunks",
+        "--force",
+        "--json",
+      ]),
+    ).toEqual({
+      operation: "split",
+      inputPath: "speech.flac",
+      targetDurationSeconds: 1200,
+      strategy: "silence-before",
+      searchWindowSeconds: 120,
+      minimumSilenceSeconds: 0.5,
+      silenceThresholdDb: -45,
+      outputDir: "chunks",
+      overwrite: true,
+      json: true,
+    });
   });
 
   test("rejects invalid domain operations and options", () => {
@@ -328,6 +399,22 @@ describe("audio and video commands", () => {
     expect(() => parseAudioCommand(["resize", "song.wav"])).toThrow(
       "unknown audio operation",
     );
+    expect(() =>
+      parseAudioCommand(["trim", "song.wav", "--start", "0", "--end", "1"]),
+    ).toThrow("audio trim requires --to");
+    expect(() => parseAudioCommand(["split", "song.wav"])).toThrow(
+      "audio split requires --duration",
+    );
+    expect(() =>
+      parseAudioCommand([
+        "split",
+        "song.wav",
+        "--duration",
+        "1m",
+        "--strategy",
+        "nearest",
+      ]),
+    ).toThrow("fixed, silence-before");
   });
 });
 

@@ -1,5 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -138,6 +145,47 @@ test.skipIf(!ffmpeg || !ffprobe)(
     });
     expect(silenceTrimmedInspection.durationSeconds).toBeGreaterThan(2.9);
     expect(silenceTrimmedInspection.durationSeconds).toBeLessThan(3.2);
+
+    const audioTrimmed = await provider.trim({
+      inputPath: silenceInputPath,
+      outputPath: join(temporaryDirectory, "range-trimmed.flac"),
+      startSeconds: 1,
+      endSeconds: 2,
+      format: "flac",
+    });
+    const audioTrimmedInspection = await provider.inspect({
+      inputPath: audioTrimmed.outputPath,
+    });
+    expect(audioTrimmedInspection.durationSeconds).toBeGreaterThan(0.9);
+    expect(audioTrimmedInspection.durationSeconds).toBeLessThan(1.1);
+
+    const splitOutputDir = join(temporaryDirectory, "parts");
+    await mkdir(splitOutputDir);
+    await writeFile(join(splitOutputDir, "notes.txt"), "keep");
+    const split = await provider.split({
+      inputPath: silenceInputPath,
+      targetDurationSeconds: 2,
+      strategy: "silence-before",
+      searchWindowSeconds: 1,
+      minimumSilenceSeconds: 0.5,
+      outputDir: splitOutputDir,
+    });
+    expect(split.outputPaths).toHaveLength(3);
+    expect(split.manifest.parts.map((part) => part.endMs)).toEqual([
+      2000, 4000, 5000,
+    ]);
+    expect(JSON.parse(await readFile(split.manifestPath, "utf8"))).toEqual(
+      split.manifest,
+    );
+    expect(await readFile(join(splitOutputDir, "notes.txt"), "utf8")).toBe(
+      "keep",
+    );
+    for (const outputPath of split.outputPaths) {
+      const outputInspection = await provider.inspect({
+        inputPath: outputPath,
+      });
+      expect(outputInspection.streams[0]?.type).toBe("audio");
+    }
 
     const compressed = await provider.compress({
       inputPath,

@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { link, mkdir, rename, rm, stat } from "node:fs/promises";
+import {
+  link,
+  lstat,
+  mkdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
 import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
@@ -9,8 +17,13 @@ import type {
   RunProcessOptions,
 } from "@src/shared/process/types.ts";
 
-import { defaultFfmpegConfig, type FfmpegConfig } from "../config.ts";
 import {
+  defaultFfmpegConfig,
+  defaultMediaSplitOptions,
+  type FfmpegConfig,
+} from "../config.ts";
+import {
+  mediaAudioFormats,
   mediaCompressionLevels,
   mediaConvertFormats,
   mediaRemuxFormats,
@@ -22,9 +35,13 @@ import {
   type FfmpegDiagnostic,
   type InspectMediaRequest,
   type InspectMediaResult,
+  type MediaAudioFormat,
   type MediaCompressionLevel,
   type MediaConvertFormat,
   type MediaRemuxFormat,
+  type MediaSplitManifest,
+  type MediaSplitManifestPart,
+  type MediaSplitStrategy,
   type MediaStreamInfo,
   type MediaThumbnailFormat,
   type MediaTransformResult,
@@ -32,6 +49,8 @@ import {
   type RemuxMediaRequest,
   type ResizeMediaRequest,
   type RotateMediaRequest,
+  type SplitMediaRequest,
+  type SplitMediaResult,
   type ThumbnailMediaRequest,
   type TrimMediaRequest,
 } from "../types.ts";
@@ -79,9 +98,17 @@ type SilenceTrimRange = {
   endSeconds: number;
 };
 
+type SplitRange = SilenceTrimRange;
+
+type StagedSplitFile = {
+  temporaryPath: string;
+  outputPath: string;
+};
+
 const doctorTimeoutMs = 5000;
 const maxProcessOutputBytes = 256 * 1024;
 const maxProbeStreams = 128;
+const maxSplitParts = 1000;
 const probeEntries = [
   "format=format_name,format_long_name,duration,bit_rate",
   "stream=index,codec_type,codec_name,profile,width,height,pix_fmt,avg_frame_rate,sample_rate,channels,channel_layout,duration,bit_rate",
@@ -111,7 +138,7 @@ const requiredFilters = [
   "transpose",
   "vflip",
 ] as const;
-const silenceThreshold = "-50dB";
+const silenceThresholdDb = -50;
 const silenceDurationSeconds = 0.1;
 const silenceEdgeToleranceSeconds = 0.05;
 const silencePaddingSeconds = 0.05;
@@ -276,15 +303,14 @@ export class FfmpegProvider {
     const startedAt = performance.now();
     const input = await validateInput(request.inputPath);
     const range = validateTrimRange(request.startSeconds, request.endSeconds);
-    const format = validateVideoFormat(request.format ?? "mp4");
-    const inspection = await this.probe(input.path, input.sizeBytes);
-
-    if (!hasVideo(inspection)) {
-      throw new TypeError("media trim requires a video stream");
-    }
-
-    validateTimestampWithinMedia(range.startSeconds, inspection, "trim start");
-    validateEndWithinMedia(range.endSeconds, inspection);
+    const format = validateConvertFormat(request.format ?? "mp4");
+    const inspection = await this.probe(
+      input.path,
+      input.sizeBytes,
+      request.signal,
+    );
+    validateRequiredStream(inspection, format);
+    validateTrimRangeWithinMedia(range, inspection, format);
     const prepared = await prepareOutput(input.path, {
       ...request,
       format,
@@ -300,11 +326,12 @@ export class FfmpegProvider {
         range.startSeconds,
         range.endSeconds,
       );
-      await this.execute(binary, args, "FFmpeg trim");
+      await this.execute(binary, args, "FFmpeg trim", request.signal);
       const output = await validateOutputFile(prepared.temporaryPath);
       const outputInspection = await this.probe(
         prepared.temporaryPath,
         output.sizeBytes,
+        request.signal,
       );
       validateRequiredStream(outputInspection, format);
       await commitOutput(prepared, input.path, request.overwrite === true);
@@ -323,6 +350,151 @@ export class FfmpegProvider {
       };
     } finally {
       await rm(prepared.temporaryPath, { force: true });
+    }
+  }
+
+  async split(request: SplitMediaRequest): Promise<SplitMediaResult> {
+    const startedAt = performance.now();
+    const input = await validateInput(request.inputPath);
+    const format = readInputAudioFormat(input.path);
+    const strategy = validateSplitStrategy(
+      request.strategy ?? defaultMediaSplitOptions.strategy,
+    );
+    const targetDurationSeconds = validatePositiveDuration(
+      request.targetDurationSeconds,
+      "audio split duration",
+    );
+    const searchWindowSeconds = validatePositiveDuration(
+      request.searchWindowSeconds ??
+        defaultMediaSplitOptions.searchWindowSeconds,
+      "audio split search window",
+    );
+    const minimumSilenceSeconds = validatePositiveDuration(
+      request.minimumSilenceSeconds ??
+        defaultMediaSplitOptions.minimumSilenceSeconds,
+      "audio split minimum silence",
+    );
+    const silenceThresholdDb = validateSilenceThreshold(
+      request.silenceThresholdDb ?? defaultMediaSplitOptions.silenceThresholdDb,
+    );
+    const inspection = await this.probe(
+      input.path,
+      input.sizeBytes,
+      request.signal,
+    );
+    validateRequiredStream(inspection, format);
+    const durationSeconds = readAudioDuration(inspection, "audio splitting");
+    const binary = this.resolveBinary(this.config.binary, "FFmpeg");
+    const silenceIntervals =
+      strategy === "silence-before"
+        ? await this.detectSilenceIntervals(
+            binary,
+            input.path,
+            silenceThresholdDb,
+            minimumSilenceSeconds,
+            request.signal,
+          )
+        : [];
+    const ranges = buildSplitRanges(
+      durationSeconds,
+      targetDurationSeconds,
+      strategy,
+      searchWindowSeconds,
+      minimumSilenceSeconds,
+      silenceIntervals,
+    );
+    const outputDir = resolveSplitOutputDir(input.path, request.outputDir);
+    await ensureOutputDirectory(outputDir);
+    const inputName = parse(input.path).name;
+    const outputPaths = ranges.map((_, index) =>
+      join(
+        outputDir,
+        `${inputName}-${String(index + 1).padStart(3, "0")}.${format}`,
+      ),
+    );
+    const manifestPath = join(outputDir, "manifest.json");
+    await validateSplitTargets(
+      [...outputPaths, manifestPath],
+      request.overwrite === true,
+    );
+    const stagingDir = join(outputDir, `.blip-split-${randomUUID()}`);
+    await mkdir(stagingDir);
+
+    try {
+      const manifestParts: MediaSplitManifestPart[] = [];
+      const stagedFiles: StagedSplitFile[] = [];
+
+      for (let index = 0; index < ranges.length; index += 1) {
+        const range = ranges[index]!;
+        const file = `${inputName}-${String(index + 1).padStart(3, "0")}.${format}`;
+        const temporaryPath = join(stagingDir, file);
+        const args = buildTrimArgs(
+          input.path,
+          temporaryPath,
+          format,
+          range.startSeconds,
+          range.endSeconds,
+        );
+        await this.execute(
+          binary,
+          args,
+          `FFmpeg split part ${index + 1}`,
+          request.signal,
+        );
+        const output = await validateOutputFile(temporaryPath);
+        const outputInspection = await this.probe(
+          temporaryPath,
+          output.sizeBytes,
+          request.signal,
+        );
+        validateRequiredStream(outputInspection, format);
+        stagedFiles.push({ temporaryPath, outputPath: outputPaths[index]! });
+        manifestParts.push({
+          index: index + 1,
+          file,
+          startMs: Math.round(range.startSeconds * 1000),
+          endMs: Math.round(range.endSeconds * 1000),
+          durationMs: Math.round(
+            (range.endSeconds - range.startSeconds) * 1000,
+          ),
+        });
+      }
+
+      const manifest: MediaSplitManifest = {
+        version: 1,
+        inputPath: input.path,
+        format,
+        strategy,
+        targetDurationMs: Math.round(targetDurationSeconds * 1000),
+        searchWindowMs: Math.round(searchWindowSeconds * 1000),
+        minimumSilenceMs: Math.round(minimumSilenceSeconds * 1000),
+        silenceThresholdDb,
+        parts: manifestParts,
+      };
+      const temporaryManifestPath = join(stagingDir, "manifest.json");
+      await writeFile(
+        temporaryManifestPath,
+        `${JSON.stringify(manifest, null, 2)}\n`,
+        { flag: "wx" },
+      );
+      stagedFiles.push({
+        temporaryPath: temporaryManifestPath,
+        outputPath: manifestPath,
+      });
+      await commitSplitFiles(stagedFiles, request.overwrite === true);
+
+      return {
+        provider: "ffmpeg",
+        operation: "split",
+        inputPath: input.path,
+        outputDir,
+        outputPaths,
+        manifestPath,
+        manifest,
+        durationMs: Math.round(performance.now() - startedAt),
+      };
+    } finally {
+      await rm(stagingDir, { recursive: true, force: true });
     }
   }
 
@@ -581,6 +753,24 @@ export class FfmpegProvider {
     signal?: AbortSignal,
   ): Promise<SilenceTrimRange | undefined> {
     const durationSeconds = readAudioDuration(inspection);
+    const intervals = await this.detectSilenceIntervals(
+      binary,
+      inputPath,
+      silenceThresholdDb,
+      silenceDurationSeconds,
+      signal,
+    );
+
+    return findSilenceTrimRange(intervals, durationSeconds);
+  }
+
+  private async detectSilenceIntervals(
+    binary: string,
+    inputPath: string,
+    thresholdDb: number,
+    minimumSilenceSeconds: number,
+    signal?: AbortSignal,
+  ): Promise<SilenceTrimRange[]> {
     const result = await this.execute(
       binary,
       [
@@ -596,7 +786,7 @@ export class FfmpegProvider {
         "-sn",
         "-dn",
         "-af",
-        `silencedetect=noise=${silenceThreshold}:d=${silenceDurationSeconds}`,
+        `silencedetect=noise=${thresholdDb}dB:d=${formatSeconds(minimumSilenceSeconds)}`,
         "-f",
         "null",
         "-",
@@ -605,7 +795,7 @@ export class FfmpegProvider {
       signal,
     );
 
-    return findSilenceTrimRange(result.stderr, durationSeconds);
+    return parseSilenceIntervals(result.stderr);
   }
 
   private async execute(
@@ -813,15 +1003,36 @@ function buildCompressionArgs(
 function buildTrimArgs(
   inputPath: string,
   outputPath: string,
-  format: MediaVideoFormat,
+  format: MediaConvertFormat,
   startSeconds: number,
   endSeconds: number,
 ): string[] {
   const args = ffmpegPrefix(inputPath, ["-ss", formatSeconds(startSeconds)]);
   args.push("-t", formatSeconds(endSeconds - startSeconds));
-  args.push(...(format === "mp4" ? mp4Args("23", "192k") : webmArgs()));
+  args.push(
+    ...(format === "mp4"
+      ? mp4Args("23", "192k")
+      : format === "webm"
+        ? webmArgs()
+        : audioEncodingArgs(format)),
+  );
   args.push(outputPath);
   return args;
+}
+
+function audioEncodingArgs(format: MediaAudioFormat): string[] {
+  switch (format) {
+    case "mp3":
+      return audioArgs("libmp3lame", ["-q:a", "2"]);
+    case "m4a":
+      return audioArgs("aac", ["-b:a", "192k"]);
+    case "opus":
+      return audioArgs("libopus", ["-b:a", "128k"]);
+    case "flac":
+      return audioArgs("flac");
+    case "wav":
+      return audioArgs("pcm_s16le");
+  }
 }
 
 function buildRemuxArgs(inputPath: string, outputPath: string): string[] {
@@ -1000,7 +1211,10 @@ function buildAudioTrimFilter(range: SilenceTrimRange): string {
   return `atrim=start=${formatSeconds(range.startSeconds)}:end=${formatSeconds(range.endSeconds)},asetpts=PTS-STARTPTS`;
 }
 
-function readAudioDuration(inspection: InspectMediaResult): number {
+function readAudioDuration(
+  inspection: InspectMediaResult,
+  operation = "silence trimming",
+): number {
   const streamDuration = inspection.streams.find(
     (stream) => stream.type === "audio",
   )?.durationSeconds;
@@ -1010,16 +1224,13 @@ function readAudioDuration(inspection: InspectMediaResult): number {
       : inspection.durationSeconds;
 
   if (duration === undefined || duration <= 0) {
-    throw new Error("silence trimming requires media with a known duration");
+    throw new Error(`${operation} requires media with a known duration`);
   }
 
   return duration;
 }
 
-function findSilenceTrimRange(
-  output: string,
-  durationSeconds: number,
-): SilenceTrimRange | undefined {
+function parseSilenceIntervals(output: string): SilenceTrimRange[] {
   const intervals: SilenceTrimRange[] = [];
   const eventPattern =
     /silence_(start|end):\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/gi;
@@ -1032,7 +1243,7 @@ function findSilenceTrimRange(
       continue;
     }
 
-    if (match[1] === "start") {
+    if (match[1]?.toLowerCase() === "start") {
       currentStart = value;
       continue;
     }
@@ -1043,6 +1254,13 @@ function findSilenceTrimRange(
     }
   }
 
+  return intervals;
+}
+
+function findSilenceTrimRange(
+  intervals: readonly SilenceTrimRange[],
+  durationSeconds: number,
+): SilenceTrimRange | undefined {
   const first = intervals[0];
   const last = intervals.at(-1);
   const leadingEnd =
@@ -1068,6 +1286,274 @@ function findSilenceTrimRange(
   }
 
   return { startSeconds, endSeconds };
+}
+
+function buildSplitRanges(
+  durationSeconds: number,
+  targetDurationSeconds: number,
+  strategy: MediaSplitStrategy,
+  searchWindowSeconds: number,
+  minimumSilenceSeconds: number,
+  silenceIntervals: readonly SilenceTrimRange[],
+): SplitRange[] {
+  const ranges: SplitRange[] = [];
+  let startSeconds = 0;
+
+  while (durationSeconds - startSeconds > targetDurationSeconds + 0.001) {
+    if (ranges.length >= maxSplitParts - 1) {
+      throw new TypeError(
+        `audio split supports at most ${maxSplitParts} parts; increase duration`,
+      );
+    }
+
+    const targetSeconds = startSeconds + targetDurationSeconds;
+    let endSeconds = targetSeconds;
+
+    if (strategy === "silence-before") {
+      const earliestCandidate = Math.max(
+        startSeconds + targetDurationSeconds / 2,
+        targetSeconds - searchWindowSeconds,
+      );
+      const candidates = silenceIntervals
+        .filter(
+          (interval) =>
+            interval.endSeconds - interval.startSeconds >=
+              minimumSilenceSeconds &&
+            interval.endSeconds >= earliestCandidate &&
+            interval.startSeconds <= targetSeconds,
+        )
+        .map((interval) =>
+          interval.startSeconds <= targetSeconds &&
+          interval.endSeconds >= targetSeconds
+            ? targetSeconds
+            : Math.min(
+                targetSeconds,
+                Math.max(
+                  earliestCandidate,
+                  (interval.startSeconds + interval.endSeconds) / 2,
+                ),
+              ),
+        )
+        .filter(
+          (candidate) =>
+            candidate >= earliestCandidate && candidate > startSeconds + 0.001,
+        );
+      endSeconds =
+        candidates.length > 0 ? Math.max(...candidates) : targetSeconds;
+    }
+
+    ranges.push({ startSeconds, endSeconds });
+    startSeconds = endSeconds;
+  }
+
+  ranges.push({ startSeconds, endSeconds: durationSeconds });
+  return ranges;
+}
+
+function readInputAudioFormat(inputPath: string): MediaAudioFormat {
+  const format = extname(inputPath).slice(1).toLowerCase();
+
+  if ((mediaAudioFormats as readonly string[]).includes(format)) {
+    return format as MediaAudioFormat;
+  }
+
+  throw new TypeError(
+    `audio split input must use one of: ${mediaAudioFormats.join(", ")}`,
+  );
+}
+
+function validateSplitStrategy(value: string): MediaSplitStrategy {
+  if (value === "fixed" || value === "silence-before") {
+    return value;
+  }
+
+  throw new TypeError("audio split strategy must be fixed or silence-before");
+}
+
+function validatePositiveDuration(value: number, label: string): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new TypeError(`${label} must be a positive number of seconds`);
+  }
+
+  return value;
+}
+
+function validateSilenceThreshold(value: number): number {
+  if (!Number.isFinite(value) || value < -100 || value >= 0) {
+    throw new TypeError(
+      "audio split silence threshold must be between -100 and 0 dB",
+    );
+  }
+
+  return value;
+}
+
+function resolveSplitOutputDir(
+  inputPath: string,
+  requestedOutputDir: string | undefined,
+): string {
+  if (requestedOutputDir !== undefined) {
+    const trimmed = requestedOutputDir.trim();
+
+    if (!trimmed) {
+      throw new TypeError("audio split output directory must not be empty");
+    }
+
+    return resolve(trimmed);
+  }
+
+  const input = parse(inputPath);
+  return join(input.dir, `${input.name}-parts`);
+}
+
+async function ensureOutputDirectory(path: string): Promise<void> {
+  try {
+    await mkdir(path, { recursive: true });
+  } catch {
+    throw new Error(
+      `audio split output directory could not be created: ${path}`,
+    );
+  }
+
+  const metadata = await stat(path);
+  if (!metadata.isDirectory()) {
+    throw new Error(`audio split output must be a directory: ${path}`);
+  }
+}
+
+async function validateSplitTargets(
+  paths: readonly string[],
+  overwrite: boolean,
+): Promise<void> {
+  for (const path of paths) {
+    const metadata = await readPathMetadata(path);
+
+    if (!metadata) {
+      continue;
+    }
+
+    if (metadata.isDirectory()) {
+      throw new Error(`audio split output target is a directory: ${path}`);
+    }
+
+    if (!overwrite) {
+      throw new Error(`audio split output already exists: ${path}`);
+    }
+  }
+}
+
+async function commitSplitFiles(
+  files: readonly StagedSplitFile[],
+  overwrite: boolean,
+): Promise<void> {
+  if (!overwrite) {
+    const committed: string[] = [];
+
+    try {
+      for (const file of files) {
+        await link(file.temporaryPath, file.outputPath);
+        committed.push(file.outputPath);
+      }
+      return;
+    } catch (error) {
+      await Promise.all(committed.map((path) => rm(path, { force: true })));
+
+      if (isFileExistsError(error)) {
+        throw new Error("an audio split output appeared during processing");
+      }
+      throw error;
+    }
+  }
+
+  const backups: Array<{ outputPath: string; backupPath: string }> = [];
+  const committed: string[] = [];
+
+  try {
+    for (const [index, file] of files.entries()) {
+      const metadata = await readPathMetadata(file.outputPath);
+
+      if (!metadata) {
+        continue;
+      }
+
+      if (metadata.isDirectory()) {
+        throw new Error(
+          `audio split output target is a directory: ${file.outputPath}`,
+        );
+      }
+
+      const output = parse(file.outputPath);
+      const backupPath = join(
+        output.dir,
+        `.${output.base}.${randomUUID()}.blip-backup`,
+      );
+      await rename(file.outputPath, backupPath);
+      backups.push({ outputPath: file.outputPath, backupPath });
+    }
+
+    for (const file of files) {
+      await rename(file.temporaryPath, file.outputPath);
+      committed.push(file.outputPath);
+    }
+  } catch (error) {
+    await Promise.all(committed.map((path) => rm(path, { force: true })));
+    const restored = await Promise.allSettled(
+      backups.map(({ outputPath, backupPath }) =>
+        rename(backupPath, outputPath),
+      ),
+    );
+
+    if (restored.some((result) => result.status === "rejected")) {
+      throw new Error(
+        "audio split commit failed and previous outputs could not be restored",
+        { cause: error },
+      );
+    }
+
+    throw error;
+  }
+
+  const removed = await Promise.allSettled(
+    backups.map(({ backupPath }) => rm(backupPath, { force: true })),
+  );
+  if (removed.some((result) => result.status === "rejected")) {
+    throw new Error("audio split outputs committed but backup cleanup failed");
+  }
+}
+
+async function readPathMetadata(path: string) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function validateTrimRangeWithinMedia(
+  range: SilenceTrimRange,
+  inspection: InspectMediaResult,
+  format: MediaConvertFormat,
+): void {
+  const durationSeconds = (mediaAudioFormats as readonly string[]).includes(
+    format,
+  )
+    ? readAudioDuration(inspection, "audio trimming")
+    : inspection.durationSeconds;
+
+  if (durationSeconds === undefined) {
+    return;
+  }
+
+  if (range.startSeconds >= durationSeconds) {
+    throw new TypeError("trim start must be before media duration");
+  }
+
+  if (range.endSeconds > durationSeconds + 0.05) {
+    throw new TypeError("trim end must not exceed media duration");
+  }
 }
 
 async function validateInput(value: string): Promise<ValidatedInput> {
@@ -1593,18 +2079,6 @@ function validateTimestampWithinMedia(
     timestampSeconds >= inspection.durationSeconds
   ) {
     throw new TypeError(`${label} must be before media duration`);
-  }
-}
-
-function validateEndWithinMedia(
-  endSeconds: number,
-  inspection: InspectMediaResult,
-): void {
-  if (
-    inspection.durationSeconds !== undefined &&
-    endSeconds > inspection.durationSeconds + 0.05
-  ) {
-    throw new TypeError("trim end must not exceed media duration");
   }
 }
 

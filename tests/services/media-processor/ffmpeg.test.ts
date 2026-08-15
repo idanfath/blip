@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -198,6 +205,120 @@ describe("FfmpegProvider", () => {
     expect(ffmpegCall?.args.indexOf("-ss")).toBeLessThan(
       ffmpegCall?.args.indexOf("-i") ?? 0,
     );
+  });
+
+  test("trims audio with the selected output format", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "speech.wav");
+    await writeFile(inputPath, new Uint8Array(100));
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.trim({
+      inputPath,
+      startSeconds: 1,
+      endSeconds: 3.5,
+      format: "flac",
+    });
+    const ffmpegCall = calls.find((call) => call.args.includes("flac"));
+
+    expect(result).toMatchObject({
+      operation: "trim",
+      outputPath: join(directory, "speech-trimmed.flac"),
+      format: "flac",
+      startSeconds: 1,
+      endSeconds: 3.5,
+    });
+    expect(ffmpegCall?.args).toContain("0:a:0");
+    expect(ffmpegCall?.args).toContain("2.5");
+  });
+
+  test("splits audio near earlier silence and preserves unrelated directory files", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "smart.wav");
+    const outputDir = join(directory, "chunks");
+    await writeFile(inputPath, new Uint8Array(100));
+    await mkdir(outputDir);
+    await writeFile(join(outputDir, "notes.txt"), "keep");
+    const calls: ProcessCall[] = [];
+    const provider = createProvider(calls);
+
+    const result = await provider.split({
+      inputPath,
+      targetDurationSeconds: 2,
+      strategy: "silence-before",
+      searchWindowSeconds: 1,
+      minimumSilenceSeconds: 0.3,
+      outputDir,
+    });
+
+    expect(result.outputPaths).toEqual([
+      join(outputDir, "smart-001.wav"),
+      join(outputDir, "smart-002.wav"),
+      join(outputDir, "smart-003.wav"),
+    ]);
+    expect(result.manifest.parts).toEqual([
+      {
+        index: 1,
+        file: "smart-001.wav",
+        startMs: 0,
+        endMs: 1600,
+        durationMs: 1600,
+      },
+      {
+        index: 2,
+        file: "smart-002.wav",
+        startMs: 1600,
+        endMs: 3200,
+        durationMs: 1600,
+      },
+      {
+        index: 3,
+        file: "smart-003.wav",
+        startMs: 3200,
+        endMs: 5000,
+        durationMs: 1800,
+      },
+    ]);
+    expect(await readFile(join(outputDir, "notes.txt"), "utf8")).toBe("keep");
+    expect(JSON.parse(await readFile(result.manifestPath, "utf8"))).toEqual(
+      result.manifest,
+    );
+    expect((await readdir(outputDir)).sort()).toEqual([
+      "manifest.json",
+      "notes.txt",
+      "smart-001.wav",
+      "smart-002.wav",
+      "smart-003.wav",
+    ]);
+
+    await expect(
+      provider.split({
+        inputPath,
+        targetDurationSeconds: 2,
+        outputDir,
+      }),
+    ).rejects.toThrow("audio split output already exists");
+    await expect(
+      provider.split({
+        inputPath,
+        targetDurationSeconds: 2,
+        outputDir,
+        overwrite: true,
+      }),
+    ).resolves.toMatchObject({ outputDir });
+    expect(await readFile(join(outputDir, "notes.txt"), "utf8")).toBe("keep");
+  });
+
+  test("bounds audio split part counts", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "speech.wav");
+    await writeFile(inputPath, new Uint8Array(100));
+    const provider = createProvider([]);
+
+    await expect(
+      provider.split({ inputPath, targetDurationSeconds: 0.001 }),
+    ).rejects.toThrow("supports at most 1000 parts");
   });
 
   test("remuxes every stream without encoding", async () => {
@@ -421,19 +542,23 @@ function createProvider(calls: ProcessCall[], outputSize = 60): FfmpegProvider {
       }
 
       if (args.some((arg) => arg.startsWith("silencedetect="))) {
-        return processResult(
-          command,
-          args,
-          "",
-          [
-            "silence_start: 0",
-            "silence_end: 1 | silence_duration: 1",
-            "silence_start: 2",
-            "silence_end: 3 | silence_duration: 1",
-            "silence_start: 4",
-            "silence_end: 5 | silence_duration: 1",
-          ].join("\n"),
-        );
+        const inputPath = args[args.indexOf("-i") + 1]!;
+        const intervals = inputPath.endsWith("smart.wav")
+          ? [
+              "silence_start: 1.4",
+              "silence_end: 1.8 | silence_duration: 0.4",
+              "silence_start: 3",
+              "silence_end: 3.4 | silence_duration: 0.4",
+            ]
+          : [
+              "silence_start: 0",
+              "silence_end: 1 | silence_duration: 1",
+              "silence_start: 2",
+              "silence_end: 3 | silence_duration: 1",
+              "silence_start: 4",
+              "silence_end: 5 | silence_duration: 1",
+            ];
+        return processResult(command, args, "", intervals.join("\n"));
       }
 
       const outputPath = args.at(-1)!;

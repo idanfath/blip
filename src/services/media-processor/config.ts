@@ -1,4 +1,4 @@
-import type { BackgroundRemovalProvider } from "./types.ts";
+import type { BackgroundRemovalProvider, MediaSplitStrategy } from "./types.ts";
 
 export type RemoveBgConfig = {
   apiKey?: string;
@@ -29,6 +29,18 @@ export const defaultFfmpegConfig: FfmpegConfig = {
   binary: "ffmpeg",
   probeBinary: "ffprobe",
   timeoutMs: 30 * 60 * 1000,
+};
+
+export const defaultMediaSplitOptions = {
+  strategy: "fixed",
+  searchWindowSeconds: 90,
+  minimumSilenceSeconds: 0.7,
+  silenceThresholdDb: -50,
+} as const satisfies {
+  strategy: MediaSplitStrategy;
+  searchWindowSeconds: number;
+  minimumSilenceSeconds: number;
+  silenceThresholdDb: number;
 };
 
 export const defaultLibheifConfig: LibheifConfig = {

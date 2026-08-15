@@ -243,6 +243,16 @@ describe("renderHelp", () => {
       "audio",
       "convert",
     ]);
+    const audioTrim = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "audio",
+      "trim",
+    ]);
+    const audioSplit = resolveHelpRequest(rootCommandSpec, [
+      "help",
+      "audio",
+      "split",
+    ]);
     const compress = resolveHelpRequest(rootCommandSpec, [
       "help",
       "video",
@@ -273,6 +283,8 @@ describe("renderHelp", () => {
     const videoGenerateOutput = renderHelp(videoGenerate!.command);
     const videoConvertOutput = renderHelp(videoConvert!.command);
     const audioConvertOutput = renderHelp(audioConvert!.command);
+    const audioTrimOutput = renderHelp(audioTrim!.command);
+    const audioSplitOutput = renderHelp(audioSplit!.command);
     const compressOutput = renderHelp(compress!.command);
     const trimOutput = renderHelp(trim!.command);
     const remuxOutput = renderHelp(remux!.command);
@@ -296,6 +308,12 @@ describe("renderHelp", () => {
     expect(audioConvertOutput).toContain("--trim-silence");
     expect(videoConvertOutput).not.toContain("--trim-silence");
     expect(audioConvertOutput).not.toContain("mp4, webm");
+    expect(audioTrimOutput).toContain("blip audio trim <file>");
+    expect(audioTrimOutput).toContain("Audio trim requires an explicit --to");
+    expect(audioSplitOutput).toContain("--duration <time>");
+    expect(audioSplitOutput).toContain("fixed, silence-before");
+    expect(audioSplitOutput).toContain("Existing directories");
+    expect(audioSplitOutput).toContain("manifest.json is always written");
     expect(compressOutput).toContain("light, balanced, strong");
     expect(compressOutput).toContain("Default: balanced");
     expect(compressOutput).toContain("result is not smaller");

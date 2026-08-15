@@ -17,6 +17,7 @@ import {
   type ResizeMediaRequest,
   type RotateImageRequest,
   type RotateMediaRequest,
+  type SplitMediaRequest,
   type ThumbnailMediaRequest,
   type TrimMediaRequest,
 } from "@src/services/media-processor/index.ts";
@@ -124,6 +125,10 @@ describe("MediaProcessorService", () => {
       startSeconds: 1,
       endSeconds: 2,
     });
+    await service.splitMedia({
+      inputPath: "speech.wav",
+      targetDurationSeconds: 60,
+    });
     await service.remuxMedia({ inputPath: "clip.mkv", format: "mp4" });
     await service.thumbnailMedia({
       inputPath: "clip.mp4",
@@ -153,6 +158,7 @@ describe("MediaProcessorService", () => {
       "media-convert:clip.mkv",
       "media-compress:clip.mp4",
       "media-trim:clip.mp4",
+      "media-split:speech.wav",
       "media-remux:clip.mkv",
       "media-thumbnail:clip.mp4",
       "media-resize:clip.mp4",
@@ -398,6 +404,37 @@ function createFfmpegStub(calls: string[] = []) {
         inputSizeBytes: 10,
         startSeconds: request.startSeconds,
         endSeconds: request.endSeconds,
+        durationMs: 2,
+      };
+    },
+    async split(request: SplitMediaRequest) {
+      calls.push(`media-split:${request.inputPath}`);
+      return {
+        provider: "ffmpeg" as const,
+        operation: "split" as const,
+        inputPath: request.inputPath,
+        outputDir: "speech-parts",
+        outputPaths: ["speech-parts/speech-001.wav"],
+        manifestPath: "speech-parts/manifest.json",
+        manifest: {
+          version: 1 as const,
+          inputPath: request.inputPath,
+          format: "wav" as const,
+          strategy: request.strategy ?? ("fixed" as const),
+          targetDurationMs: request.targetDurationSeconds * 1000,
+          searchWindowMs: 90_000,
+          minimumSilenceMs: 700,
+          silenceThresholdDb: -50,
+          parts: [
+            {
+              index: 1,
+              file: "speech-001.wav",
+              startMs: 0,
+              endMs: 1000,
+              durationMs: 1000,
+            },
+          ],
+        },
         durationMs: 2,
       };
     },
