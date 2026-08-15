@@ -1,6 +1,6 @@
 ---
 name: blip
-description: Operate the Blip personal-toolbox CLI for web search and retrieval, news, weather, translation, downloads, image, audio, video, PDF and office processing, document parsing, speech, QR codes, and notifications. Use when the user mentions Blip or asks to complete a task through an installed Blip capability. Consult Blip help instead of guessing options.
+description: Operate the Blip personal-toolbox CLI for reusable local scripts, web search and retrieval, news, weather, translation, downloads, image, audio, video, PDF and office processing, document parsing, speech, QR codes, and notifications. Use when the user mentions Blip or asks to complete a task through an installed Blip capability. Consult Blip help instead of guessing options.
 compatibility: Requires the blip executable on PATH and any provider credentials or local programs needed by the selected capability.
 ---
 
@@ -25,6 +25,7 @@ Use `blip help <command> <operation>` for nested commands, such as
 | User goal | Command |
 | --- | --- |
 | Search the web | `blip search` |
+| Register, discover, or run reusable local scripts | `blip script` |
 | Fetch one page | `blip fetch` |
 | Crawl pages or map links | `blip crawl`, `blip map` |
 | Search news or headlines | `blip news` |
@@ -42,6 +43,35 @@ Use `blip help <command> <operation>` for nested commands, such as
 | Send notifications | `blip notify` |
 | Generate QR codes | `blip qr` |
 | Diagnose setup | `blip doctor` |
+
+## Reusable scripts
+
+Search the registry before generating another disposable script for a repeated
+task:
+
+```bash
+blip script list --json
+blip script show <name> --json
+```
+
+Run `blip help script` or `blip help script <command>` before registry changes.
+Everything after the registered name belongs to the script, so normal values,
+flags, redirected files, pipes, and interactive stdin remain ordinary:
+
+```bash
+blip script run check-news --topic technology --limit 12
+printf 'input\n' | blip script run analyze
+```
+
+- Register scripts only when the user asks to preserve them or clearly approves
+  reuse. Copy by default; use `--move` only when explicitly requested.
+- Use title, description, usage, and examples so future users and agents know
+  what input the script expects.
+- Inspect unfamiliar script metadata and managed path before execution when its
+  purpose is unclear. Listing and showing metadata do not execute code.
+- Never place credentials in script metadata or arguments. Scripts inherit the
+  current environment and run locally with user permissions.
+- Do not invent custom runtimes, shell command strings, or dependency installs.
 
 ## TikTok downloads
 

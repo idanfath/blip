@@ -53,6 +53,7 @@ import {
   SerperProvider,
   TavilyProvider,
 } from "@src/services/search/index.ts";
+import { ScriptRegistryService } from "@src/services/script-registry/index.ts";
 import {
   GroqSpeechToTextProvider,
   NineRouterSpeechToTextProvider,
@@ -130,6 +131,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const serper = new SerperProvider(config.search.serper);
   const tavily = new TavilyProvider(config.search.tavily);
   const exa = new ExaProvider(config.search.exa);
+  const scriptRegistry = new ScriptRegistryService(config.scriptRegistry);
   const groqSpeechToText = new GroqSpeechToTextProvider(
     config.speechToText.groq,
   );
@@ -193,6 +195,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
       undefined,
       { cache, cacheTtlMs: config.search.cacheTtlMs },
     ),
+    scriptRegistry,
     speechToText: new SpeechToTextService(
       groqSpeechToText,
       nineRouterSpeechToText,

@@ -12,6 +12,7 @@ import { runParse } from "./commands/parse.ts";
 import { runPdf } from "./commands/pdf.ts";
 import { runQr } from "./commands/qr.ts";
 import { runSearch } from "./commands/search.ts";
+import { runScript, scriptRunForwardsHelpFlag } from "./commands/script.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runSpeak } from "./commands/speak.ts";
 import { runTranscribe } from "./commands/transcribe.ts";
@@ -25,7 +26,9 @@ import { rootCommandSpec } from "./help/spec.ts";
 
 export async function main(args: readonly string[] = Bun.argv.slice(2)) {
   try {
-    const help = resolveHelpRequest(rootCommandSpec, args);
+    const help = scriptRunForwardsHelpFlag(args)
+      ? undefined
+      : resolveHelpRequest(rootCommandSpec, args);
 
     if (help) {
       process.stdout.write(renderHelp(help.command));
@@ -88,6 +91,10 @@ export async function main(args: readonly string[] = Bun.argv.slice(2)) {
 
     if (command === "search") {
       return await runSearch(args.slice(1));
+    }
+
+    if (command === "script") {
+      return await runScript(args.slice(1));
     }
 
     if (command === "skill") {

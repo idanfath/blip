@@ -10,6 +10,7 @@ import { parseHelp } from "../commands/parse.help.ts";
 import { pdfHelp } from "../commands/pdf.help.ts";
 import { qrHelp } from "../commands/qr.help.ts";
 import { searchHelp } from "../commands/search.help.ts";
+import { scriptHelp } from "../commands/script.help.ts";
 import { skillHelp } from "../commands/skill.help.ts";
 import { speakHelp } from "../commands/speak.help.ts";
 import { transcribeHelp } from "../commands/transcribe.help.ts";
@@ -38,6 +39,7 @@ export const rootCommandSpec: CliCommandSpec = {
     pdfHelp,
     qrHelp,
     searchHelp,
+    scriptHelp,
     skillHelp,
     speakHelp,
     transcribeHelp,

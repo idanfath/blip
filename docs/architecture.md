@@ -201,6 +201,7 @@ behavior belongs in the README.
 | Notifications | `NotifierService` with Discord and Telegram |
 | QR generation | Standalone `QrService` |
 | Search | `SearchService` with Serper, Tavily, and Exa |
+| Personal scripts | `ScriptRegistryService` with XDG package storage and structured local runtime execution |
 | Web fetch, crawl, and map | `FetchService` with direct Exa Contents and Tavily web providers |
 | Speech to text | `SpeechToTextService` with Groq and 9Router |
 | Text to speech | `TextToSpeechService` with Deepgram and 9Router |
@@ -324,6 +325,17 @@ carousel item selection, MIME-based output extensions, and collision-safe
 writes. The story marker remains metadata rather than a separate media type.
 TikWM failure never invokes yt-dlp, aria2c, or another downloader.
 
+The script registry is a local folder-first capability. Each package under the
+configured XDG data root owns its copied files and generated `script.json`
+manifest. The service validates package names, metadata, entrypoint containment,
+file types, and symlink absence; coordinates staged copy or move registration;
+and invokes only the fixed Bun, Python, or Bash runtime selected by the manifest.
+It does not use a provider, workflow, central database, repository abstraction,
+plugin system, dependency installer, shell command string, or stored environment
+variables. Its subprocess uses structured arguments and inherited terminal
+streams so normal stdin, stdout, stderr, and exit behavior survive translation
+through the CLI.
+
 ## Shared code
 
 `shared/` contains small technical helpers reused across capabilities:
@@ -346,6 +358,8 @@ untrusted input.
 
 Captured stdout and stderr are bounded. Timeout and output-limit termination
 send SIGTERM first, then SIGKILL after the grace period.
+Inherited-stdio mode is reserved for explicit local interactive capabilities
+such as the personal script registry; captured output remains the default.
 
 ### HTTP
 
@@ -484,6 +498,8 @@ manifest as the binary and shell completions. Skill installation is a separate
 explicit command and never runs as an install-script side effect.
 Configuration, credentials, data, caches, downloads, and generated output are
 not installation artifacts and must survive uninstall.
+Registered personal scripts under the XDG data directory are user data and must
+also survive uninstall.
 
 Installation commands and paths belong in the README.
 

@@ -116,6 +116,7 @@ export type ParsedEnvironment = {
   speechToTextProvider?: SpeechToTextProvider;
   serperApiKey?: string;
   serperTimeoutMs?: number;
+  scriptDir?: string;
   tavilyApiKey?: string;
   tavilyTimeoutMs?: number;
   telegramBotToken?: string;
@@ -326,6 +327,7 @@ export function readEnvironment(
       environment.BLIP_SERPER_TIMEOUT_MS,
       "BLIP_SERPER_TIMEOUT_MS",
     ),
+    scriptDir: readOptionalString(environment.BLIP_SCRIPT_DIR),
     tavilyApiKey: readOptionalString(environment.BLIP_TAVILY_API_KEY),
     tavilyTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_TAVILY_TIMEOUT_MS,

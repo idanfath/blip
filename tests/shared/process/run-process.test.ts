@@ -32,6 +32,21 @@ describe("runProcess", () => {
     expect(result.timedOut).toBe(false);
   });
 
+  test("supports inherited terminal streams", async () => {
+    const result = await runProcess(
+      process.execPath,
+      ["-e", "process.exit(0)"],
+      { stdio: "inherit" },
+    );
+
+    expect(result).toMatchObject({
+      exitCode: 0,
+      stdout: "",
+      stderr: "",
+      timedOut: false,
+    });
+  });
+
   test("terminates and marks a timed-out process", async () => {
     const result = await runProcess(
       process.execPath,

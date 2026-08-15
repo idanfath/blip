@@ -22,6 +22,9 @@ describe("createAppConfig", () => {
     expect(config.database.path).toBe(
       resolve("/tmp/blip-data/blip/blip.sqlite"),
     );
+    expect(config.scriptRegistry.rootDir).toBe(
+      resolve("/tmp/blip-data/blip/scripts"),
+    );
   });
 
   test("loads database configuration from the environment", () => {
@@ -34,6 +37,33 @@ describe("createAppConfig", () => {
       path: "storage/custom.sqlite",
       busyTimeoutMs: 0,
     });
+  });
+
+  test("loads script registry storage from the environment", () => {
+    const config = createAppConfig({
+      XDG_DATA_HOME: "/tmp/blip-data",
+      BLIP_SCRIPT_DIR: " storage/scripts ",
+    });
+
+    expect(config.scriptRegistry).toEqual({
+      rootDir: resolve("storage/scripts"),
+      runtimeCommands: {
+        bun: "bun",
+        python3: "python3",
+        bash: "bash",
+      },
+    });
+  });
+
+  test("ignores a relative XDG data home for script storage", () => {
+    const config = createAppConfig({
+      HOME: "/home/tester",
+      XDG_DATA_HOME: "relative-data",
+    });
+
+    expect(config.scriptRegistry.rootDir).toBe(
+      "/home/tester/.local/share/blip/scripts",
+    );
   });
 
   test("rejects a negative database busy timeout", () => {

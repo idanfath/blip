@@ -103,6 +103,82 @@ skill teaches agents to discover the installed CLI through `blip help`, choose
 the correct command group, prefer structured output when supported, preserve
 existing files, and avoid exposing credentials or inventing provider fallback.
 
+## Script registry
+
+Blip keeps reusable personal scripts and multi-file script packages under
+`${XDG_DATA_HOME:-~/.local/share}/blip/scripts`. The folder is transparent: each
+registered name owns a directory containing copied files and a generated
+`script.json` manifest. Override the root with `BLIP_SCRIPT_DIR`.
+
+Register one file. Copying is the default, so the original remains untouched:
+
+```bash
+blip script add ./check-news.ts \
+  --name check-news \
+  --title "Check news" \
+  --description "Fetch recent news by topic" \
+  --usage "[--topic <name>] [--limit <number>]" \
+  --example "--topic technology --limit 12"
+```
+
+Register a multi-file package and select its entrypoint explicitly:
+
+```bash
+blip script add ./competitor-checker \
+  --entry main.py \
+  --runtime python3
+```
+
+Use `--move` only when the source should be removed after a complete successful
+registration; source and registry must be on the same filesystem. Supported
+runtimes are `bun`, `python3`, and `bash`. Blip detects
+`.ts`, `.js`, `.mjs`, `.cjs`, `.py`, `.sh`, and `.bash` files plus recognized
+Bun, Python, and Bash shebangs. A directory with several possible root
+entrypoints requires `--entry`. Blip never installs script dependencies.
+
+Discover and inspect scripts without executing them:
+
+```bash
+blip script list
+blip script list --json
+blip script show check-news
+blip script show check-news --json
+blip script path check-news
+```
+
+Run with ordinary positional arguments or flags. Everything after the
+registered name belongs to the script; a conventional first `--` is accepted
+but not required:
+
+```bash
+blip script run check-news technology 12
+blip script run check-news --topic technology --limit 12
+blip script run check-news -- --help
+```
+
+stdin, stdout, stderr, working directory, inherited environment, and child exit
+status behave normally:
+
+```bash
+blip script run ask-name
+printf 'technology\nbusiness\n' | blip script run check-news
+blip script run analyze < products.json
+```
+
+Use `blip help script run` for Blip help. `--help` after a registered name is
+forwarded to that script. Execution uses a structured argument array without a
+shell. Registration rejects path traversal, symlinks, devices, sockets, FIFOs,
+manifest collisions, and duplicate names. It stages complete copies before
+committing them and never overwrites a registered package.
+
+Remove only the managed package:
+
+```bash
+blip script remove check-news
+```
+
+Script registry data is user data and survives `blip uninstall`.
+
 ## Doctor
 
 Check external dependencies:
@@ -1691,6 +1767,7 @@ BLIP_ENV_FILE                    optional explicit Blip environment file
 BLIP_DOWNLOAD_DIR                shared download directory, default: current working directory
 BLIP_DATABASE_PATH               SQLite cache database path, default: XDG data directory
 BLIP_DATABASE_BUSY_TIMEOUT_MS    SQLite busy timeout, default: 5000
+BLIP_SCRIPT_DIR                  script registry root, default: XDG data directory
 BLIP_ARIA2C_TIMEOUT_MS           positive integer, default: 1800000
 BLIP_BTCH_TIMEOUT_MS             positive integer, default: 30000
 BLIP_TIKWM_TIMEOUT_MS            positive integer, default: 1800000
@@ -1882,6 +1959,20 @@ const tikTokPost = await blip.mediaDownloader.tikwm.download({
   downloadMusic: true,
   writeMetadata: true,
 });
+
+const registered = await blip.scriptRegistry.add({
+  sourcePath: "scripts/check-news.ts",
+  name: "check-news",
+  description: "Fetch recent news by topic",
+  usage: "[--topic <name>] [--limit <number>]",
+});
+
+const scriptResult = await blip.scriptRegistry.run(registered.script.name, [
+  "--topic",
+  "technology",
+  "--limit",
+  "12",
+]);
 ```
 
 ## Development

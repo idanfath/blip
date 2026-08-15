@@ -10,8 +10,9 @@ export async function runProcess(
 ): Promise<ProcessResult> {
   options.signal?.throwIfAborted();
   const startedAt = performance.now();
+  const inheritStdio = options.stdio === "inherit";
   const maxOutputBytes =
-    options.maxOutputBytes === undefined
+    inheritStdio || options.maxOutputBytes === undefined
       ? defaultMaxOutputBytes
       : validateMaxOutputBytes(options.maxOutputBytes);
   const outputBudget = { remaining: maxOutputBytes };
@@ -24,9 +25,9 @@ export async function runProcess(
   const subprocess = Bun.spawn([command, ...args], {
     cwd: options.cwd,
     env: options.env ? { ...Bun.env, ...options.env } : undefined,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
+    stdin: inheritStdio ? "inherit" : "ignore",
+    stdout: inheritStdio ? "inherit" : "pipe",
+    stderr: inheritStdio ? "inherit" : "pipe",
   });
 
   const terminate = (): void => {
@@ -64,14 +65,26 @@ export async function runProcess(
   try {
     const [exitCode, stdout, stderr] = await Promise.all([
       subprocess.exited,
-      readOutput(subprocess.stdout, outputBudget, () => {
-        outputLimitExceeded = true;
-        terminate();
-      }),
-      readOutput(subprocess.stderr, outputBudget, () => {
-        outputLimitExceeded = true;
-        terminate();
-      }),
+      inheritStdio
+        ? Promise.resolve("")
+        : readOutput(
+            subprocess.stdout as ReadableStream<Uint8Array>,
+            outputBudget,
+            () => {
+              outputLimitExceeded = true;
+              terminate();
+            },
+          ),
+      inheritStdio
+        ? Promise.resolve("")
+        : readOutput(
+            subprocess.stderr as ReadableStream<Uint8Array>,
+            outputBudget,
+            () => {
+              outputLimitExceeded = true;
+              terminate();
+            },
+          ),
     ]);
 
     if (outputLimitExceeded) {

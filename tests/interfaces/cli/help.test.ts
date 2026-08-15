@@ -27,6 +27,10 @@ describe("resolveHelpRequest", () => {
       resolveHelpRequest(rootCommandSpec, ["help", "download", "tikwm"])
         ?.command.name,
     ).toBe("tikwm");
+    expect(
+      resolveHelpRequest(rootCommandSpec, ["help", "script", "run"])?.command
+        .name,
+    ).toBe("run");
   });
 
   test("shows help for non-runnable command groups", () => {
@@ -408,6 +412,21 @@ describe("renderHelp", () => {
     expect(uninstallOutput).toContain("blip skill uninstall [options]");
     expect(uninstallOutput).toContain("Modified skill files are preserved");
     expect(uninstallOutput).toContain("--force");
+  });
+
+  test("renders script registry commands and input behavior", () => {
+    const add = resolveHelpRequest(rootCommandSpec, ["help", "script", "add"]);
+    const run = resolveHelpRequest(rootCommandSpec, ["help", "script", "run"]);
+    const addOutput = renderHelp(add!.command);
+    const runOutput = renderHelp(run!.command);
+
+    expect(addOutput).toContain("blip script add <file-or-directory>");
+    expect(addOutput).toContain("--runtime <runtime>");
+    expect(addOutput).toContain("bun, python3, bash");
+    expect(addOutput).toContain("--move");
+    expect(runOutput).toContain("blip script run <name> [arguments...]");
+    expect(runOutput).toContain("Everything after name belongs to the script");
+    expect(runOutput).toContain("stdin, stdout, stderr");
   });
 
   test("renders text-to-speech models, formats, and playback", () => {

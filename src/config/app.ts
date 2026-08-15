@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import {
   createDefaultSqliteDatabasePath,
   defaultSqliteDatabaseConfig,
@@ -67,6 +69,10 @@ import {
   type SearchConfig,
 } from "@src/services/search/index.ts";
 import {
+  createDefaultScriptRegistryConfig,
+  type ScriptRegistryConfig,
+} from "@src/services/script-registry/index.ts";
+import {
   defaultGroqSpeechToTextConfig,
   defaultNineRouterSpeechToTextConfig,
   type SpeechToTextConfig,
@@ -114,6 +120,7 @@ export type AppConfig = {
   };
   parser: ParserConfig;
   search: SearchConfig;
+  scriptRegistry: ScriptRegistryConfig;
   speechToText: SpeechToTextConfig;
   textToSpeech: TextToSpeechConfig;
   translation: GoogleWebTranslationConfig;
@@ -124,6 +131,7 @@ export type AppConfig = {
 export function createAppConfig(environment?: Environment): AppConfig {
   const source = environment ?? readRuntimeEnvironment();
   const parsed = readEnvironment(source);
+  const scriptRegistry = createDefaultScriptRegistryConfig(source);
 
   return {
     audioPlayer: {
@@ -312,6 +320,12 @@ export function createAppConfig(environment?: Environment): AppConfig {
         apiKey: parsed.tavilyApiKey,
         timeoutMs: parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
       },
+    },
+    scriptRegistry: {
+      ...scriptRegistry,
+      rootDir: parsed.scriptDir
+        ? resolve(parsed.scriptDir)
+        : scriptRegistry.rootDir,
     },
     speechToText: {
       defaultProvider: parsed.speechToTextProvider,
