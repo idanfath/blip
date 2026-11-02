@@ -367,13 +367,7 @@ export const downloadHelp: CliCommandSpec = {
       notes: ["Requires --provider tikwm"],
     },
   ],
-  topics: [
-    aria2cHelp,
-    ytDlpHelp,
-    instaloaderHelp,
-    tikwmHelp,
-    btchHelp,
-  ],
+  topics: [aria2cHelp, ytDlpHelp, instaloaderHelp, tikwmHelp, btchHelp],
   notes: [
     "Provider-specific options require an explicit provider; --items and --exclude-items work with automatic Instagram, Threads, and TikTok routing.",
     "Use blip help download <provider> for focused provider details.",
