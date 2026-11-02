@@ -35,7 +35,7 @@ export const parseHelp: CliCommandSpec = {
       valueName: "tier",
       description: "Select the LlamaParse processing tier",
       choices: llamaParseTiers,
-      defaultValue: "cost_effective",
+      defaultValue: "agentic",
       notes: ["Requires --provider llamaparse"],
     },
     {
@@ -73,7 +73,7 @@ export const parseHelp: CliCommandSpec = {
   ],
   notes: [
     "Markdown is the default CLI projection, but JSON contains normalized page and item structure.",
-    "The cost_effective tier is the default because Markdown requires a non-fast tier.",
+    "The agentic tier is the default because Markdown requires a non-fast tier.",
     "The fast tier supports text and JSON output without embedded image extraction.",
     "LlamaParse uploads files; MarkItDown runs locally.",
     "MarkItDown does not support page selection or embedded-image extraction.",

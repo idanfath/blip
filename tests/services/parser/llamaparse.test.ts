@@ -254,7 +254,7 @@ describe("LlamaParseProvider", () => {
 
           if (current === 1) {
             expect(JSON.parse(String(init?.body))).toMatchObject({
-              tier: "cost_effective",
+              tier: "agentic",
               output_options: { images_to_save: ["embedded"] },
             });
             return jsonResponse({ id: "pjb-job" });
@@ -265,7 +265,7 @@ describe("LlamaParseProvider", () => {
               job: {
                 id: "pjb-job",
                 status: "COMPLETED",
-                tier: "cost_effective",
+                tier: "agentic",
                 version: "latest",
               },
               markdown: {

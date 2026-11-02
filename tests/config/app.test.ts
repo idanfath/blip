@@ -297,7 +297,7 @@ describe("createAppConfig", () => {
       llamaparse: {
         apiKey: "llama-secret",
         baseUrl: "https://api.cloud.llamaindex.ai",
-        defaultTier: "cost_effective",
+        defaultTier: "agentic",
         defaultVersion: "latest",
       },
       markitdown: { binary: "md-local", timeoutMs: 60000 },

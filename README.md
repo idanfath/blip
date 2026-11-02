@@ -840,7 +840,7 @@ bun run blip parse report.pdf --pages 1,3,5-8
 Page selection is supported by LlamaParse. MarkItDown does not expose page
 selection and rejects `--pages` explicitly.
 
-LlamaParse tiers are exposed directly. Blip defaults to `cost_effective` because the default Markdown output requires a non-fast tier. `fast` remains available for text and JSON output without embedded image extraction, while `agentic` and `agentic_plus` opt into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
+LlamaParse tiers are exposed directly. Blip defaults to `agentic` because the default Markdown output requires a non-fast tier. `fast` remains available for text and JSON output without embedded image extraction, while `cost_effective` offers a cheaper AI-powered parse and `agentic_plus` opts into progressively richer AI-powered processing. Versions default to `latest` and may be pinned explicitly. Custom prompts require a non-fast tier:
 
 ```bash
 bun run blip parse contract.pdf \
@@ -850,7 +850,7 @@ bun run blip parse contract.pdf \
 
 bun run blip parse report.pdf \
   --provider llamaparse \
-  --tier cost_effective \
+  --tier agentic \
   --version latest \
   --pages 1-10
 ```
@@ -869,7 +869,7 @@ The same normalized capability is available through TypeScript:
 const parsed = await blip.parser.parse({
   inputPath: "report.pdf",
   provider: "llamaparse",
-  tier: "cost_effective",
+  tier: "agentic",
   pages: "1-5",
   extractImages: true,
 });

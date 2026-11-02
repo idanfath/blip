@@ -26,7 +26,7 @@ export const defaultLlamaParseConfig: LlamaParseConfig = {
   requestTimeoutMs: 30_000,
   jobTimeoutMs: 30 * 60 * 1000,
   pollIntervalMs: 750,
-  defaultTier: "cost_effective",
+  defaultTier: "agentic",
   defaultVersion: "latest",
 };
 
