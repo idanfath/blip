@@ -937,7 +937,7 @@ bun run blip search "latest Bun release" \
   --out storage/search/bun.json
 ```
 
-`--json` writes to stdout and cannot be combined with `--out`. Existing files are preserved unless `--force` is supplied with `--out`. `--fresh` bypasses the cache read, performs a provider request, and stores the successful result back in the cache.
+`--json` selects the JSON representation for stdout, and may be combined with `--out` to write JSON to a file instead. Existing files are preserved unless `--force` is supplied with `--out`. `--fresh` bypasses the cache read, performs a provider request, and stores the successful result back in the cache.
 
 The providers intentionally return different source material. Serper wraps Google organic results, so `snippet` is usually a short search-result excerpt and may include provider date text. Tavily returns query-focused extracted content plus a relevance `score`, so its snippets are often much longer. Exa returns query-relevant page highlights and an estimated publication date when available. Blip normalizes all three to the same title, URL, snippet, and position fields while preserving provider-specific optional fields.
 
@@ -1163,7 +1163,13 @@ bun run blip news headlines \
   --out storage/news/technology.json
 ```
 
-Existing files are preserved unless `--force` is supplied with `--out`.
+Print either normalized operation result as JSON for shell pipelines:
+
+```bash
+bun run blip news search "AI regulation" --provider currents --json
+```
+
+`--json` selects the JSON representation for stdout, and may be combined with `--out` to write JSON to a file instead. Existing files are preserved unless `--force` is supplied with `--out`.
 
 The same capability is available through TypeScript:
 
@@ -1441,7 +1447,7 @@ bun run blip weather hourly \
   --hours 24
 ```
 
-Use `--units metric|imperial` to choose the normalized unit system. Hourly requests support 1–168 upcoming hours and default to 24. Daily forecasts support 1–14 days and default to 3. `--fresh` bypasses a cached result, calls the selected provider, and replaces the stored result. Any operation can write normalized JSON with `--out`; existing files are preserved unless `--force` is supplied.
+Use `--units metric|imperial` to choose the normalized unit system. Hourly requests support 1–168 upcoming hours and default to 24. Daily forecasts support 1–14 days and default to 3. `--fresh` bypasses a cached result, calls the selected provider, and replaces the stored result. Print any operation result as JSON with `--json`; `--json` may be combined with `--out` to write JSON to a file instead. Any operation can write normalized JSON with `--out`; existing files are preserved unless `--force` is supplied.
 
 ```ts
 const current = await blip.weather.current({

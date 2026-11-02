@@ -16,8 +16,8 @@ import {
 import { CliUsageError } from "../errors.ts";
 
 export type ParsedNewsCommand =
-  | { operation: "search"; request: NewsSearchRequest }
-  | { operation: "headlines"; request: NewsHeadlinesRequest };
+  | { operation: "search"; request: NewsSearchRequest; json: boolean }
+  | { operation: "headlines"; request: NewsHeadlinesRequest; json: boolean };
 
 export async function runNews(args: readonly string[]): Promise<number> {
   const command = parseNewsCommand(args);
@@ -33,7 +33,9 @@ export async function runNews(args: readonly string[]): Promise<number> {
     return 0;
   }
 
-  process.stdout.write(formatNewsResult(result));
+  process.stdout.write(
+    command.json ? formatNewsJson(result) : formatNewsResult(result),
+  );
   return 0;
 }
 
@@ -41,11 +43,13 @@ export function parseNewsCommand(args: readonly string[]): ParsedNewsCommand {
   const operation = args[0];
 
   if (operation === "search") {
-    return { operation, request: parseNewsSearch(args.slice(1)) };
+    const parsed = parseNewsSearch(args.slice(1));
+    return { operation, request: parsed.request, json: parsed.json };
   }
 
   if (operation === "headlines") {
-    return { operation, request: parseNewsHeadlines(args.slice(1)) };
+    const parsed = parseNewsHeadlines(args.slice(1));
+    return { operation, request: parsed.request, json: parsed.json };
   }
 
   if (!operation) {
@@ -103,7 +107,14 @@ export function formatNewsResult(result: NewsResult): string {
   return `${lines.join("\n")}\n`;
 }
 
-function parseNewsSearch(args: readonly string[]): NewsSearchRequest {
+export function formatNewsJson(result: NewsResult): string {
+  return `${JSON.stringify(result, null, 2)}\n`;
+}
+
+function parseNewsSearch(args: readonly string[]): {
+  request: NewsSearchRequest;
+  json: boolean;
+} {
   const query = args[0];
 
   if (!query) {
@@ -114,6 +125,7 @@ function parseNewsSearch(args: readonly string[]): NewsSearchRequest {
     query,
     overwrite: false,
   };
+  const state = { json: false };
 
   for (let index = 1; index < args.length; index += 1) {
     const option = args[index];
@@ -140,15 +152,19 @@ function parseNewsSearch(args: readonly string[]): NewsSearchRequest {
       continue;
     }
 
-    index = parseCommonOption(args, index, request);
+    index = parseCommonOption(args, index, request, state);
   }
 
   validateForce(request);
-  return request;
+  return { request, json: state.json };
 }
 
-function parseNewsHeadlines(args: readonly string[]): NewsHeadlinesRequest {
+function parseNewsHeadlines(args: readonly string[]): {
+  request: NewsHeadlinesRequest;
+  json: boolean;
+} {
   const request: NewsHeadlinesRequest = { overwrite: false };
+  const state = { json: false };
 
   for (let index = 0; index < args.length; index += 1) {
     const option = args[index];
@@ -167,17 +183,18 @@ function parseNewsHeadlines(args: readonly string[]): NewsHeadlinesRequest {
       continue;
     }
 
-    index = parseCommonOption(args, index, request);
+    index = parseCommonOption(args, index, request, state);
   }
 
   validateForce(request);
-  return request;
+  return { request, json: state.json };
 }
 
 function parseCommonOption(
   args: readonly string[],
   index: number,
   request: NewsSearchRequest | NewsHeadlinesRequest,
+  state: { json: boolean },
 ): number {
   const option = args[index];
 
@@ -215,6 +232,11 @@ function parseCommonOption(
 
   if (option === "--force") {
     request.overwrite = true;
+    return index;
+  }
+
+  if (option === "--json") {
+    state.json = true;
     return index;
   }
 

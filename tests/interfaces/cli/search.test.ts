@@ -20,6 +20,7 @@ describe("parseSearchCommand", () => {
         "storage/search/bun.json",
         "--force",
         "--fresh",
+        "--json",
       ]),
     ).toEqual({
       query: "latest Bun release",
@@ -31,7 +32,7 @@ describe("parseSearchCommand", () => {
       outputPath: "storage/search/bun.json",
       overwrite: true,
       fresh: true,
-      json: false,
+      json: true,
     });
   });
 
@@ -90,7 +91,7 @@ describe("parseSearchCommand", () => {
     );
     expect(() =>
       parseSearchCommand(["hello", "--json", "--out", "results.json"]),
-    ).toThrow(CliUsageError);
+    ).not.toThrow();
     expect(() =>
       parseSearchCommand(["hello", "--provider", "serper", "--type", "fast"]),
     ).toThrow("require --provider exa");

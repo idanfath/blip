@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  formatNewsJson,
   formatNewsResult,
   parseNewsCommand,
 } from "@src/interfaces/cli/commands/news.ts";
@@ -49,6 +50,7 @@ describe("parseNewsCommand", () => {
         outputPath: "storage/news/ai.json",
         overwrite: true,
       },
+      json: false,
     });
   });
 
@@ -71,6 +73,7 @@ describe("parseNewsCommand", () => {
         country: "id",
         overwrite: false,
       },
+      json: false,
     });
   });
 
@@ -80,12 +83,14 @@ describe("parseNewsCommand", () => {
     ).toMatchObject({
       operation: "search",
       request: { provider: "currents" },
+      json: false,
     });
     expect(
-      parseNewsCommand(["headlines", "--provider", "newsdata"]),
+      parseNewsCommand(["headlines", "--provider", "newsdata", "--json"]),
     ).toMatchObject({
       operation: "headlines",
       request: { provider: "newsdata" },
+      json: true,
     });
   });
 
@@ -107,6 +112,9 @@ describe("parseNewsCommand", () => {
     expect(() => parseNewsCommand(["headlines", "--force"])).toThrow(
       CliUsageError,
     );
+    expect(() =>
+      parseNewsCommand(["search", "hello", "--json", "--out", "news.json"]),
+    ).not.toThrow();
   });
 });
 
@@ -142,5 +150,18 @@ describe("formatNewsResult", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("formatNewsJson", () => {
+  test("formats normalized JSON", () => {
+    const result = {
+      operation: "headlines" as const,
+      provider: "gnews" as const,
+      category: "technology" as const,
+      totalCount: 12,
+      articles: [],
+    };
+    expect(formatNewsJson(result)).toBe(`${JSON.stringify(result, null, 2)}\n`);
   });
 });

@@ -104,10 +104,6 @@ export function parseSearchCommand(
     throw new CliUsageError("--force requires --out");
   }
 
-  if (json && outputPath !== undefined) {
-    throw new CliUsageError("--json cannot be combined with --out");
-  }
-
   if (
     provider !== "exa" &&
     (searchType !== undefined ||

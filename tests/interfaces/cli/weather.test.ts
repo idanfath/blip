@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  formatWeatherJson,
   formatWeatherResult,
   parseWeatherCommand,
 } from "@src/interfaces/cli/commands/weather.ts";
@@ -22,6 +23,7 @@ describe("parseWeatherCommand", () => {
         "storage/weather/hourly.json",
         "--force",
         "--fresh",
+        "--json",
       ]),
     ).toEqual({
       operation: "hourly",
@@ -34,6 +36,7 @@ describe("parseWeatherCommand", () => {
         overwrite: true,
         fresh: true,
       },
+      json: true,
     });
   });
 
@@ -63,6 +66,14 @@ describe("parseWeatherCommand", () => {
         overwrite: false,
         fresh: false,
       },
+      json: false,
+    });
+  });
+
+  test("parses json output", () => {
+    expect(parseWeatherCommand(["current", "--json"])).toMatchObject({
+      operation: "current",
+      json: true,
     });
   });
 
@@ -77,6 +88,7 @@ describe("parseWeatherCommand", () => {
         overwrite: false,
         fresh: false,
       },
+      json: false,
     });
   });
 
@@ -136,5 +148,48 @@ describe("formatWeatherResult", () => {
     expect(output).toContain("28°C");
     expect(output).toContain("source: Weather data by Open-Meteo");
     expect(output).toContain("note: Forecasts are probabilistic.");
+  });
+});
+
+describe("formatWeatherJson", () => {
+  test("formats normalized JSON", () => {
+    const result = {
+      operation: "current" as const,
+      provider: "open-meteo" as const,
+      location: {
+        name: "Makassar",
+        country: "Indonesia",
+        latitude: -5.15,
+        longitude: 119.43,
+        timezone: "Asia/Makassar",
+      },
+      units: {
+        temperature: "°C" as const,
+        precipitation: "mm" as const,
+        windSpeed: "km/h" as const,
+        visibility: "km" as const,
+      },
+      current: {
+        validAt: "2026-08-04T08:00",
+        condition: {
+          category: "cloudy" as const,
+          providerCode: 2,
+          text: "Partly cloudy",
+        },
+        temperature: 28,
+        apparentTemperature: 32,
+        humidityPercent: 78,
+        precipitation: 0,
+        cloudCoverPercent: 45,
+        windSpeed: 12,
+        windDirectionDegrees: 110,
+        isDay: true,
+      },
+      source: { name: "Open-Meteo" },
+      disclaimer: "Forecasts are probabilistic.",
+    };
+    expect(formatWeatherJson(result)).toBe(
+      `${JSON.stringify(result, null, 2)}\n`,
+    );
   });
 });

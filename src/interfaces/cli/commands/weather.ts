@@ -14,9 +14,9 @@ import {
 import { CliUsageError } from "../errors.ts";
 
 export type ParsedWeatherCommand =
-  | { operation: "current"; request: WeatherCurrentRequest }
-  | { operation: "hourly"; request: WeatherHourlyRequest }
-  | { operation: "forecast"; request: WeatherForecastRequest };
+  | { operation: "current"; request: WeatherCurrentRequest; json: boolean }
+  | { operation: "hourly"; request: WeatherHourlyRequest; json: boolean }
+  | { operation: "forecast"; request: WeatherForecastRequest; json: boolean };
 
 export async function runWeather(args: readonly string[]): Promise<number> {
   const command = parseWeatherCommand(args);
@@ -34,7 +34,9 @@ export async function runWeather(args: readonly string[]): Promise<number> {
     return 0;
   }
 
-  process.stdout.write(formatWeatherResult(result));
+  process.stdout.write(
+    command.json ? formatWeatherJson(result) : formatWeatherResult(result),
+  );
   return 0;
 }
 
@@ -69,6 +71,7 @@ export function parseWeatherCommand(
   let outputPath: string | undefined;
   let overwrite = false;
   let fresh = false;
+  let json = false;
   const startIndex = place === undefined ? 0 : 1;
 
   for (let index = startIndex; index < values.length; index += 1) {
@@ -139,6 +142,11 @@ export function parseWeatherCommand(
       continue;
     }
 
+    if (option === "--json") {
+      json = true;
+      continue;
+    }
+
     throw new CliUsageError(`unknown option: ${option}`);
   }
 
@@ -158,14 +166,14 @@ export function parseWeatherCommand(
   };
 
   if (operation === "current") {
-    return { operation, request: common };
+    return { operation, request: common, json };
   }
 
   if (operation === "hourly") {
-    return { operation, request: { ...common, hours } };
+    return { operation, request: { ...common, hours }, json };
   }
 
-  return { operation, request: { ...common, days } };
+  return { operation, request: { ...common, days }, json };
 }
 
 export function formatWeatherResult(result: WeatherResult): string {
@@ -212,6 +220,10 @@ export function formatWeatherResult(result: WeatherResult): string {
     `note: ${sanitizeTerminalText(result.disclaimer)}`,
   );
   return `${lines.join("\n")}\n`;
+}
+
+export function formatWeatherJson(result: WeatherResult): string {
+  return `${JSON.stringify(result, null, 2)}\n`;
 }
 
 function appendCurrent(lines: string[], result: WeatherResult): void {

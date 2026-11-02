@@ -61,7 +61,6 @@ export const searchHelp: CliCommandSpec = {
     {
       flags: ["--json"],
       description: "Print the normalized result as JSON",
-      notes: ["Cannot be combined with --out"],
     },
     ...outputOptions,
   ],

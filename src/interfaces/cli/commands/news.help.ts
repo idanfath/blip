@@ -37,6 +37,10 @@ const newsCommonOptions: readonly CliOptionSpec[] = [
     flags: ["--fresh"],
     description: "Bypass the cache and refresh the stored result",
   },
+  {
+    flags: ["--json"],
+    description: "Print the normalized result as JSON",
+  },
   ...outputOptions,
 ];
 

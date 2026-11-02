@@ -225,6 +225,7 @@ describe("renderHelp", () => {
     const output = renderHelp(resolved!.command);
 
     expect(output).toContain("--fresh");
+    expect(output).toContain("--json");
   });
 
   test("renders separate audio and video command surfaces", () => {
@@ -520,5 +521,6 @@ test("renders news date and search-field options dynamically", () => {
   expect(output).toContain("--to <date>");
   expect(output).toContain("--in <fields>");
   expect(output).toContain("--fresh");
+  expect(output).toContain("--json");
   expect(output).toContain("title, description, content");
 });
