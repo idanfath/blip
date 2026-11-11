@@ -1,5 +1,11 @@
-export const parserProviders = ["llamaparse", "markitdown"] as const;
+export const parserProviders = [
+  "llamaparse",
+  "markitdown",
+  "paddleocr",
+] as const;
 export type ParserProvider = (typeof parserProviders)[number];
+
+export type PaddleOcrModel = "PaddleOCR-VL-1.6";
 
 export const llamaParseTiers = [
   "fast",
@@ -21,6 +27,9 @@ export type AutomaticParseDocumentRequest = BaseParseDocumentRequest & {
   tier?: never;
   version?: never;
   prompt?: never;
+  useDocOrientationClassify?: never;
+  useDocUnwarping?: never;
+  useChartRecognition?: never;
 };
 
 export type LlamaParseDocumentRequest = BaseParseDocumentRequest & {
@@ -28,6 +37,9 @@ export type LlamaParseDocumentRequest = BaseParseDocumentRequest & {
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
+  useDocOrientationClassify?: never;
+  useDocUnwarping?: never;
+  useChartRecognition?: never;
 };
 
 export type MarkItDownDocumentRequest = BaseParseDocumentRequest & {
@@ -35,12 +47,26 @@ export type MarkItDownDocumentRequest = BaseParseDocumentRequest & {
   tier?: never;
   version?: never;
   prompt?: never;
+  useDocOrientationClassify?: never;
+  useDocUnwarping?: never;
+  useChartRecognition?: never;
+};
+
+export type PaddleOcrDocumentRequest = BaseParseDocumentRequest & {
+  provider: "paddleocr";
+  tier?: never;
+  version?: never;
+  prompt?: never;
+  useDocOrientationClassify?: boolean;
+  useDocUnwarping?: boolean;
+  useChartRecognition?: boolean;
 };
 
 export type ParseDocumentRequest =
   | AutomaticParseDocumentRequest
   | LlamaParseDocumentRequest
-  | MarkItDownDocumentRequest;
+  | MarkItDownDocumentRequest
+  | PaddleOcrDocumentRequest;
 
 export type ProviderParseDocumentRequest = BaseParseDocumentRequest;
 
@@ -51,6 +77,12 @@ export type LlamaParseProviderRequest = ProviderParseDocumentRequest & {
 };
 
 export type MarkItDownProviderRequest = ProviderParseDocumentRequest;
+
+export type PaddleOcrProviderRequest = ProviderParseDocumentRequest & {
+  useDocOrientationClassify?: boolean;
+  useDocUnwarping?: boolean;
+  useChartRecognition?: boolean;
+};
 
 export type ParsedImageAsset = {
   index: number;
@@ -133,4 +165,13 @@ export type MarkItDownDocument = ParsedDocumentBase & {
   provider: "markitdown";
 };
 
-export type ParsedDocument = LlamaParseDocument | MarkItDownDocument;
+export type PaddleOcrDocument = ParsedDocumentBase & {
+  provider: "paddleocr";
+  jobId: string;
+  model: PaddleOcrModel;
+};
+
+export type ParsedDocument =
+  | LlamaParseDocument
+  | MarkItDownDocument
+  | PaddleOcrDocument;

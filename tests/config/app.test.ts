@@ -288,6 +288,7 @@ describe("createAppConfig", () => {
     const config = createAppConfig({
       BLIP_PARSER_PROVIDER: " llamaparse ",
       BLIP_LLAMA_CLOUD_API_KEY: " llama-secret ",
+      BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: " baidu-secret ",
       BLIP_MARKITDOWN_BINARY: " md-local ",
       BLIP_MARKITDOWN_TIMEOUT_MS: "60000",
     });
@@ -300,13 +301,20 @@ describe("createAppConfig", () => {
         defaultTier: "agentic",
         defaultVersion: "latest",
       },
+      paddleocr: {
+        accessToken: "baidu-secret",
+        baseUrl: "https://paddleocr.aistudio-app.com",
+        requestTimeoutMs: 60000,
+        jobTimeoutMs: 1800000,
+        pollIntervalMs: 5000,
+      },
       markitdown: { binary: "md-local", timeoutMs: 60000 },
     });
   });
 
   test("rejects an unknown default parser provider", () => {
     expect(() => createAppConfig({ BLIP_PARSER_PROVIDER: "other" })).toThrow(
-      "BLIP_PARSER_PROVIDER must be one of: llamaparse, markitdown",
+      "BLIP_PARSER_PROVIDER must be one of: llamaparse, markitdown, paddleocr",
     );
   });
 

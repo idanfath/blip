@@ -52,6 +52,24 @@ export const parseHelp: CliCommandSpec = {
       notes: ["Requires --provider llamaparse and a non-fast tier"],
     },
     {
+      flags: ["--orientation-classify"],
+      description: "Enable PaddleOCR document orientation classification",
+      defaultValue: "false",
+      notes: ["Requires --provider paddleocr"],
+    },
+    {
+      flags: ["--unwarp"],
+      description: "Enable PaddleOCR document distortion unwarping",
+      defaultValue: "false",
+      notes: ["Requires --provider paddleocr"],
+    },
+    {
+      flags: ["--chart-recognition"],
+      description: "Enable PaddleOCR chart recognition",
+      defaultValue: "false",
+      notes: ["Requires --provider paddleocr"],
+    },
+    {
       flags: ["--out"],
       valueName: "path",
       description: "Write output to .md, .txt, or .json based on --format",
@@ -75,7 +93,8 @@ export const parseHelp: CliCommandSpec = {
     "Markdown is the default CLI projection, but JSON contains normalized page and item structure.",
     "The agentic tier is the default because Markdown requires a non-fast tier.",
     "The fast tier supports text and JSON output without embedded image extraction.",
-    "LlamaParse uploads files; MarkItDown runs locally.",
+    "LlamaParse and PaddleOCR upload files remotely; MarkItDown runs locally.",
+    "PaddleOCR uses PaddleOCR-VL-1.6 (BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN) for PDF and image files.",
     "MarkItDown does not support page selection or embedded-image extraction.",
   ],
   examples: [
@@ -87,6 +106,10 @@ export const parseHelp: CliCommandSpec = {
     {
       command:
         'blip parse contract.pdf --provider llamaparse --tier agentic --prompt "Preserve clause numbering" --out contract.md',
+    },
+    {
+      command:
+        "blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out scan.md --images scan-images",
     },
     {
       command: "blip parse report.docx --provider markitdown --out report.md",

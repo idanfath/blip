@@ -84,6 +84,7 @@ export type ParsedEnvironment = {
   libheifTimeoutMs?: number;
   libreOfficeBinary?: string;
   libreOfficeTimeoutMs?: number;
+  baiduAiStudioAccessToken?: string;
   llamaCloudApiKey?: string;
   markItDownBinary?: string;
   markItDownTimeoutMs?: number;
@@ -238,6 +239,9 @@ export function readEnvironment(
     libreOfficeTimeoutMs: readOptionalPositiveInteger(
       environment.BLIP_LIBREOFFICE_TIMEOUT_MS,
       "BLIP_LIBREOFFICE_TIMEOUT_MS",
+    ),
+    baiduAiStudioAccessToken: readOptionalString(
+      environment.BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN,
     ),
     llamaCloudApiKey: readOptionalString(environment.BLIP_LLAMA_CLOUD_API_KEY),
     markItDownBinary: readOptionalString(environment.BLIP_MARKITDOWN_BINARY),

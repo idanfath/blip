@@ -6,13 +6,36 @@ import {
   type LlamaParseDocument,
   type LlamaParseProviderRequest,
   type MarkItDownProviderRequest,
+  type PaddleOcrDocument,
+  type PaddleOcrProviderRequest,
   type ParseDocumentRequest,
 } from "@src/services/parser/index.ts";
 
 const availability = {
   llamaparse: true,
   markitdown: false,
+  paddleocr: false,
 };
+
+function fakeLlamaParse() {
+  return {
+    async parse(
+      request: LlamaParseProviderRequest,
+    ): Promise<LlamaParseDocument> {
+      return {
+        provider: "llamaparse" as const,
+        inputPath: request.inputPath,
+        jobId: "job",
+        tier: request.tier ?? ("fast" as const),
+        version: request.version ?? "latest",
+        pages: [],
+        markdown: "parsed",
+        text: "parsed",
+        durationMs: 1,
+      };
+    },
+  };
+}
 
 function fakeMarkItDown() {
   return {
@@ -36,6 +59,23 @@ function fakeMarkItDown() {
   };
 }
 
+function fakePaddleOcr() {
+  return {
+    async parse(request: PaddleOcrProviderRequest): Promise<PaddleOcrDocument> {
+      return {
+        provider: "paddleocr" as const,
+        inputPath: request.inputPath,
+        jobId: "job",
+        model: "PaddleOCR-VL-1.6",
+        pages: [],
+        markdown: "parsed",
+        text: "parsed",
+        durationMs: 1,
+      };
+    },
+  };
+}
+
 describe("ParserService", () => {
   test("routes parsing with only LlamaParse execution fields", async () => {
     const calls: LlamaParseProviderRequest[] = [];
@@ -44,22 +84,13 @@ describe("ParserService", () => {
         request: LlamaParseProviderRequest,
       ): Promise<LlamaParseDocument> {
         calls.push(request);
-        return {
-          provider: "llamaparse" as const,
-          inputPath: request.inputPath,
-          jobId: "job",
-          tier: request.tier ?? ("fast" as const),
-          version: request.version ?? "latest",
-          pages: [],
-          markdown: "parsed",
-          text: "parsed",
-          durationMs: 1,
-        };
+        return fakeLlamaParse().parse(request);
       },
     };
     const service = new ParserService(
       llamaparse,
       fakeMarkItDown(),
+      fakePaddleOcr(),
       availability,
     );
 
@@ -88,39 +119,116 @@ describe("ParserService", () => {
 
   test("routes MarkItDown with only common execution fields", async () => {
     const markItDownCalls: MarkItDownProviderRequest[] = [];
-    const llamaparse = {
-      async parse(
-        request: LlamaParseProviderRequest,
-      ): Promise<LlamaParseDocument> {
-        return {
-          provider: "llamaparse",
-          inputPath: request.inputPath,
-          jobId: "job",
-          tier: "fast",
-          version: "latest",
-          pages: [],
-          markdown: "parsed",
-          text: "parsed",
-          durationMs: 1,
-        };
-      },
-    };
     const markitdown = fakeMarkItDown();
     const markItDownParse = markitdown.parse;
     markitdown.parse = async (request) => {
       markItDownCalls.push(request);
       return markItDownParse(request);
     };
-    const service = new ParserService(llamaparse, markitdown, {
-      llamaparse: true,
-      markitdown: true,
-    });
+    const service = new ParserService(
+      fakeLlamaParse(),
+      markitdown,
+      fakePaddleOcr(),
+      {
+        llamaparse: true,
+        markitdown: true,
+        paddleocr: false,
+      },
+    );
 
     await service.parse({
       inputPath: "report.docx",
       provider: "markitdown",
     });
     expect(markItDownCalls).toEqual([{ inputPath: "report.docx" }]);
+  });
+
+  test("routes PaddleOCR with only PaddleOCR execution fields", async () => {
+    const paddleCalls: PaddleOcrProviderRequest[] = [];
+    const paddleocr = {
+      async parse(
+        request: PaddleOcrProviderRequest,
+      ): Promise<PaddleOcrDocument> {
+        paddleCalls.push(request);
+        return fakePaddleOcr().parse(request);
+      },
+    };
+    const service = new ParserService(
+      fakeLlamaParse(),
+      fakeMarkItDown(),
+      paddleocr,
+      {
+        llamaparse: true,
+        markitdown: false,
+        paddleocr: true,
+      },
+    );
+
+    const result = await service.parse({
+      inputPath: "scan.pdf",
+      provider: "paddleocr",
+      pages: "1-2",
+      extractImages: true,
+      useDocOrientationClassify: true,
+      useDocUnwarping: false,
+      useChartRecognition: true,
+    });
+
+    expect(result.provider).toBe("paddleocr");
+    expect(paddleCalls).toEqual([
+      {
+        inputPath: "scan.pdf",
+        pages: "1-2",
+        extractImages: true,
+        useDocOrientationClassify: true,
+        useDocUnwarping: false,
+        useChartRecognition: true,
+      },
+    ]);
+  });
+
+  test("rejects provider-specific options before provider selection", async () => {
+    const service = new ParserService(
+      fakeLlamaParse(),
+      fakeMarkItDown(),
+      fakePaddleOcr(),
+      { llamaparse: false, markitdown: false, paddleocr: false },
+      "paddleocr",
+    );
+
+    await expect(
+      service.parse({
+        inputPath: "report.pdf",
+        tier: "agentic",
+      } as unknown as ParseDocumentRequest),
+    ).rejects.toThrow(
+      "LlamaParse options require explicit provider llamaparse",
+    );
+
+    await expect(
+      service.parse({
+        inputPath: "report.pdf",
+        useChartRecognition: false,
+      } as unknown as ParseDocumentRequest),
+    ).rejects.toThrow("PaddleOCR options require explicit provider paddleocr");
+
+    await expect(
+      service.parse({
+        inputPath: "report.pdf",
+        provider: "llamaparse",
+        useDocUnwarping: true,
+      } as unknown as ParseDocumentRequest),
+    ).rejects.toThrow("PaddleOCR options require explicit provider paddleocr");
+
+    await expect(
+      service.parse({
+        inputPath: "report.pdf",
+        provider: "paddleocr",
+        prompt: "Preserve headings",
+      } as unknown as ParseDocumentRequest),
+    ).rejects.toThrow(
+      "LlamaParse options require explicit provider llamaparse",
+    );
   });
 
   test("discriminates automatic and provider-specific requests", () => {
@@ -136,13 +244,26 @@ describe("ParserService", () => {
       inputPath: "report.docx",
       provider: "markitdown",
     };
+    const paddleocr: ParseDocumentRequest = {
+      inputPath: "scan.pdf",
+      provider: "paddleocr",
+      useDocOrientationClassify: true,
+      useDocUnwarping: true,
+      useChartRecognition: false,
+    };
     // @ts-expect-error provider-specific controls require explicit selection
     const invalid: ParseDocumentRequest = {
       inputPath: "report.pdf",
       tier: "agentic",
     };
 
-    expect([automatic, llamaparse, markitdown, invalid]).toHaveLength(4);
+    expect([
+      automatic,
+      llamaparse,
+      markitdown,
+      paddleocr,
+      invalid,
+    ]).toHaveLength(5);
   });
 });
 
@@ -160,8 +281,11 @@ describe("selectParserProvider", () => {
   });
 
   test("rejects unavailable parsing", () => {
-    const none = { llamaparse: false, markitdown: false };
+    const none = { llamaparse: false, markitdown: false, paddleocr: false };
     expect(() => selectParserProvider("llamaparse", undefined, none)).toThrow(
+      "not configured",
+    );
+    expect(() => selectParserProvider("paddleocr", undefined, none)).toThrow(
       "not configured",
     );
     expect(() => selectParserProvider(undefined, undefined, none)).toThrow(
@@ -174,6 +298,7 @@ describe("selectParserProvider", () => {
       selectParserProvider(undefined, undefined, {
         llamaparse: true,
         markitdown: true,
+        paddleocr: false,
       }),
     ).toThrow("multiple parser providers are configured");
   });

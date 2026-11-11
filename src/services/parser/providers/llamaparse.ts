@@ -1,5 +1,4 @@
-import { stat } from "node:fs/promises";
-import { basename, extname, resolve } from "node:path";
+import { basename, extname } from "node:path";
 
 import {
   fetchWithTimeout,
@@ -19,6 +18,13 @@ import {
   type ParsedPage,
   type ParsedTableCell,
 } from "../types.ts";
+import {
+  hasImageSignature,
+  normalizeContentType,
+  readBoundedBytes,
+  validateParseInputFile,
+  validateParsePageSelection,
+} from "../validation.ts";
 
 const fastParseExpansions = ["text", "metadata"] as const;
 const richParseExpansions = ["markdown", "text", "items", "metadata"] as const;
@@ -82,12 +88,12 @@ export class LlamaParseProvider {
       throw new Error("Llama Cloud API key is not configured");
     }
 
-    const inputPath = await validateInputFile(request.inputPath);
+    const { path: inputPath } = await validateParseInputFile(request.inputPath);
     const tier = validateTier(request.tier ?? this.config.defaultTier);
     const version = validateVersion(
       request.version ?? this.config.defaultVersion,
     );
-    const pages = validatePageSelection(request.pages);
+    const pages = validateParsePageSelection(request.pages);
     const prompt = validatePrompt(request.prompt, tier);
     const extractImages = request.extractImages === true;
 
@@ -300,7 +306,15 @@ export class LlamaParseProvider {
       );
     }
 
-    const bytes = await readBoundedImageBytes(response, maxParsedImageBytes);
+    const bytes = await readBoundedBytes(
+      response,
+      maxParsedImageBytes,
+      "LlamaParse embedded image",
+    );
+
+    if (bytes.byteLength === 0) {
+      throw new Error("LlamaParse embedded image response was empty");
+    }
 
     if (
       download.expectedSizeBytes !== undefined &&
@@ -370,32 +384,6 @@ export class LlamaParseProvider {
   }
 }
 
-async function validateInputFile(value: string): Promise<string> {
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    throw new TypeError("parse input path must not be empty");
-  }
-
-  const inputPath = resolve(trimmed);
-  let metadata;
-
-  try {
-    metadata = await stat(inputPath);
-  } catch (error) {
-    if (isFileNotFoundError(error)) {
-      throw new Error(`parse input file not found: ${inputPath}`);
-    }
-    throw error;
-  }
-
-  if (!metadata.isFile() || metadata.size <= 0) {
-    throw new TypeError(`parse input must be a non-empty file: ${inputPath}`);
-  }
-
-  return inputPath;
-}
-
 function validateTier(value: LlamaParseTier): LlamaParseTier {
   if (!llamaParseTiers.includes(value)) {
     throw new TypeError(
@@ -411,42 +399,6 @@ function validateVersion(value: string): string {
 
   if (!normalized) {
     throw new TypeError("LlamaParse version must not be empty");
-  }
-
-  return normalized;
-}
-
-function validatePageSelection(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  const normalized = value.trim();
-
-  if (!normalized) {
-    throw new TypeError("parse page selection must not be empty");
-  }
-
-  const parts = normalized.split(",");
-
-  for (const part of parts) {
-    const match = part.match(/^(\d+)(?:-(\d+))?$/);
-
-    if (!match) {
-      throw new TypeError("parse pages must use values like 1,3,5-8");
-    }
-
-    const start = Number(match[1]);
-    const end = match[2] === undefined ? start : Number(match[2]);
-
-    if (
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      start < 1 ||
-      end < start
-    ) {
-      throw new TypeError("parse pages must use positive ascending ranges");
-    }
   }
 
   return normalized;
@@ -602,94 +554,6 @@ function readImageDownloads(
       url,
     };
   });
-}
-
-function normalizeContentType(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  const normalized = value.split(";", 1)[0]?.trim().toLowerCase();
-  return normalized || undefined;
-}
-
-async function readBoundedImageBytes(
-  response: Response,
-  limit: number,
-): Promise<Uint8Array> {
-  const declaredLength = Number(response.headers.get("content-length"));
-
-  if (Number.isFinite(declaredLength) && declaredLength > limit) {
-    throw new Error("LlamaParse embedded image exceeds the size limit");
-  }
-
-  if (!response.body) {
-    throw new Error("LlamaParse embedded image response was empty");
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  while (true) {
-    const result = await reader.read();
-
-    if (result.done) {
-      break;
-    }
-
-    totalBytes += result.value.byteLength;
-
-    if (totalBytes > limit) {
-      await reader.cancel();
-      throw new Error("LlamaParse embedded image exceeds the size limit");
-    }
-
-    chunks.push(result.value);
-  }
-
-  const bytes = new Uint8Array(totalBytes);
-  let offset = 0;
-
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return bytes;
-}
-
-function hasImageSignature(bytes: Uint8Array, contentType: string): boolean {
-  if (contentType === "image/png") {
-    return startsWithBytes(bytes, [137, 80, 78, 71, 13, 10, 26, 10]);
-  }
-
-  if (contentType === "image/jpeg") {
-    return startsWithBytes(bytes, [255, 216, 255]);
-  }
-
-  if (contentType === "image/gif") {
-    return (
-      startsWithBytes(bytes, [71, 73, 70, 56, 55, 97]) ||
-      startsWithBytes(bytes, [71, 73, 70, 56, 57, 97])
-    );
-  }
-
-  return (
-    contentType === "image/webp" &&
-    startsWithBytes(bytes, [82, 73, 70, 70]) &&
-    bytes[8] === 87 &&
-    bytes[9] === 69 &&
-    bytes[10] === 66 &&
-    bytes[11] === 80
-  );
-}
-
-function startsWithBytes(bytes: Uint8Array, signature: number[]): boolean {
-  return (
-    bytes.byteLength >= signature.length &&
-    signature.every((byte, index) => bytes[index] === byte)
-  );
 }
 
 function readMarkdownPages(
@@ -1039,8 +903,4 @@ function isLlamaParseTier(value: string | undefined): value is LlamaParseTier {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFileNotFoundError(error: unknown): error is NodeJS.ErrnoException {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }

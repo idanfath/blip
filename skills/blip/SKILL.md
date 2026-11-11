@@ -123,6 +123,23 @@ requested duration.
 - Without `--force`, generated filename collisions fail. With `--force`, only
   colliding generated parts and manifest are replaced.
 
+## Document parsing
+
+Use `blip parse <file>` to extract Markdown, text, or structured JSON from documents:
+
+```bash
+blip parse report.pdf --out report.md --images report-images
+blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out scan.md --images scan-images
+```
+
+- Inspect `blip help parse` for provider-specific options (`--tier`, `--version`,
+  `--prompt` for `llamaparse`; `--orientation-classify`, `--unwarp`,
+  `--chart-recognition` for `paddleocr`).
+- `llamaparse` and `paddleocr` upload input files to remote APIs; `markitdown`
+  runs locally.
+- `--pages` selects 1-based pages for `llamaparse` and `paddleocr`; `markitdown`
+  rejects `--pages` and `--images`.
+
 ## Invocation rules
 
 - Quote prompts, URLs, and file paths so the shell passes each as one argument.

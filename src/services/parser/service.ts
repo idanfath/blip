@@ -4,6 +4,8 @@ import {
   type LlamaParseProviderRequest,
   type MarkItDownDocument,
   type MarkItDownProviderRequest,
+  type PaddleOcrDocument,
+  type PaddleOcrProviderRequest,
   type ParseDocumentRequest,
   type ParsedDocument,
   type ParserProvider,
@@ -19,17 +21,24 @@ type MarkItDownParser = {
   diagnose(): Promise<MarkItDownDiagnostic>;
 };
 
+type PaddleOcrParser = {
+  parse(request: PaddleOcrProviderRequest): Promise<PaddleOcrDocument>;
+};
+
 export type ParserAvailability = Record<ParserProvider, boolean>;
 
 export class ParserService {
   constructor(
     readonly llamaparse: LlamaParser,
     readonly markitdown: MarkItDownParser,
+    readonly paddleocr: PaddleOcrParser,
     private readonly configured: ParserAvailability,
     readonly defaultProvider?: ParserProvider,
   ) {}
 
-  parse(request: ParseDocumentRequest): Promise<ParsedDocument> {
+  async parse(request: ParseDocumentRequest): Promise<ParsedDocument> {
+    validateProviderSpecificOptions(request);
+
     const provider = selectParserProvider(
       request.provider,
       this.defaultProvider,
@@ -44,8 +53,36 @@ export class ParserService {
       return this.markitdown.parse(toCommonRequest(request));
     }
 
+    if (provider === "paddleocr") {
+      return this.paddleocr.parse(toPaddleOcrRequest(request));
+    }
+
     provider satisfies never;
     throw new Error(`unsupported parser provider: ${provider}`);
+  }
+}
+
+function validateProviderSpecificOptions(request: ParseDocumentRequest): void {
+  const raw = request as Record<string, unknown>;
+  const hasLlamaOptions =
+    raw.tier !== undefined ||
+    raw.version !== undefined ||
+    raw.prompt !== undefined;
+  const hasPaddleOptions =
+    raw.useDocOrientationClassify !== undefined ||
+    raw.useDocUnwarping !== undefined ||
+    raw.useChartRecognition !== undefined;
+
+  if (hasLlamaOptions && request.provider !== "llamaparse") {
+    throw new TypeError(
+      "LlamaParse options require explicit provider llamaparse",
+    );
+  }
+
+  if (hasPaddleOptions && request.provider !== "paddleocr") {
+    throw new TypeError(
+      "PaddleOCR options require explicit provider paddleocr",
+    );
   }
 }
 
@@ -60,6 +97,29 @@ function toLlamaParseRequest(
       ...(request.tier !== undefined ? { tier: request.tier } : {}),
       ...(request.version !== undefined ? { version: request.version } : {}),
       ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
+    };
+  }
+
+  return common;
+}
+
+function toPaddleOcrRequest(
+  request: ParseDocumentRequest,
+): PaddleOcrProviderRequest {
+  const common = toCommonRequest(request);
+
+  if (request.provider === "paddleocr") {
+    return {
+      ...common,
+      ...(request.useDocOrientationClassify !== undefined
+        ? { useDocOrientationClassify: request.useDocOrientationClassify }
+        : {}),
+      ...(request.useDocUnwarping !== undefined
+        ? { useDocUnwarping: request.useDocUnwarping }
+        : {}),
+      ...(request.useChartRecognition !== undefined
+        ? { useChartRecognition: request.useChartRecognition }
+        : {}),
     };
   }
 

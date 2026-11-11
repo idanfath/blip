@@ -36,6 +36,9 @@ describe("parse command", () => {
       version: "2026-07-15",
       pages: "1,3,5-8",
       prompt: "Preserve headings",
+      useDocOrientationClassify: undefined,
+      useDocUnwarping: undefined,
+      useChartRecognition: undefined,
       format: "json",
       outputPath: "report.json",
       imageOutputDir: "report-images",
@@ -52,16 +55,43 @@ describe("parse command", () => {
       tier: undefined,
       version: undefined,
       prompt: undefined,
+      useDocOrientationClassify: undefined,
+      useDocUnwarping: undefined,
+      useChartRecognition: undefined,
       outputPath: undefined,
       imageOutputDir: undefined,
       overwrite: false,
     });
   });
 
-  test("parses MarkItDown selection", () => {
+  test("parses MarkItDown and PaddleOCR selections", () => {
     expect(
       parseParseCommand(["report.docx", "--provider", "markitdown"]),
     ).toMatchObject({ provider: "markitdown" });
+    expect(
+      parseParseCommand([
+        "scan.pdf",
+        "--provider",
+        "paddleocr",
+        "--orientation-classify",
+        "--unwarp",
+        "--chart-recognition",
+        "--pages",
+        "1-2",
+        "--out",
+        "scan.md",
+        "--images",
+        "scan-images",
+      ]),
+    ).toMatchObject({
+      provider: "paddleocr",
+      useDocOrientationClassify: true,
+      useDocUnwarping: true,
+      useChartRecognition: true,
+      pages: "1-2",
+      outputPath: "scan.md",
+      imageOutputDir: "scan-images",
+    });
   });
 
   test("accepts common options without explicit provider selection", () => {
@@ -88,8 +118,27 @@ describe("parse command", () => {
   test("rejects invalid and unsafe options", () => {
     expect(() => parseParseCommand([])).toThrow("requires an input file");
     expect(() =>
-      parseParseCommand(["report.pdf", "--provider", "paddleocr"]),
+      parseParseCommand(["report.pdf", "--provider", "other"]),
     ).toThrow("unknown parser provider");
+    expect(() => parseParseCommand(["report.pdf", "--unwarp"])).toThrow(
+      "require --provider paddleocr",
+    );
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "llamaparse",
+        "--orientation-classify",
+      ]),
+    ).toThrow("require --provider paddleocr");
+    expect(() =>
+      parseParseCommand([
+        "report.pdf",
+        "--provider",
+        "llamaparse",
+        "--chart-recognition",
+      ]),
+    ).toThrow("require --provider paddleocr");
     expect(() =>
       parseParseCommand(["report.pdf", "--tier", "premium"]),
     ).toThrow("--tier must be one of");
@@ -213,6 +262,62 @@ describe("parse command", () => {
       }),
     ).toBe(
       "![embedded](assets/chart.png)\n![external](https://example.com/other.png)\n",
+    );
+
+    const htmlResult: ParsedDocument = {
+      provider: "paddleocr",
+      inputPath: "/tmp/scan.pdf",
+      jobId: "job",
+      model: "PaddleOCR-VL-1.6",
+      pages: [{ pageNumber: 1 }],
+      markdown: [
+        '<img src="chart.png" width="46%" />',
+        '<IMG SRC="imgs/chart.png?v=1#top" width="50%">',
+        "<img alt='diagram' src='./chart.png'>",
+        '<img src=chart.png data-src="chart.png">',
+        "<img src=chart.png/>",
+        '<img src="https://example.com/other.png">',
+      ].join("\n"),
+      text: "",
+      images: result.images,
+      durationMs: 10,
+    };
+
+    expect(
+      formatParseResult(htmlResult, "markdown", {
+        outputPath: "/tmp/output/scan.md",
+        imageOutputDir: "/tmp/output/assets",
+      }),
+    ).toBe(
+      [
+        '<img src="assets/chart.png" width="46%" />',
+        '<IMG SRC="assets/chart.png" width="50%">',
+        "<img alt='diagram' src='assets/chart.png'>",
+        '<img src=assets/chart.png data-src="chart.png">',
+        "<img src=assets/chart.png/>",
+        '<img src="https://example.com/other.png">',
+      ].join("\n") + "\n",
+    );
+
+    expect(
+      formatParseResult(
+        {
+          ...htmlResult,
+          markdown:
+            '![md](chart.png)\n<img src=chart.png>\n<IMG SRC="chart.png?v=2#center">',
+        },
+        "markdown",
+        {
+          outputPath: "/tmp/output/scan.md",
+          imageOutputDir: "/tmp/output/my dir",
+        },
+      ),
+    ).toBe(
+      [
+        "![md](<my dir/chart.png>)",
+        '<img src="my dir/chart.png">',
+        '<IMG SRC="my dir/chart.png">',
+      ].join("\n") + "\n",
     );
 
     const json = JSON.parse(

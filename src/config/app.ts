@@ -59,6 +59,7 @@ import {
 import {
   defaultLlamaParseConfig,
   defaultMarkItDownConfig,
+  defaultPaddleOcrConfig,
   type ParserConfig,
 } from "@src/services/parser/index.ts";
 import {
@@ -300,6 +301,10 @@ export function createAppConfig(environment?: Environment): AppConfig {
         binary: parsed.markItDownBinary ?? defaultMarkItDownConfig.binary,
         timeoutMs:
           parsed.markItDownTimeoutMs ?? defaultMarkItDownConfig.timeoutMs,
+      },
+      paddleocr: {
+        ...defaultPaddleOcrConfig,
+        accessToken: parsed.baiduAiStudioAccessToken,
       },
     },
     search: {

@@ -14,6 +14,7 @@ import {
   type ParsedImageAsset,
   type ParserProvider,
 } from "@src/services/parser/index.ts";
+import { rewriteMarkdownImageReferences } from "@src/services/parser/validation.ts";
 
 import { CliUsageError } from "../errors.ts";
 
@@ -28,6 +29,9 @@ export type ParsedParseCommand = {
   tier?: LlamaParseTier;
   version?: string;
   prompt?: string;
+  useDocOrientationClassify?: boolean;
+  useDocUnwarping?: boolean;
+  useChartRecognition?: boolean;
   outputPath?: string;
   imageOutputDir?: string;
   overwrite: boolean;
@@ -66,6 +70,14 @@ export async function runParse(args: readonly string[]): Promise<number> {
     };
   } else if (parsed.provider === "markitdown") {
     request = { ...commonRequest, provider: "markitdown" };
+  } else if (parsed.provider === "paddleocr") {
+    request = {
+      ...commonRequest,
+      provider: "paddleocr",
+      useDocOrientationClassify: parsed.useDocOrientationClassify,
+      useDocUnwarping: parsed.useDocUnwarping,
+      useChartRecognition: parsed.useChartRecognition,
+    };
   } else {
     request = commonRequest;
   }
@@ -114,6 +126,9 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
   let tier: LlamaParseTier | undefined;
   let version: string | undefined;
   let prompt: string | undefined;
+  let useDocOrientationClassify: boolean | undefined;
+  let useDocUnwarping: boolean | undefined;
+  let useChartRecognition: boolean | undefined;
   let outputPath: string | undefined;
   let imageOutputDir: string | undefined;
   let overwrite = false;
@@ -175,6 +190,21 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
       continue;
     }
 
+    if (option === "--orientation-classify") {
+      useDocOrientationClassify = true;
+      continue;
+    }
+
+    if (option === "--unwarp") {
+      useDocUnwarping = true;
+      continue;
+    }
+
+    if (option === "--chart-recognition") {
+      useChartRecognition = true;
+      continue;
+    }
+
     throw new CliUsageError(`unknown parse option: ${option}`);
   }
 
@@ -196,6 +226,17 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
   ) {
     throw new CliUsageError(
       "--tier, --version, and --prompt require --provider llamaparse",
+    );
+  }
+
+  if (
+    (useDocOrientationClassify !== undefined ||
+      useDocUnwarping !== undefined ||
+      useChartRecognition !== undefined) &&
+    provider !== "paddleocr"
+  ) {
+    throw new CliUsageError(
+      "--orientation-classify, --unwarp, and --chart-recognition require --provider paddleocr",
     );
   }
 
@@ -234,6 +275,9 @@ export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
     tier,
     version,
     prompt,
+    useDocOrientationClassify,
+    useDocUnwarping,
+    useChartRecognition,
     outputPath,
     imageOutputDir,
     overwrite,
@@ -304,22 +348,18 @@ function rewriteMarkdownImagePaths(
   const filenames = new Set(images.map((image) => image.filename));
   const directory = relative(dirname(outputPath), imageOutputDir) || ".";
 
-  return markdown.replace(
-    /(!\[[^\]\n]*\]\()(<[^>\n]+>|[^\s)]+)([^)\n]*\))/g,
-    (match, prefix: string, destination: string, suffix: string) => {
-      const unwrapped = destination.startsWith("<")
-        ? destination.slice(1, -1)
-        : destination;
-      const filename = readMarkdownFilename(unwrapped);
+  return rewriteMarkdownImageReferences(markdown, (destination) => {
+    const filename = readMarkdownFilename(destination);
+    if (!filename || !filenames.has(filename)) {
+      return undefined;
+    }
 
-      if (!filename || !filenames.has(filename)) {
-        return match;
-      }
-
-      const localPath = join(directory, filename).replaceAll("\\", "/");
-      return `${prefix}${localPath}${suffix}`;
-    },
-  );
+    const localPath = join(directory, filename).replaceAll("\\", "/");
+    return {
+      destination: localPath,
+      angleBracket: /\s/.test(localPath),
+    };
+  });
 }
 
 function readMarkdownFilename(value: string): string | undefined {
@@ -327,7 +367,12 @@ function readMarkdownFilename(value: string): string | undefined {
     const url = new URL(value);
     return basename(decodeURIComponent(url.pathname));
   } catch {
-    return basename(value);
+    const clean = value.replace(/[?#].*$/, "");
+    try {
+      return basename(decodeURIComponent(clean));
+    } catch {
+      return basename(clean);
+    }
   }
 }
 

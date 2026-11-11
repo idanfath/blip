@@ -1,8 +1,10 @@
 export {
   defaultLlamaParseConfig,
   defaultMarkItDownConfig,
+  defaultPaddleOcrConfig,
   type LlamaParseConfig,
   type MarkItDownConfig,
+  type PaddleOcrConfig,
   type ParserConfig,
 } from "./config.ts";
 export { LlamaParseProvider } from "./providers/llamaparse.ts";
@@ -10,6 +12,7 @@ export {
   MarkItDownProvider,
   type MarkItDownDiagnostic,
 } from "./providers/markitdown.ts";
+export { PaddleOcrProvider } from "./providers/paddleocr.ts";
 export {
   ParserService,
   selectParserProvider,
@@ -27,6 +30,10 @@ export {
   type MarkItDownDocument,
   type MarkItDownDocumentRequest,
   type MarkItDownProviderRequest,
+  type PaddleOcrDocument,
+  type PaddleOcrDocumentRequest,
+  type PaddleOcrModel,
+  type PaddleOcrProviderRequest,
   type ParseDocumentRequest,
   type ParsedBoundingBox,
   type ParsedDocument,

@@ -44,6 +44,7 @@ import {
 import {
   LlamaParseProvider,
   MarkItDownProvider,
+  PaddleOcrProvider,
   ParserService,
 } from "@src/services/parser/index.ts";
 import { QrService } from "@src/services/qr/index.ts";
@@ -120,12 +121,15 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const telegram = new TelegramBotProvider(config.notifier.telegram);
   const llamaParse = new LlamaParseProvider(config.parser.llamaparse);
   const markItDown = new MarkItDownProvider(config.parser.markitdown);
+  const paddleOcr = new PaddleOcrProvider(config.parser.paddleocr);
   const parser = new ParserService(
     llamaParse,
     markItDown,
+    paddleOcr,
     {
       llamaparse: Boolean(config.parser.llamaparse.apiKey?.trim()),
       markitdown: markItDown.isAvailable(),
+      paddleocr: Boolean(config.parser.paddleocr.accessToken?.trim()),
     },
     config.parser.defaultProvider,
   );

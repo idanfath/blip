@@ -199,7 +199,7 @@ behavior belongs in the README.
 | --- | --- |
 | Audio playback | Standalone `AudioPlayerService` |
 | Document processing | `DocumentProcessorService` with LibreOffice office-to-PDF conversion, Ghostscript PDF compression/rendering, and pdfcpu inspection, validation, metadata, image-to-PDF creation, and structural editing |
-| Document parsing | `ParserService` with LlamaParse and local MarkItDown providers |
+| Document parsing | `ParserService` with LlamaParse, PaddleOCR, and local MarkItDown providers |
 | Image generation | Direct `VertexImageProvider` |
 | Video generation | Direct `VertexVideoProvider` through Bifrost's asynchronous video API |
 | Media downloading | `MediaDownloaderService` with aria2c, yt-dlp, Instaloader, and narrow remote TikWM and BTCH support |
@@ -247,17 +247,20 @@ remote resources.
 
 Document parsing is intentionally separate from document processing. `ParserService`
 owns provider selection. `LlamaParseProvider` owns Llama Cloud upload, asynchronous V2
-jobs, and rich response normalization. `MarkItDownProvider` owns bounded structured
+jobs, and rich response normalization. `PaddleOcrProvider` owns Baidu AI Studio
+PaddleOCR-VL-1.6 async job submission, bounded polling, SSRF-guarded result and image
+downloads, and per-page normalization. `MarkItDownProvider` owns bounded structured
 local process execution and reports document-level Markdown without inventing page
 metadata. The normalized discriminated union keeps only honest common projections
-while job, tier, and version metadata stay on the LlamaParse result. Optional embedded-
+while job, tier, and version metadata stay on the LlamaParse result and job ID and model
+stay on the PaddleOCR result. Optional embedded-
 image extraction remains provider-owned through validated `Blob` assets; CLI output
-owns filesystem writes, metadata-only JSON serialization, and relative Markdown
-reference rewriting. Screenshots and layout crops are not part of this contract. The
+owns filesystem writes, metadata-only JSON serialization, and relative Markdown and HTML
+`<img>` reference rewriting. Screenshots and layout crops are not part of this contract. The
 interface does not expose raw provider JSON. Explicit provider selection, a configured
 default, or the sole available provider determines routing; provider failure never
-triggers fallback. Local files are uploaded remotely only when LlamaParse is invoked,
-and credential values remain inside provider transport.
+triggers fallback. Local files are uploaded remotely only when LlamaParse or PaddleOCR
+is invoked, and credential values remain inside provider transport.
 
 Parser requests and results use provider-neutral bases plus provider-discriminated
 members. Automatic requests accept only common controls; provider-specific controls

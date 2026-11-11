@@ -347,10 +347,54 @@ describe("diagnoseCredentials", () => {
       details: [
         "default provider: llamaparse",
         "LlamaParse: configured",
+        "PaddleOCR: missing",
         "MarkItDown: see executable diagnostic",
       ],
     });
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
+  });
+
+  test("validates PaddleOCR and multi-remote parser configuration", () => {
+    const missingPaddle = diagnoseCredentials(
+      createAppConfig({ BLIP_PARSER_PROVIDER: "paddleocr" }),
+    );
+    const paddleToken = "paddleocr-diagnostic-secret-fixture";
+    const configuredPaddle = diagnoseCredentials(
+      createAppConfig({
+        BLIP_PARSER_PROVIDER: "paddleocr",
+        BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: paddleToken,
+      }),
+    );
+    const bothWithoutDefault = diagnoseCredentials(
+      createAppConfig({
+        BLIP_LLAMA_CLOUD_API_KEY: "llama-secret-fixture",
+        BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: paddleToken,
+      }),
+    );
+
+    expect(findDiagnostic(missingPaddle, "parser")).toMatchObject({
+      name: "parser",
+      status: "failed",
+      message: "default parser provider is missing its key: paddleocr",
+    });
+    expect(findDiagnostic(configuredPaddle, "parser")).toMatchObject({
+      name: "parser",
+      status: "ok",
+      details: [
+        "default provider: paddleocr",
+        "LlamaParse: missing",
+        "PaddleOCR: configured",
+        "MarkItDown: see executable diagnostic",
+      ],
+    });
+    expect(JSON.stringify(configuredPaddle)).not.toContain(paddleToken);
+    expect(findDiagnostic(bothWithoutDefault, "parser")).toMatchObject({
+      name: "parser",
+      status: "warning",
+      message:
+        "multiple remote parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
+    });
+    expect(JSON.stringify(bothWithoutDefault)).not.toContain(paddleToken);
   });
 
   test("fails when the default search provider is missing its key", () => {
@@ -527,6 +571,8 @@ describe("diagnoseCredentials", () => {
     const diagnostics = diagnoseCredentials(
       createAppConfig({
         BLIP_SERPER_API_KEY: configuredValue,
+        BLIP_LLAMA_CLOUD_API_KEY: configuredValue,
+        BLIP_BAIDU_AISTUDIO_ACCESS_TOKEN: configuredValue,
         BLIP_GNEWS_API_KEY: configuredValue,
         BLIP_CURRENTS_API_KEY: configuredValue,
         BLIP_NEWSDATA_API_KEY: configuredValue,

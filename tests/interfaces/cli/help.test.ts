@@ -507,6 +507,16 @@ describe("renderHelp", () => {
     expect(output).toContain("--force");
     expect(output).toContain("--format <format>");
   });
+
+  test("renders parse providers including PaddleOCR and its flags", () => {
+    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "parse"]);
+    const output = renderHelp(resolved!.command);
+
+    expect(output).toContain("llamaparse, markitdown, paddleocr");
+    expect(output).toContain("--orientation-classify");
+    expect(output).toContain("--unwarp");
+    expect(output).toContain("--chart-recognition");
+  });
 });
 
 test("renders news date and search-field options dynamically", () => {
