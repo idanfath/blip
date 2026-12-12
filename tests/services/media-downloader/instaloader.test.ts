@@ -199,6 +199,25 @@ describe("InstaloaderProvider", () => {
     expect(removed).toBe(true);
   });
 
+  test("cleans up temporary files when the exact post JSON is malformed", async () => {
+    let removed: string | undefined;
+    const provider = createProvider({
+      listDirectory: async () => ["ABC123-other.json", "ABC123.json"],
+      readTextFile: async (path) =>
+        path === join("/tmp/blip-instaloader-test", "ABC123.json")
+          ? "private data"
+          : metadataJson,
+      removeDirectory: async (path) => {
+        removed = path;
+      },
+    });
+
+    await expect(
+      provider.getMetadata({ url: "https://www.instagram.com/p/ABC123/" }),
+    ).rejects.toThrow(/^instaloader returned invalid metadata JSON$/);
+    expect(removed).toBe("/tmp/blip-instaloader-test");
+  });
+
   test("writes selected metadata JSON when an output directory is provided", async () => {
     const outputDir = resolve("storage/instagram-metadata");
     let ensuredPath: string | undefined;
