@@ -24,6 +24,7 @@ import type {
   ImageTransformResult,
   LibheifDiagnostic,
 } from "../types.ts";
+import { validateDestination, validateInputPath } from "./image-files.ts";
 
 type ProcessRunner = (
   command: string,
@@ -74,7 +75,7 @@ export class LibheifHeicProvider implements HeicConverter {
     const inputPath = await validateInputPath(request.inputPath);
     const inputFormat = formatForExtension(extname(inputPath));
     validateConversion(inputFormat, request.format, quality);
-    await validateImageFile(inputPath, inputFormat!, "image input");
+    await validateImageFile(inputPath, inputFormat, "image input");
 
     const prepared = await prepareOutput({ ...request, inputPath });
     const decoding = inputFormat === "heic";
@@ -323,7 +324,7 @@ function validateConversion(
   inputFormat: ImageConvertFormat | undefined,
   outputFormat: ImageConvertFormat,
   quality: number | undefined,
-): void {
+): asserts inputFormat is ImageConvertFormat {
   const decoding =
     inputFormat === "heic" &&
     (outputFormat === "jpeg" || outputFormat === "png");
@@ -360,29 +361,6 @@ function validateQuality(value: number | undefined): number | undefined {
   return value;
 }
 
-async function validateInputPath(value: string): Promise<string> {
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    throw new TypeError("image input path must not be empty");
-  }
-
-  const inputPath = resolve(trimmed);
-  let metadata;
-
-  try {
-    metadata = await stat(inputPath);
-  } catch {
-    throw new Error(`image input file was not found: ${inputPath}`);
-  }
-
-  if (!metadata.isFile()) {
-    throw new Error(`image input must be a regular file: ${inputPath}`);
-  }
-
-  return inputPath;
-}
-
 async function prepareOutput(
   request: ConvertImageRequest & { inputPath: string },
 ): Promise<PreparedOutput> {
@@ -404,16 +382,6 @@ async function prepareOutput(
     outputPath,
     removeSourceAfterWrite: request.replace === true,
   };
-}
-
-function validateDestination(request: ConvertImageRequest): void {
-  if (request.outputPath !== undefined && request.replace === true) {
-    throw new TypeError("image output path cannot be combined with replace");
-  }
-
-  if (request.overwrite === true && request.outputPath === undefined) {
-    throw new TypeError("image overwrite requires an explicit output path");
-  }
 }
 
 function resolveOutputPath(
@@ -459,7 +427,8 @@ async function findSingleOutput(
     )
     .map((entry) => join(directory, entry.name));
 
-  if (outputs.length === 0) {
+  const [output] = outputs;
+  if (!output) {
     throw new Error("libheif did not produce an output image");
   }
 
@@ -469,7 +438,7 @@ async function findSingleOutput(
     );
   }
 
-  return outputs[0]!;
+  return output;
 }
 
 async function commitOutput(
@@ -656,14 +625,10 @@ function isSupportedVersion(value: string | undefined): boolean {
     return false;
   }
 
-  const version = match.slice(1, 4).map(Number);
-
-  for (let index = 0; index < minimumVersion.length; index += 1) {
-    if (version[index]! !== minimumVersion[index]!) {
-      return version[index]! > minimumVersion[index]!;
-    }
+  for (const [index, minimum] of minimumVersion.entries()) {
+    const component = Number(match[index + 1]);
+    if (component !== minimum) return component > minimum;
   }
-
   return true;
 }
 

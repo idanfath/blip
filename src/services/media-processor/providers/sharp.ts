@@ -26,7 +26,9 @@ import type {
   ResizeImageRequest,
   RotateImageRequest,
   SharpImageFormat,
+  TransformDestination,
 } from "../types.ts";
+import { validateDestination, validateInputPath } from "./image-files.ts";
 import { imageResizeFits, sharpImageFormats } from "../types.ts";
 
 type OutputWriter = (
@@ -34,12 +36,6 @@ type OutputWriter = (
   contents: string | Uint8Array,
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
-
-type TransformDestination = {
-  outputPath?: string;
-  overwrite?: boolean;
-  replace?: boolean;
-};
 
 type WriteTransformOptions = TransformDestination & {
   inputPath: string;
@@ -297,28 +293,6 @@ function applyOutputFormat(
   }
 }
 
-async function validateInputPath(value: string): Promise<string> {
-  const inputPath = resolve(value.trim());
-
-  if (!value.trim()) {
-    throw new TypeError("image input path must not be empty");
-  }
-
-  let metadata;
-
-  try {
-    metadata = await stat(inputPath);
-  } catch {
-    throw new Error(`image input file was not found: ${inputPath}`);
-  }
-
-  if (!metadata.isFile()) {
-    throw new Error(`image input must be a regular file: ${inputPath}`);
-  }
-
-  return inputPath;
-}
-
 type SharpFactory = typeof import("sharp")["default"];
 
 let sharpFactory: Promise<SharpFactory> | undefined;
@@ -394,16 +368,6 @@ function validateDegrees(value: number): number {
   }
 
   return value;
-}
-
-function validateDestination(options: TransformDestination): void {
-  if (options.outputPath !== undefined && options.replace === true) {
-    throw new TypeError("image output path cannot be combined with replace");
-  }
-
-  if (options.overwrite === true && options.outputPath === undefined) {
-    throw new TypeError("image overwrite requires an explicit output path");
-  }
 }
 
 function resolveTransformDestination(options: WriteTransformOptions): {

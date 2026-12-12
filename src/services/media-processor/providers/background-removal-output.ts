@@ -1,8 +1,10 @@
+import type { Stats } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { constants, copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, parse, resolve } from "node:path";
 
 import type { ProviderRemoveImageBackgroundRequest } from "../types.ts";
+import { validateDestination, validateInputPath } from "./image-files.ts";
 
 export type PreparedBackgroundRemovalOutput = {
   inputPath: string;
@@ -41,7 +43,7 @@ export async function validatePngOutput(
   path: string,
   providerName: string,
 ): Promise<number> {
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);
@@ -98,41 +100,6 @@ export async function removeTemporaryBackgroundOutput(
   prepared: PreparedBackgroundRemovalOutput,
 ): Promise<void> {
   await rm(prepared.temporaryPath, { force: true });
-}
-
-function validateDestination(
-  request: ProviderRemoveImageBackgroundRequest,
-): void {
-  if (request.outputPath !== undefined && request.replace === true) {
-    throw new TypeError("image output path cannot be combined with replace");
-  }
-
-  if (request.overwrite === true && request.outputPath === undefined) {
-    throw new TypeError("image overwrite requires an explicit output path");
-  }
-}
-
-async function validateInputPath(value: string): Promise<string> {
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    throw new TypeError("image input path must not be empty");
-  }
-
-  const inputPath = resolve(trimmed);
-  let metadata;
-
-  try {
-    metadata = await stat(inputPath);
-  } catch {
-    throw new Error(`image input file was not found: ${inputPath}`);
-  }
-
-  if (!metadata.isFile()) {
-    throw new Error(`image input must be a regular file: ${inputPath}`);
-  }
-
-  return inputPath;
 }
 
 function resolveDestination(

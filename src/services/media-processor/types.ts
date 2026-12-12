@@ -66,26 +66,20 @@ export const backgroundRemovalProviders = ["rembg", "removebg"] as const;
 export type BackgroundRemovalProvider =
   (typeof backgroundRemovalProviders)[number];
 
-type ImageTransformDestination = {
+export type TransformDestination = {
   outputPath?: string;
   overwrite?: boolean;
   replace?: boolean;
 };
 
-type MediaTransformDestination = {
-  outputPath?: string;
-  overwrite?: boolean;
-  replace?: boolean;
-};
-
-export type ConvertMediaRequest = MediaTransformDestination & {
+export type ConvertMediaRequest = TransformDestination & {
   inputPath: string;
   format: MediaConvertFormat;
   trimSilence?: boolean;
   signal?: AbortSignal;
 };
 
-export type CompressMediaRequest = MediaTransformDestination & {
+export type CompressMediaRequest = TransformDestination & {
   inputPath: string;
   level?: MediaCompressionLevel;
 };
@@ -94,7 +88,7 @@ export type InspectMediaRequest = {
   inputPath: string;
 };
 
-export type TrimMediaRequest = MediaTransformDestination & {
+export type TrimMediaRequest = TransformDestination & {
   inputPath: string;
   startSeconds: number;
   endSeconds: number;
@@ -114,28 +108,25 @@ export type SplitMediaRequest = {
   signal?: AbortSignal;
 };
 
-export type RemuxMediaRequest = MediaTransformDestination & {
+export type RemuxMediaRequest = TransformDestination & {
   inputPath: string;
   format: MediaRemuxFormat;
 };
 
-export type ThumbnailMediaRequest = Omit<
-  MediaTransformDestination,
-  "replace"
-> & {
+export type ThumbnailMediaRequest = Omit<TransformDestination, "replace"> & {
   inputPath: string;
   timestampSeconds: number;
   format?: MediaThumbnailFormat;
 };
 
-export type ResizeMediaRequest = MediaTransformDestination & {
+export type ResizeMediaRequest = TransformDestination & {
   inputPath: string;
   width?: number;
   height?: number;
   format?: MediaVideoFormat;
 };
 
-export type CropMediaRequest = MediaTransformDestination & {
+export type CropMediaRequest = TransformDestination & {
   inputPath: string;
   left: number;
   top: number;
@@ -144,31 +135,31 @@ export type CropMediaRequest = MediaTransformDestination & {
   format?: MediaVideoFormat;
 };
 
-export type RotateMediaRequest = MediaTransformDestination & {
+export type RotateMediaRequest = TransformDestination & {
   inputPath: string;
   degrees: number;
   format?: MediaVideoFormat;
 };
 
-export type CompressImageRequest = ImageTransformDestination & {
+export type CompressImageRequest = TransformDestination & {
   inputPath: string;
   quality?: number;
 };
 
-export type ConvertImageRequest = ImageTransformDestination & {
+export type ConvertImageRequest = TransformDestination & {
   inputPath: string;
   format: ImageConvertFormat;
   quality?: number;
 };
 
-export type ResizeImageRequest = ImageTransformDestination & {
+export type ResizeImageRequest = TransformDestination & {
   inputPath: string;
   width?: number;
   height?: number;
   fit?: ImageResizeFit;
 };
 
-export type CropImageRequest = ImageTransformDestination & {
+export type CropImageRequest = TransformDestination & {
   inputPath: string;
   left: number;
   top: number;
@@ -176,7 +167,7 @@ export type CropImageRequest = ImageTransformDestination & {
   height: number;
 };
 
-export type RotateImageRequest = ImageTransformDestination & {
+export type RotateImageRequest = TransformDestination & {
   inputPath: string;
   degrees: number;
 };
@@ -185,7 +176,7 @@ export type InspectImageRequest = {
   inputPath: string;
 };
 
-export type RemoveImageBackgroundRequest = ImageTransformDestination & {
+export type RemoveImageBackgroundRequest = TransformDestination & {
   inputPath: string;
   provider?: BackgroundRemovalProvider;
   model?: RembgModel;

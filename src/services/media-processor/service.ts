@@ -210,15 +210,11 @@ export function selectBackgroundRemovalProvider(
     return selected;
   }
 
-  const usableProviders = Object.entries(usable)
-    .filter(([, isUsable]) => isUsable)
-    .map(([provider]) => provider as BackgroundRemovalProvider);
-
-  if (usableProviders.length === 1) {
-    return usableProviders[0]!;
+  if (rembgUsable !== removeBgUsable) {
+    return rembgUsable ? "rembg" : "removebg";
   }
 
-  if (usableProviders.length === 0) {
+  if (!rembgUsable) {
     throw new Error("no background removal providers are usable");
   }
 
