@@ -4,10 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("isolates environment and rejects unmocked fetch", async () => {
-  expect(process.env.HOME).toMatch(/blip-tests-/);
-  expect(process.env.XDG_CONFIG_HOME).toStartWith(
-    process.env.HOME!.replace(/home$/, ""),
-  );
+  const home = process.env.HOME ?? "";
+  expect(home).toMatch(/blip-tests-/);
+  expect(process.env.XDG_CONFIG_HOME).toStartWith(home.replace(/home$/, ""));
   expect(
     Object.keys(process.env).filter((key) => key.startsWith("BLIP_")),
   ).toEqual([]);
