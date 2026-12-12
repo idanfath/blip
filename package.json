@@ -6,7 +6,7 @@
   "scripts": {
     "blip": "bun run src/interfaces/cli/index.ts",
     "start": "bun run src/interfaces/cli/index.ts",
-    "test": "bun test",
+    "test": "bun --no-env-file scripts/test.ts",
     "format": "biome format --write",
     "format:check": "biome format",
     "lint": "biome lint --error-on-warnings",

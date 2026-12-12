@@ -121,10 +121,12 @@ describe("ScriptRegistryService", () => {
     await writeFile(join(source, "main.ts"), "original");
     await chmod(source, 0o755);
     // isolate the filesystem mock from other test modules
-    const result = Bun.spawnSync([
-      process.execPath,
-      "-e",
-      `
+    const result = Bun.spawnSync(
+      [
+        process.execPath,
+        "--no-env-file",
+        "-e",
+        `
       import { mock } from "bun:test";
       import * as fs from "node:fs/promises";
       const real = { ...fs };
@@ -140,8 +142,10 @@ describe("ScriptRegistryService", () => {
       const registry = new ScriptRegistryService({rootDir: process.argv[1] + "/registry", runtimeCommands: {}});
       await registry.add({sourcePath: process.argv[1] + "/example", move: true});
     `,
-      root,
-    ]);
+        root,
+      ],
+      { env: Bun.env },
+    );
     expect(result.stderr.toString()).toContain("staging failure");
     expect(await readFile(join(source, "main.ts"), "utf8")).toBe("original");
     expect((await stat(source)).mode & 0o777).toBe(0o755);

@@ -175,12 +175,14 @@ Every capability has typed requests and results. See
 
 ```bash
 bun run check   # formatting, lint, and types
-bun test
+bun --no-env-file run test
 bun run build   # writes dist/blip
 ```
 
-Tests use temporary HOME and XDG directories, clear inherited environment
-variables except PATH, and reject unmocked fetch calls. CLI test subprocesses
+The test launcher sets temporary HOME and XDG directories before Bun starts, clears inherited environment
+variables except PATH, and blocks unmocked fetch calls through a preload.
+Direct `bun test` uses only the preload. Native home and PATH lookups and
+default subprocess environments can retain launch values in that mode. CLI test subprocesses
 disable Bun's automatic environment-file loading. The test preload does not
 sandbox other network APIs or external processes.
 

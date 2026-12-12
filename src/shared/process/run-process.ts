@@ -27,7 +27,7 @@ export async function runProcess(
   const subprocess = Bun.spawn([command, ...args], {
     detached: useProcessGroup,
     cwd: options.cwd,
-    env: options.env ? { ...Bun.env, ...options.env } : undefined,
+    env: { ...Bun.env, ...options.env },
     stdin: inheritStdio ? "inherit" : "ignore",
     stdout: inheritStdio ? "inherit" : "pipe",
     stderr: inheritStdio ? "inherit" : "pipe",

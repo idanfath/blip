@@ -250,7 +250,7 @@ async function generateFixture(
       "-y",
       outputPath,
     ],
-    { stdin: "ignore", stdout: "ignore", stderr: "pipe" },
+    { env: Bun.env, stdin: "ignore", stdout: "ignore", stderr: "pipe" },
   );
   const exitCode = await process.exited;
 
@@ -297,7 +297,7 @@ async function generateSilenceFixture(
       "-y",
       outputPath,
     ],
-    { stdin: "ignore", stdout: "ignore", stderr: "pipe" },
+    { env: Bun.env, stdin: "ignore", stdout: "ignore", stderr: "pipe" },
   );
   const exitCode = await process.exited;
 

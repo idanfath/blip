@@ -1,3 +1,6 @@
+import { homedir } from "node:os";
+import { runProcess } from "@src/shared/process/run-process.ts";
+import { isolatedLaunch } from "./setup.ts";
 import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -34,3 +37,32 @@ test("isolates environment and rejects unmocked fetch", async () => {
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+test("runProcess passes the sanitized environment to child processes", async () => {
+  const result = await runProcess(process.execPath, [
+    "--no-env-file",
+    "-e",
+    "process.stdout.write(process.env.HOME)",
+  ]);
+  expect(result.stdout).toBe(process.env.HOME ?? "");
+});
+
+test.if(isolatedLaunch)(
+  "native lookups and default subprocesses use the isolated home and PATH",
+  async () => {
+    expect(homedir()).toBe(process.env.HOME ?? "");
+    expect(Bun.which("notify-send")).toBe(
+      join(homedir(), "..", "bin", "notify-send"),
+    );
+    const cmd = [
+      process.execPath,
+      "--no-env-file",
+      "-e",
+      "process.stdout.write(process.env.HOME)",
+    ];
+    expect(Bun.spawnSync(cmd).stdout.toString()).toBe(homedir());
+    const child = Bun.spawn(cmd);
+    expect(await new Response(child.stdout).text()).toBe(homedir());
+    expect(await child.exited).toBe(0);
+  },
+);
