@@ -48,10 +48,16 @@ blip --version
 blip update
 ```
 
-Review the script before running it. Use `sh install.sh --skill` to also install
-the bundled agent skill. The installer verifies SHA-256, installs to
-`~/.local/bin/blip` and reports missing optional tools. Updates preserve
-installed skills. See [installation details](docs/configuration.md#installed-files).
+Review the script before running it. It verifies SHA-256 and installs to
+`~/.local/bin/blip`. Running it again works like `blip update`. It checks the
+latest version and downloads the binary only when a newer release exists.
+
+- `sh install.sh --force` reinstalls the same version or upgrades. It skips
+  a known newer local version.
+- `sh install.sh --skill` installs or refreshes the bundled agent skill even
+  when the binary is current. You can combine both flags.
+
+See [installation details](docs/configuration.md#installed-files).
 
 ### From source
 

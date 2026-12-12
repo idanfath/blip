@@ -21,6 +21,7 @@ test("installer pins downloads, checks integrity and skips older releases", asyn
       `#!/bin/sh
 set -eu
 while [ "$1" != "-o" ]; do shift; done
+echo "$2" >> "$HOME/downloads"
 case "$3" in
   https://github.com/idanfath/blip/releases/latest/download/VERSION) printf '%s\\n' "$VERSION" > "$2" ;;
   https://github.com/idanfath/blip/releases/download/v1.10.0/blip-linux-x64.sha256) echo "$DIGEST" > "$2" ;;
@@ -39,9 +40,13 @@ esac
     const binary =
       '#!/bin/sh\ncase "$1" in --version) echo "blip 1.10.0";; --install-user) echo installed >> "$HOME/log";; *) exit 1;; esac\n';
     const digest = new Bun.CryptoHasher("sha256").update(binary).digest("hex");
-    function run(version: string, checksum = digest) {
+    function run(
+      version: string,
+      checksum = digest,
+      args = ["--update", "1.9.0"],
+    ) {
       return Bun.spawnSync({
-        cmd: ["/bin/sh", resolve("install.sh"), "--update", "1.9.0"],
+        cmd: ["/bin/sh", resolve("install.sh"), ...args],
         cwd: root,
         env: {
           HOME: root,
@@ -63,6 +68,43 @@ esac
     expect(run("1.10.0").exitCode).toBe(0);
     expect(await Bun.file(join(root, "log")).text()).toBe("installed\n");
     expect(await readdir(join(root, ".local/bin"))).toEqual([]);
+
+    const installed = join(root, ".local/bin/blip");
+    const downloads = join(root, "downloads");
+    await writeFile(
+      installed,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "blip 1.9.0" ;;
+  skill) echo "$*" >> "$HOME/log" ;;
+  *) exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    expect(run("1.9.0", digest, ["--force"]).stderr.toString()).toContain(
+      "unmanaged binary",
+    );
+    const state = join(root, ".local/state/blip");
+    await mkdir(state, { recursive: true });
+    await writeFile(
+      join(state, "install.json"),
+      JSON.stringify({ method: "blip-user-install", binaryPath: installed }),
+    );
+    await writeFile(downloads, "");
+    expect(run("1.9.0", digest, ["--skill"]).exitCode).toBe(0);
+    expect(run("1.8.0", digest, ["--force"]).exitCode).toBe(0);
+    expect(await Bun.file(downloads).text()).toBe("VERSION\nVERSION\n");
+    expect(await Bun.file(join(root, "log")).text()).toBe(
+      "installed\nskill install --target agents\n",
+    );
+    expect(run("1.10.0", digest, []).exitCode).toBe(0);
+    await writeFile(installed, binary);
+    expect(run("1.10.0", digest, ["--force"]).exitCode).toBe(0);
+    expect(await Bun.file(join(root, "log")).text()).toEndWith(
+      "installed\ninstalled\n",
+    );
+    expect(await readdir(join(root, ".local/bin"))).toEqual(["blip"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

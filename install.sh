@@ -11,43 +11,19 @@ download() {
     --max-time 600 --retry 2 -o "$2" "$1" || fail "could not download $1"
 }
 
-main() {
-  skill=no
-  current=
-  case "$#" in
-    0) ;;
-    1) case "$1" in
-      --skill) skill=yes ;;
-      --help|-h) echo 'Usage: sh install.sh [--skill]'; return ;;
-      *) fail "unknown option: $1" ;;
-    esac ;;
-    2) [ "$1" = --update ] || fail 'expected --update'; current=$2 ;;
-    *) fail 'Usage: sh install.sh [--skill]' ;;
-  esac
+valid_version() {
+  case "$1" in *[!0-9.]*) return 1 ;; esac
+  printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+}
 
-  case "${HOME:-}" in /*) ;; *) fail 'HOME must be an absolute path' ;; esac
-  case "$(uname -s):$(uname -m)" in
-    Linux:x86_64|Linux:amd64) asset=blip-linux-x64 ;;
-    *) fail 'prebuilt Blip requires Linux x64 (glibc)' ;;
-  esac
-  for tool in curl sha256sum mktemp sort tail grep getconf; do
-    command -v "$tool" >/dev/null || fail "required tool not found: $tool"
-  done
-  getconf GNU_LIBC_VERSION >/dev/null 2>&1 || fail 'prebuilt Blip requires glibc'
-  bindir="$HOME/.local/bin"
-  mkdir -p "$bindir"
-  tmp=$(mktemp -d "$bindir/.blip-install.XXXXXXXX")
-  trap 'rm -rf "$tmp"' EXIT
-  trap 'exit 1' HUP INT TERM
-  CDPATH= cd "$tmp"
+install_binary() {
   releases=https://github.com/idanfath/blip/releases
   download "$releases/latest/download/VERSION" VERSION
   version=$(cat VERSION)
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail 'invalid release version'
-  case "$version" in *[!0-9.]*) fail 'invalid release version' ;; esac
+  valid_version "$version" || fail 'invalid release version'
   if [ -n "$current" ]; then
     newest=$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)
-    if [ "$current" = "$newest" ]; then
+    if [ "$current" = "$newest" ] && { [ "$force" = no ] || [ "$current" != "$version" ]; }; then
       echo "blip $current is up to date"
       return
     fi
@@ -65,6 +41,59 @@ main() {
   [ "$("./$asset" --version)" = "blip $version" ] || fail 'release version mismatch'
   "./$asset" --install-user
   echo "Installed blip $version in $bindir"
+}
+
+main() {
+  skill=no
+  force=no
+  current=
+  if [ "$#" = 2 ] && [ "$1" = --update ]; then
+    current=$2
+    valid_version "$current" || fail 'invalid installed version'
+  else
+    for option do
+      case "$option" in
+        --skill) skill=yes ;;
+        --force) force=yes ;;
+        --help|-h) echo 'Usage: sh install.sh [--force] [--skill]'; return ;;
+        *) fail "unknown option: $option" ;;
+      esac
+    done
+  fi
+
+  case "${HOME:-}" in /*) ;; *) fail 'HOME must be an absolute path' ;; esac
+  case "$(uname -s):$(uname -m)" in
+    Linux:x86_64|Linux:amd64) asset=blip-linux-x64 ;;
+    *) fail 'prebuilt Blip requires Linux x64 (glibc)' ;;
+  esac
+  for tool in curl sha256sum mktemp sort tail grep getconf; do
+    command -v "$tool" >/dev/null || fail "required tool not found: $tool"
+  done
+  getconf GNU_LIBC_VERSION >/dev/null 2>&1 || fail 'prebuilt Blip requires glibc'
+  bindir="$HOME/.local/bin"
+  mkdir -p "$bindir"
+  tmp=$(mktemp -d "$bindir/.blip-install.XXXXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+  CDPATH= cd "$tmp"
+  binary="$bindir/blip"
+  if [ -z "$current" ] && { [ -e "$binary" ] || [ -L "$binary" ]; }; then
+    case "${XDG_STATE_HOME:-}" in
+      /*) state=$XDG_STATE_HOME ;;
+      *) state="$HOME/.local/state" ;;
+    esac
+    manifest="$state/blip/install.json"
+    [ -f "$binary" ] && [ ! -L "$binary" ] && [ -f "$manifest" ] &&
+      grep -Eq '"method"[[:space:]]*:[[:space:]]*"blip-user-install"' "$manifest" ||
+      fail "refusing to replace unmanaged binary: $binary"
+    installed=$("$binary" --version </dev/null 2>/dev/null) || installed=
+    current=${installed#blip }
+    if [ "$current" = "$installed" ] || ! valid_version "$current"; then
+      [ "$force" = yes ] || fail 'cannot read installed version; use --force to reinstall'
+      current=
+    fi
+  fi
+  install_binary
   case ":${PATH:-}:" in
     *":$bindir:"*) ;;
     *) echo 'Add to your shell profile: export PATH="$HOME/.local/bin:$PATH"' ;;

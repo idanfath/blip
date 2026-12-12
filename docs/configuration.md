@@ -48,6 +48,11 @@ Run `blip doctor` to check optional dependencies.
 Run it from the managed executable. This includes binaries built with
 `bun run install-cli`. Updating a local build replaces it with a release build.
 A standalone copy elsewhere or a source invocation cannot self-update.
+On repeat runs, `install.sh` checks the managed binary at `~/.local/bin/blip`
+regardless of PATH. A current or newer binary only needs a version check.
+Use `sh install.sh --force` to reinstall the current release or repair a
+managed binary that cannot report its version. In the latter case the
+installer cannot detect a downgrade. A known newer version is always kept.
 The installer refuses to overwrite an untracked executable or a symlink.
 For an older untracked installation, move the old binary aside first.
 

@@ -164,6 +164,8 @@ blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out s
   directly in command arguments.
 - Use `blip --version` to check the installed version. Run `blip update` only
   on explicit request. The update leaves installed skills unchanged.
+  Repeating `install.sh` also checks for updates. Use `--force` only for an
+  explicit reinstall or repair and `--skill` only for a requested skill install.
 - Do not install external programs, change configuration, or run uninstall
   commands unless the user asks.
 
