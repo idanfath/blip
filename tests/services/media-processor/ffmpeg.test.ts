@@ -67,6 +67,32 @@ describe("FfmpegProvider", () => {
     expect(calls[0]?.args.join(" ")).not.toContain("show_private_data");
   });
 
+  test("ignores attached cover art when checking for a video stream", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "album.m4a");
+    await writeFile(inputPath, "audio");
+    const provider = new FfmpegProvider(defaultFfmpegConfig, {
+      which: (binary) => binary,
+      runProcess: async (command, args) =>
+        processResult(
+          command,
+          args,
+          JSON.stringify({
+            format: { format_name: "m4a" },
+            streams: [
+              { ...videoStream(), disposition: { attached_pic: 1 } },
+              audioStream(),
+            ],
+          }),
+        ),
+    });
+
+    await expect(
+      provider.convert({ inputPath, format: "mp4" }),
+    ).rejects.toThrow("mp4 conversion requires a video stream");
+    expect(await readdir(directory)).toEqual(["album.m4a"]);
+  });
+
   test("converts video with deterministic MP4 arguments and commits safely", async () => {
     const directory = await makeTemporaryDirectory();
     const inputPath = join(directory, "clip.mkv");
@@ -309,6 +335,31 @@ describe("FfmpegProvider", () => {
       }),
     ).resolves.toMatchObject({ outputDir });
     expect(await readFile(join(outputDir, "notes.txt"), "utf8")).toBe("keep");
+  });
+
+  test("keeps a sub-millisecond remainder in the final fixed split", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "speech.wav");
+    await writeFile(inputPath, "audio");
+    const calls: ProcessCall[] = [];
+    const result = await createProvider(calls).split({
+      inputPath,
+      strategy: "fixed",
+      targetDurationSeconds: 2.4998,
+    });
+
+    const parts = calls.filter((call) => call.command.endsWith("ffmpeg"));
+    expect(parts.map(({ args }) => argumentAfter(args, "-ss"))).toEqual([
+      "0",
+      "2.4998",
+    ]);
+    expect(parts.map(({ args }) => argumentAfter(args, "-t"))).toEqual([
+      "2.4998",
+      "2.5002",
+    ]);
+    expect(result.manifest.parts.map((part) => part.endMs)).toEqual([
+      2500, 5000,
+    ]);
   });
 
   test("bounds audio split part counts", async () => {
