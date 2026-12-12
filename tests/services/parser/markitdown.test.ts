@@ -1,12 +1,20 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtemp } from "node:fs/promises";
+import { afterEach, describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { MarkItDownProvider } from "@src/services/parser/index.ts";
 import type { ProcessResult } from "@src/shared/process/types.ts";
 
+const directories: string[] = [];
+afterEach(async () => {
+  for (const path of directories.splice(0))
+    await rm(path, { recursive: true, force: true });
+});
+
 async function fixture(): Promise<string> {
-  const directory = await mkdtemp("/tmp/blip-markitdown-");
+  const directory = await mkdtemp(join(tmpdir(), "blip-markitdown-"));
+  directories.push(directory);
   const path = join(directory, "report.pdf");
   await Bun.write(path, "%PDF-1.7\nfixture\n%%EOF\n");
   return path;
