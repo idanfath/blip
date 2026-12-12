@@ -93,6 +93,7 @@ describe("WeatherService", () => {
     const service = new WeatherService(openMeteo, capability("weatherapi"), {
       cache,
       cacheTtlMs: 1_234,
+      outputWriter: async () => {},
     });
 
     await service.current({ target: { type: "place", query: " Makassar " } });
