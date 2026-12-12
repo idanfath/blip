@@ -533,6 +533,32 @@ describe("PaddleOcrProvider", () => {
     );
   });
 
+  test("validates image URLs across all JSONL records before downloading any images", async () => {
+    const inputPath = join(await createTempDirectory(), "doc.pdf");
+    await Bun.write(inputPath, "%PDF-1.7\nfixture\n%%EOF\n");
+    const jsonl = ["https://bj.bcebos.com/a.png", "https://[::1]/b.png"]
+      .map((url) =>
+        JSON.stringify({
+          result: {
+            layoutParsingResults: [
+              { markdown: { text: "page", images: { "img.png": url } } },
+            ],
+          },
+        }),
+      )
+      .join("\n");
+    let downloads = 0;
+    const provider = createRawJsonlProvider(jsonl, () => {
+      downloads += 1;
+      return new Response(pngSignature);
+    });
+
+    await expect(
+      provider.parse({ inputPath, extractImages: true }),
+    ).rejects.toThrow("PaddleOCR embedded image URL must target a public host");
+    expect(downloads).toBe(0);
+  });
+
   test("rejects unsafe image keys, mismatched MIME types, excessive page counts, and aborts during sleep", async () => {
     const directory = await createTempDirectory();
     const inputPath = join(directory, "doc.pdf");
