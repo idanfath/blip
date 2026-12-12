@@ -99,3 +99,11 @@ export type NewsSearchOperationResult = NewsSearchResult & {
 export type NewsHeadlinesOperationResult = NewsHeadlinesResult & {
   outputPath?: string;
 };
+
+export type NewsCapability = {
+  readonly config: { readonly apiKey?: string };
+  search(request: ProviderNewsSearchRequest): Promise<NewsSearchResult>;
+  headlines(
+    request: ProviderNewsHeadlinesRequest,
+  ): Promise<NewsHeadlinesResult>;
+};

@@ -67,13 +67,10 @@ describe("FetchService", () => {
         throw new Error("unused");
       },
     };
-    const service = new FetchService(
-      provider,
-      unusedTavily,
-      undefined,
-      undefined,
-      { cache, cacheTtlMs: 1234 },
-    );
+    const service = new FetchService(provider, unusedTavily, {
+      cache,
+      cacheTtlMs: 1234,
+    });
 
     expect(
       await service.fetch({

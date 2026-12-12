@@ -12,16 +12,13 @@ import { extname, resolve } from "node:path";
 import { defaultNewsCacheTtlMs } from "./config.ts";
 import type {
   NewsArticle,
+  NewsCapability,
   NewsHeadlinesOperationResult,
   NewsHeadlinesRequest,
-  NewsHeadlinesResult,
   NewsProvider,
   NewsResult,
   NewsSearchOperationResult,
   NewsSearchRequest,
-  NewsSearchResult,
-  ProviderNewsHeadlinesRequest,
-  ProviderNewsSearchRequest,
 } from "./types.ts";
 import { newsProviders } from "./types.ts";
 import {
@@ -29,15 +26,11 @@ import {
   validateNewsSearchRequest,
 } from "./validation.ts";
 
-type NewsCapability = {
-  readonly config: { readonly apiKey?: string };
-  search(request: ProviderNewsSearchRequest): Promise<NewsSearchResult>;
-  headlines(
-    request: ProviderNewsHeadlinesRequest,
-  ): Promise<NewsHeadlinesResult>;
-};
-
 type NewsServiceOptions = {
+  defaultProvider?: NewsProvider;
+  defaultLanguage?: string;
+  defaultCountry?: string;
+  outputWriter?: typeof writeOutputFile;
   cache?: ResultCache;
   cacheTtlMs?: number;
 };
@@ -46,18 +39,37 @@ const NEWS_SEARCH_CACHE_NAMESPACE = "news-search:v1";
 const NEWS_HEADLINES_CACHE_NAMESPACE = "news-headlines:v1";
 
 export class NewsService {
+  readonly defaultProvider?: NewsProvider;
+  readonly defaultLanguage?: string;
+  readonly defaultCountry?: string;
+  private readonly outputWriter: typeof writeOutputFile;
   private readonly cache?: ResultCache;
   private readonly cacheTtlMs: number;
+
   constructor(
     readonly gnews: NewsCapability,
     readonly currents: NewsCapability,
     readonly newsdata: NewsCapability,
-    readonly defaultProvider?: NewsProvider,
-    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
-    readonly defaultLanguage?: string,
-    readonly defaultCountry?: string,
-    options: NewsServiceOptions = {},
+    providerOrOptions?: NewsProvider | NewsServiceOptions,
+    outputWriter?: typeof writeOutputFile,
+    defaultLanguage?: string,
+    defaultCountry?: string,
+    cacheOptions: Pick<NewsServiceOptions, "cache" | "cacheTtlMs"> = {},
   ) {
+    const options =
+      typeof providerOrOptions === "object"
+        ? providerOrOptions
+        : {
+            ...cacheOptions,
+            defaultProvider: providerOrOptions,
+            defaultLanguage,
+            defaultCountry,
+            outputWriter,
+          };
+    this.defaultProvider = options.defaultProvider;
+    this.defaultLanguage = options.defaultLanguage;
+    this.defaultCountry = options.defaultCountry;
+    this.outputWriter = options.outputWriter ?? writeOutputFile;
     this.cache = options.cache;
     this.cacheTtlMs = options.cacheTtlMs ?? defaultNewsCacheTtlMs;
 

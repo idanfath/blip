@@ -103,10 +103,6 @@ describe("NewsService", () => {
       }),
       createCapability("currents"),
       createCapability("newsdata"),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
       { cache, cacheTtlMs: 300_000 },
     );
 

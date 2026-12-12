@@ -10,11 +10,10 @@ import { selectProvider } from "@src/shared/providers/select-provider.ts";
 import { extname, resolve } from "node:path";
 
 import { defaultSearchCacheTtlMs } from "./config.ts";
-import type { ExaProvider } from "./providers/exa.ts";
-import type { SerperProvider } from "./providers/serper.ts";
-import type { TavilyProvider } from "./providers/tavily.ts";
 import {
   searchProviders,
+  type ExaSearchRequest,
+  type SearchCapability,
   type SearchOperationResult,
   type SearchProvider,
   type SearchRequest,
@@ -24,12 +23,9 @@ import {
   validateSearchRequest,
 } from "./validation.ts";
 
-type SearchCapability = {
-  config: { apiKey?: string };
-  search: (request: SearchRequest) => Promise<SearchOperationResult>;
-};
-
 type SearchServiceOptions = {
+  defaultProvider?: SearchProvider;
+  outputWriter?: typeof writeOutputFile;
   cache?: ResultCache;
   cacheTtlMs?: number;
 };
@@ -37,17 +33,25 @@ type SearchServiceOptions = {
 const SEARCH_CACHE_NAMESPACE = "search:v1";
 
 export class SearchService {
+  readonly defaultProvider?: SearchProvider;
+  private readonly outputWriter: typeof writeOutputFile;
   private readonly cache?: ResultCache;
   private readonly cacheTtlMs: number;
 
   constructor(
-    readonly serper: Pick<SerperProvider, "config" | "search">,
-    readonly tavily: Pick<TavilyProvider, "config" | "search">,
-    readonly exa: Pick<ExaProvider, "config" | "search">,
-    readonly defaultProvider?: SearchProvider,
-    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
-    options: SearchServiceOptions = {},
+    readonly serper: SearchCapability,
+    readonly tavily: SearchCapability,
+    readonly exa: SearchCapability<ExaSearchRequest>,
+    providerOrOptions?: SearchProvider | SearchServiceOptions,
+    outputWriter?: typeof writeOutputFile,
+    cacheOptions: Pick<SearchServiceOptions, "cache" | "cacheTtlMs"> = {},
   ) {
+    const options =
+      typeof providerOrOptions === "object"
+        ? providerOrOptions
+        : { ...cacheOptions, defaultProvider: providerOrOptions, outputWriter };
+    this.defaultProvider = options.defaultProvider;
+    this.outputWriter = options.outputWriter ?? writeOutputFile;
     this.cache = options.cache;
     this.cacheTtlMs = options.cacheTtlMs ?? defaultSearchCacheTtlMs;
 
@@ -83,7 +87,7 @@ export class SearchService {
             country: request.country,
           })
         : undefined;
-    const capability = this[provider] as SearchCapability;
+    const capability = this[provider];
     const key = createSearchCacheKey(provider, validated, exaOptions);
     const result = await readThroughCache(
       this.cache,

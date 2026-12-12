@@ -14,20 +14,20 @@ import {
   defaultFetchCacheTtlMs,
   defaultMapLimit,
 } from "./config.ts";
-import type { ExaFetchProvider } from "./providers/exa.ts";
-import type { TavilyFetchProvider } from "./providers/tavily.ts";
 import {
   fetchOutputFormats,
   fetchProviders,
   type CrawlOperationResult,
   type CrawlRequest,
   type CrawlResult,
+  type FetchCapability,
   type FetchOperationResult,
   type FetchOutputFormat,
   type FetchPage,
   type FetchProvider,
   type FetchRequest,
   type FetchResult,
+  type MapCapability,
   type MapOperationResult,
   type MapRequest,
   type MapResult,
@@ -39,12 +39,9 @@ import {
   validateMaxCharacters,
 } from "./validation.ts";
 
-type FetchCapability = {
-  fetch: (request: FetchRequest) => Promise<FetchResult>;
-  crawl: (request: CrawlRequest & { limit: number }) => Promise<CrawlResult>;
-};
-
 type FetchServiceOptions = {
+  defaultProvider?: FetchProvider;
+  outputWriter?: typeof writeOutputFile;
   cache?: ResultCache;
   cacheTtlMs?: number;
 };
@@ -54,19 +51,24 @@ const CRAWL_CACHE_NAMESPACE = "crawl:v1";
 const MAP_CACHE_NAMESPACE = "map:v1";
 
 export class FetchService {
+  readonly defaultProvider?: FetchProvider;
+  private readonly outputWriter: typeof writeOutputFile;
   private readonly cache?: ResultCache;
   private readonly cacheTtlMs: number;
 
   constructor(
-    readonly exa: Pick<ExaFetchProvider, "config" | "fetch" | "crawl">,
-    readonly tavily: Pick<
-      TavilyFetchProvider,
-      "config" | "fetch" | "crawl" | "map"
-    >,
-    readonly defaultProvider?: FetchProvider,
-    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
-    options: FetchServiceOptions = {},
+    readonly exa: FetchCapability,
+    readonly tavily: FetchCapability & MapCapability,
+    providerOrOptions?: FetchProvider | FetchServiceOptions,
+    outputWriter?: typeof writeOutputFile,
+    cacheOptions: Pick<FetchServiceOptions, "cache" | "cacheTtlMs"> = {},
   ) {
+    const options =
+      typeof providerOrOptions === "object"
+        ? providerOrOptions
+        : { ...cacheOptions, defaultProvider: providerOrOptions, outputWriter };
+    this.defaultProvider = options.defaultProvider;
+    this.outputWriter = options.outputWriter ?? writeOutputFile;
     this.cache = options.cache;
     this.cacheTtlMs = options.cacheTtlMs ?? defaultFetchCacheTtlMs;
 

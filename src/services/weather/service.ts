@@ -13,15 +13,13 @@ import type {
   ProviderWeatherCurrentRequest,
   ProviderWeatherForecastRequest,
   ProviderWeatherHourlyRequest,
+  WeatherCapability,
   WeatherCurrentOperationResult,
   WeatherCurrentRequest,
-  WeatherCurrentResult,
   WeatherForecastOperationResult,
   WeatherForecastRequest,
-  WeatherForecastResult,
   WeatherHourlyOperationResult,
   WeatherHourlyRequest,
-  WeatherHourlyResult,
   WeatherProvider,
   WeatherResult,
   WeatherTarget,
@@ -32,18 +30,10 @@ import {
   validateWeatherHourlyRequest,
 } from "./validation.ts";
 
-type WeatherCapability = {
-  readonly config: { readonly apiKey?: string };
-  current(
-    request: ProviderWeatherCurrentRequest,
-  ): Promise<WeatherCurrentResult>;
-  hourly(request: ProviderWeatherHourlyRequest): Promise<WeatherHourlyResult>;
-  forecast(
-    request: ProviderWeatherForecastRequest,
-  ): Promise<WeatherForecastResult>;
-};
-
 type WeatherServiceOptions = {
+  defaultProvider?: WeatherProvider;
+  defaultLocation?: string;
+  outputWriter?: typeof writeOutputFile;
   cache?: ResultCache;
   cacheTtlMs?: number;
 };
@@ -53,17 +43,32 @@ const WEATHER_HOURLY_CACHE_NAMESPACE = "weather-hourly:v1";
 const WEATHER_FORECAST_CACHE_NAMESPACE = "weather-forecast:v1";
 
 export class WeatherService {
+  readonly defaultProvider?: WeatherProvider;
+  readonly defaultLocation?: string;
+  private readonly outputWriter: typeof writeOutputFile;
   private readonly cache?: ResultCache;
   private readonly cacheTtlMs: number;
 
   constructor(
     readonly openMeteo: WeatherCapability,
     readonly weatherApi: WeatherCapability,
-    readonly defaultProvider?: WeatherProvider,
-    readonly defaultLocation?: string,
-    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
-    options: WeatherServiceOptions = {},
+    providerOrOptions?: WeatherProvider | WeatherServiceOptions,
+    defaultLocation?: string,
+    outputWriter?: typeof writeOutputFile,
+    cacheOptions: Pick<WeatherServiceOptions, "cache" | "cacheTtlMs"> = {},
   ) {
+    const options =
+      typeof providerOrOptions === "object"
+        ? providerOrOptions
+        : {
+            ...cacheOptions,
+            defaultProvider: providerOrOptions,
+            defaultLocation,
+            outputWriter,
+          };
+    this.defaultProvider = options.defaultProvider;
+    this.defaultLocation = options.defaultLocation;
+    this.outputWriter = options.outputWriter ?? writeOutputFile;
     this.cache = options.cache;
     this.cacheTtlMs = options.cacheTtlMs ?? defaultWeatherCacheTtlMs;
 

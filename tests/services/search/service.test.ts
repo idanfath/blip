@@ -69,8 +69,6 @@ describe("SearchService", () => {
       },
       unavailableProvider(),
       unavailableProvider(),
-      undefined,
-      undefined,
       { cache, cacheTtlMs: 300_000 },
     );
 

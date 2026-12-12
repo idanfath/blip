@@ -90,14 +90,10 @@ describe("WeatherService", () => {
         return { ...current, operation: "forecast" as const, days: [] };
       },
     };
-    const service = new WeatherService(
-      openMeteo,
-      capability("weatherapi"),
-      undefined,
-      undefined,
-      async () => {},
-      { cache, cacheTtlMs: 1_234 },
-    );
+    const service = new WeatherService(openMeteo, capability("weatherapi"), {
+      cache,
+      cacheTtlMs: 1_234,
+    });
 
     await service.current({ target: { type: "place", query: " Makassar " } });
     await service.current({
@@ -186,6 +182,24 @@ describe("WeatherService", () => {
     await expect(service.current({})).rejects.toThrow(
       "configure BLIP_WEATHER_LOCATION",
     );
+  });
+
+  test("applies named defaults and uses the injected output writer", async () => {
+    let written = "";
+    const service = new WeatherService(
+      capability("open-meteo"),
+      capability("weatherapi", "x"),
+      {
+        defaultProvider: "weatherapi",
+        defaultLocation: "Makassar",
+        outputWriter: async (_, contents) => {
+          written = contents.toString();
+        },
+      },
+    );
+
+    await service.current({ outputPath: "weather.json" });
+    expect(JSON.parse(written).provider).toBe("weatherapi");
   });
 
   test("writes normalized JSON output", async () => {

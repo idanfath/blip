@@ -54,3 +54,8 @@ export type SearchResult = {
 export type SearchOperationResult = SearchResult & {
   outputPath?: string;
 };
+
+export type SearchCapability<Request = ProviderSearchRequest> = {
+  readonly config: { apiKey?: string; timeoutMs: number };
+  search(request: Request): Promise<SearchResult>;
+};

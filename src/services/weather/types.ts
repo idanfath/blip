@@ -171,3 +171,14 @@ export type WeatherHourlyOperationResult = WeatherHourlyResult & {
 export type WeatherForecastOperationResult = WeatherForecastResult & {
   outputPath?: string;
 };
+
+export type WeatherCapability = {
+  readonly config: { readonly apiKey?: string };
+  current(
+    request: ProviderWeatherCurrentRequest,
+  ): Promise<WeatherCurrentResult>;
+  hourly(request: ProviderWeatherHourlyRequest): Promise<WeatherHourlyResult>;
+  forecast(
+    request: ProviderWeatherForecastRequest,
+  ): Promise<WeatherForecastResult>;
+};

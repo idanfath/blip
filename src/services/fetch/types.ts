@@ -80,3 +80,13 @@ export type MapResult = {
 export type MapOperationResult = MapResult & {
   outputPath?: string;
 };
+
+export type FetchCapability = {
+  readonly config: { apiKey?: string; timeoutMs: number };
+  fetch(request: ProviderFetchRequest): Promise<FetchResult>;
+  crawl(request: ProviderCrawlRequest): Promise<CrawlResult>;
+};
+
+export type MapCapability = {
+  map(request: ProviderMapRequest): Promise<MapResult>;
+};
