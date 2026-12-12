@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { mkdtemp, mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -230,7 +231,7 @@ async function validateOfficeInput(
     );
   }
 
-  let metadata;
+  let metadata: Stats;
   try {
     metadata = await stat(path);
   } catch (error) {

@@ -99,7 +99,7 @@ export function scriptRunForwardsHelpFlag(args: readonly string[]): boolean {
   return (
     args[0] === "script" &&
     args[1] === "run" &&
-    Boolean(args[2] && !args[2]!.startsWith("-")) &&
+    Boolean(args[2] && !args[2].startsWith("-")) &&
     args.slice(3).some((value) => value === "--help" || value === "-h")
   );
 }

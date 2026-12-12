@@ -323,12 +323,10 @@ export class PaddleOcrProvider {
       const exactMap = new Map<string, string>();
       const normalizedMap = new Map<string, string>();
 
-      for (
-        let pageImageIndex = 0;
-        pageImageIndex < rawPage.imageEntries.length;
-        pageImageIndex += 1
-      ) {
-        const [rawKey, imageUrl] = rawPage.imageEntries[pageImageIndex]!;
+      for (const [
+        pageImageIndex,
+        [rawKey, imageUrl],
+      ] of rawPage.imageEntries.entries()) {
         const remainingImageBudget = maxParsedImagesBytes - totalImageBytes;
         if (remainingImageBudget <= 0) {
           throw new Error(
@@ -887,7 +885,7 @@ function parseIpv4(host: string): [number, number, number, number] | undefined {
     return undefined;
   }
 
-  const rawOctets = [match[1]!, match[2]!, match[3]!, match[4]!] as const;
+  const rawOctets = match.slice(1);
   if (rawOctets.some((part) => part.length > 1 && part.startsWith("0"))) {
     return undefined;
   }
@@ -930,8 +928,7 @@ function parseIpv6(host: string): number[] | undefined {
   const expandPart = (segments: string[], allowTrailingIpv4: boolean) => {
     const groups: number[] = [];
 
-    for (let index = 0; index < segments.length; index += 1) {
-      const segment = segments[index]!;
+    for (const [index, segment] of segments.entries()) {
       if (
         allowTrailingIpv4 &&
         index === segments.length - 1 &&

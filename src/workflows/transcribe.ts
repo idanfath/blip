@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
@@ -107,7 +108,7 @@ async function validateInputPath(value: string): Promise<string> {
   }
 
   const inputPath = resolve(trimmed);
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(inputPath);

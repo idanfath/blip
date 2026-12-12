@@ -387,7 +387,7 @@ function readHourly(
     "Open-Meteo returned invalid hourly weather",
   );
   const times = readArray(hourly, "time");
-  const start = readRequiredString(current, "time").slice(0, 13) + ":00";
+  const start = `${readRequiredString(current, "time").slice(0, 13)}:00`;
   const result: WeatherHour[] = [];
 
   for (

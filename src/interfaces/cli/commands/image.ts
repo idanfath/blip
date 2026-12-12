@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
@@ -694,7 +695,7 @@ async function readImageInputs(
 ): Promise<ImageGenerationInput[]> {
   return Promise.all(
     paths.map(async (path) => {
-      let metadata;
+      let metadata: Stats;
 
       try {
         metadata = await stat(path);

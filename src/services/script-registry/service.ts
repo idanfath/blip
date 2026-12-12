@@ -353,14 +353,14 @@ function createManifest(
   const manifest: ScriptManifest = {
     schemaVersion: 1,
     name,
-    title: readMetadataText(input.title ?? name, "title", 200, true)!,
+    title: readMetadataText(input.title ?? name, "title", 200, true),
     runtime,
     entrypoint,
   };
   const description = readMetadataText(input.description, "description", 2000);
   const usage = readMetadataText(input.usage, "usage", 500);
-  const examples = (input.examples ?? []).map(
-    (value) => readMetadataText(value, "example", 500, true)!,
+  const examples = (input.examples ?? []).map((value) =>
+    readMetadataText(value, "example", 500, true),
   );
   if (examples.length > 20) {
     throw new TypeError("script examples must contain at most 20 values");
@@ -408,14 +408,14 @@ async function resolveSourceEntrypoint(
     }
   }
 
-  if (candidates.length !== 1) {
+  if (candidates.length !== 1 || !candidates[0]) {
     throw new TypeError(
       candidates.length === 0
         ? "script directory has no detectable root entrypoint; use --entry and --runtime"
         : "script directory has multiple possible entrypoints; use --entry",
     );
   }
-  return candidates[0]!;
+  return candidates[0];
 }
 
 async function detectRuntime(path: string): Promise<ScriptRuntime | undefined> {
@@ -609,7 +609,7 @@ function validateManifest(
     throw new Error(`script manifest is invalid: ${expectedName}`);
   }
   const name = validateScriptName(value.name);
-  const title = readMetadataText(value.title, "title", 200, true)!;
+  const title = readMetadataText(value.title, "title", 200, true);
   const description = readMetadataText(value.description, "description", 2000);
   const usage = readMetadataText(value.usage, "usage", 500);
   const runtime = readRuntime(value.runtime);
@@ -637,8 +637,8 @@ function readManifestExamples(value: unknown): string[] | undefined {
       "script manifest examples must be a non-empty array of at most 20 strings",
     );
   }
-  return value.map(
-    (example) => readMetadataText(example, "example", 500, true)!,
+  return value.map((example) =>
+    readMetadataText(example, "example", 500, true),
   );
 }
 
@@ -729,6 +729,17 @@ function readRuntime(value: unknown): ScriptRuntime {
   );
 }
 
+function readMetadataText(
+  value: unknown,
+  label: string,
+  maximumLength: number,
+  required: true,
+): string;
+function readMetadataText(
+  value: unknown,
+  label: string,
+  maximumLength: number,
+): string | undefined;
 function readMetadataText(
   value: unknown,
   label: string,

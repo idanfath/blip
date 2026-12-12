@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { link, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, parse, resolve } from "node:path";
@@ -30,7 +31,7 @@ export async function validatePdfInput(
   }
 
   const path = resolve(trimmed);
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);
@@ -115,7 +116,7 @@ export async function prepareExplicitPdfOutput(
 }
 
 export async function validatePdfOutput(path: string): Promise<number> {
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);

@@ -154,8 +154,8 @@ export function selectSearchProvider(
     .filter(([, isConfigured]) => isConfigured)
     .map(([provider]) => provider as SearchProvider);
 
-  if (configuredProviders.length === 1) {
-    return configuredProviders[0]!;
+  if (configuredProviders.length === 1 && configuredProviders[0]) {
+    return configuredProviders[0];
   }
 
   if (configuredProviders.length === 0) {

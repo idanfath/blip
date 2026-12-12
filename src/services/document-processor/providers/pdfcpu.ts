@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { copyFile, readdir, rm, stat } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 
@@ -834,7 +835,7 @@ async function resolveImageInputs(
     }
 
     const inputPath = resolve(trimmed);
-    let metadata;
+    let metadata: Stats;
 
     try {
       metadata = await stat(inputPath);

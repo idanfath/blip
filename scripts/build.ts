@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
 const sharpVersion = readSharpVersion();
@@ -84,11 +84,11 @@ function findSharpAddon(packageRoot: string): string {
     glob.scanSync({ cwd: packageRoot, absolute: true }),
   );
 
-  if (matches.length !== 1) {
+  if (matches.length !== 1 || !matches[0]) {
     throw new Error("Sharp native addon could not be determined");
   }
 
-  return matches[0]!;
+  return matches[0];
 }
 
 function resolveOptionalPackageAsset(specifier: string): string | undefined {
@@ -153,7 +153,7 @@ function materialize(asset, targetPath) {
   }
 
   mkdirSync(dirname(targetPath), { recursive: true });
-  const temporaryPath = \`${"${targetPath}"}.${"${process.pid}"}.tmp\`;
+  const temporaryPath = \`\${targetPath}.\${process.pid}.tmp\`;
 
   try {
     writeFileSync(temporaryPath, readFileSync(asset));

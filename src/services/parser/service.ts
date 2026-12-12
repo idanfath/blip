@@ -153,8 +153,8 @@ export function selectParserProvider(
 
   const available = parserProviders.filter((provider) => configured[provider]);
 
-  if (available.length === 1) {
-    return available[0]!;
+  if (available.length === 1 && available[0]) {
+    return available[0];
   }
 
   if (available.length === 0) {

@@ -64,7 +64,7 @@ export function validateNineRouterSpeechToTextModel(value: unknown): string {
     );
   }
 
-  if (/[\s\u0000-\u001f\u007f]/.test(normalized)) {
+  if (/[\s\p{Cc}]/u.test(normalized)) {
     throw new TypeError(
       "9Router speech-to-text model must not contain whitespace or control characters",
     );

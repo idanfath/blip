@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -12,7 +13,7 @@ export async function validateParseInputFile(
   }
 
   const path = resolve(trimmed);
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);

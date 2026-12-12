@@ -605,7 +605,7 @@ describe("diagnoseCredentials", () => {
         BLIP_WEATHERAPI_API_KEY: configuredValue,
         BLIP_GROQ_API_KEY: configuredValue,
         BLIP_DEEPGRAM_API_KEY: configuredValue,
-        ["BLIP_9ROUTER_API_KEY"]: configuredValue,
+        BLIP_9ROUTER_API_KEY: configuredValue,
         BLIP_9ROUTER_STT_MODEL: "groq/whisper-large-v3",
         BLIP_DISCORD_WEBHOOK_URL: configuredValue,
         BLIP_TELEGRAM_BOT_TOKEN: configuredValue,
