@@ -1,53 +1,33 @@
 import { createBlip } from "@src/bootstrap.ts";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
-import {
-  basename,
-  dirname,
-  extname,
-  join,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
   commitStagedFiles,
   readPathMetadata,
   type StagedFile,
 } from "@src/shared/files/commit-staged-files.ts";
 import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
-import {
-  llamaParseTiers,
-  parserProviders,
-  type LlamaParseTier,
-  type ParseDocumentRequest,
-  type ParsedDocument,
-  type ParsedImageAsset,
-  type ParserProvider,
+import type {
+  ParseDocumentRequest,
+  ParsedDocument,
+  ParsedImageAsset,
 } from "@src/services/parser/index.ts";
 import { rewriteMarkdownImageReferences } from "@src/services/parser/validation.ts";
 
 import { CliUsageError } from "../errors.ts";
-import { readOptionValue } from "../option-value.ts";
+import {
+  parseParseCommand,
+  type ParsedParseCommand,
+  type ParseOutputFormat,
+} from "./parse-options.ts";
 
-export const parseOutputFormats = ["markdown", "text", "json"] as const;
-export type ParseOutputFormat = (typeof parseOutputFormats)[number];
-
-export type ParsedParseCommand = {
-  inputPath: string;
-  provider?: ParserProvider;
-  format: ParseOutputFormat;
-  pages?: string;
-  tier?: LlamaParseTier;
-  version?: string;
-  prompt?: string;
-  useDocOrientationClassify?: boolean;
-  useDocUnwarping?: boolean;
-  useChartRecognition?: boolean;
-  outputPath?: string;
-  imageOutputDir?: string;
-  overwrite: boolean;
-};
+export {
+  parseParseCommand,
+  parseOutputFormats,
+  type ParsedParseCommand,
+  type ParseOutputFormat,
+} from "./parse-options.ts";
 
 type FormatParseResultOptions = {
   outputPath?: string;
@@ -57,42 +37,15 @@ type FormatParseResultOptions = {
 export async function runParse(args: readonly string[]): Promise<number> {
   const parsed = parseParseCommand(args);
   const outputPath = parsed.outputPath
-    ? validateOutputPath(parsed.outputPath, parsed.format)
+    ? resolve(parsed.outputPath.trim())
     : undefined;
   const imageOutputDir = parsed.imageOutputDir
-    ? validateImageOutputDir(parsed.imageOutputDir)
+    ? resolve(parsed.imageOutputDir.trim())
     : undefined;
 
   await validateOutputTargets(outputPath, imageOutputDir, parsed.overwrite);
 
-  const commonRequest = {
-    inputPath: parsed.inputPath,
-    pages: parsed.pages,
-    extractImages: imageOutputDir !== undefined,
-  };
-  let request: ParseDocumentRequest;
-
-  if (parsed.provider === "llamaparse") {
-    request = {
-      ...commonRequest,
-      provider: "llamaparse",
-      tier: parsed.tier,
-      version: parsed.version,
-      prompt: parsed.prompt,
-    };
-  } else if (parsed.provider === "markitdown") {
-    request = { ...commonRequest, provider: "markitdown" };
-  } else if (parsed.provider === "paddleocr") {
-    request = {
-      ...commonRequest,
-      provider: "paddleocr",
-      useDocOrientationClassify: parsed.useDocOrientationClassify,
-      useDocUnwarping: parsed.useDocUnwarping,
-      useChartRecognition: parsed.useChartRecognition,
-    };
-  } else {
-    request = commonRequest;
-  }
+  const request = buildParseRequest(parsed);
   const result = await createBlip().parser.parse(request);
   const output = formatParseResult(result, parsed.format, {
     outputPath,
@@ -116,175 +69,35 @@ export async function runParse(args: readonly string[]): Promise<number> {
   return 0;
 }
 
-export function parseParseCommand(args: readonly string[]): ParsedParseCommand {
-  const inputPath = args[0];
-
-  if (!inputPath || inputPath.startsWith("-")) {
-    throw new CliUsageError("parse requires an input file");
-  }
-
-  let provider: ParserProvider | undefined;
-  let format: ParseOutputFormat = "markdown";
-  let pages: string | undefined;
-  let tier: LlamaParseTier | undefined;
-  let version: string | undefined;
-  let prompt: string | undefined;
-  let useDocOrientationClassify: boolean | undefined;
-  let useDocUnwarping: boolean | undefined;
-  let useChartRecognition: boolean | undefined;
-  let outputPath: string | undefined;
-  let imageOutputDir: string | undefined;
-  let overwrite = false;
-
-  for (let index = 1; index < args.length; index += 1) {
-    const option = args[index];
-
-    if (option === "--provider") {
-      provider = readProvider(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--format") {
-      format = readFormat(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--pages") {
-      pages = readNonEmptyOption(
-        readOptionValue(args, ++index, option),
-        option,
-      );
-      continue;
-    }
-
-    if (option === "--tier") {
-      tier = readTier(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--version") {
-      version = readNonEmptyOption(
-        readOptionValue(args, ++index, option),
-        option,
-      );
-      continue;
-    }
-
-    if (option === "--prompt") {
-      prompt = readNonEmptyOption(
-        readOptionValue(args, ++index, option),
-        option,
-      );
-      continue;
-    }
-
-    if (option === "--out") {
-      outputPath = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--images") {
-      imageOutputDir = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--force") {
-      overwrite = true;
-      continue;
-    }
-
-    if (option === "--orientation-classify") {
-      useDocOrientationClassify = true;
-      continue;
-    }
-
-    if (option === "--unwarp") {
-      useDocUnwarping = true;
-      continue;
-    }
-
-    if (option === "--chart-recognition") {
-      useChartRecognition = true;
-      continue;
-    }
-
-    throw new CliUsageError(`unknown parse option: ${option}`);
-  }
-
-  if (overwrite && !outputPath) {
-    throw new CliUsageError("--force requires --out");
-  }
-
-  if (imageOutputDir !== undefined && !outputPath) {
-    throw new CliUsageError("--images requires --out");
-  }
-
-  if (imageOutputDir !== undefined && format === "text") {
-    throw new CliUsageError("--images requires markdown or json output");
-  }
-
-  if (
-    (tier !== undefined || version !== undefined || prompt !== undefined) &&
-    provider !== "llamaparse"
-  ) {
-    throw new CliUsageError(
-      "--tier, --version, and --prompt require --provider llamaparse",
-    );
-  }
-
-  if (
-    (useDocOrientationClassify !== undefined ||
-      useDocUnwarping !== undefined ||
-      useChartRecognition !== undefined) &&
-    provider !== "paddleocr"
-  ) {
-    throw new CliUsageError(
-      "--orientation-classify, --unwarp, and --chart-recognition require --provider paddleocr",
-    );
-  }
-
-  if (
-    provider === "markitdown" &&
-    (pages !== undefined || imageOutputDir !== undefined)
-  ) {
-    throw new CliUsageError("MarkItDown does not support --pages or --images");
-  }
-
-  if (prompt && tier === "fast") {
-    throw new CliUsageError("--prompt requires a non-fast --tier");
-  }
-
-  if (tier === "fast" && format === "markdown") {
-    throw new CliUsageError("--tier fast requires text or json output");
-  }
-
-  if (imageOutputDir !== undefined && tier === "fast") {
-    throw new CliUsageError("--images requires a non-fast --tier");
-  }
-
-  if (outputPath) {
-    validateOutputPath(outputPath, format);
-  }
-
-  if (imageOutputDir !== undefined) {
-    validateImageOutputDir(imageOutputDir);
-  }
-
-  return {
-    inputPath,
-    provider,
-    format,
-    pages,
-    tier,
-    version,
-    prompt,
-    useDocOrientationClassify,
-    useDocUnwarping,
-    useChartRecognition,
-    outputPath,
-    imageOutputDir,
-    overwrite,
+function buildParseRequest(parsed: ParsedParseCommand): ParseDocumentRequest {
+  const commonRequest = {
+    inputPath: parsed.inputPath,
+    pages: parsed.pages,
+    extractImages: parsed.imageOutputDir !== undefined,
   };
+
+  if (parsed.provider === "llamaparse") {
+    return {
+      ...commonRequest,
+      provider: "llamaparse",
+      tier: parsed.tier,
+      version: parsed.version,
+      prompt: parsed.prompt,
+    };
+  }
+  if (parsed.provider === "markitdown") {
+    return { ...commonRequest, provider: "markitdown" };
+  }
+  if (parsed.provider === "paddleocr") {
+    return {
+      ...commonRequest,
+      provider: "paddleocr",
+      useDocOrientationClassify: parsed.useDocOrientationClassify,
+      useDocUnwarping: parsed.useDocUnwarping,
+      useChartRecognition: parsed.useChartRecognition,
+    };
+  }
+  return commonRequest;
 }
 
 export function formatParseResult(
@@ -480,75 +293,4 @@ function validateImageFilename(filename: string): void {
   ) {
     throw new Error("parser returned an unsafe image filename");
   }
-}
-
-function validateImageOutputDir(value: string): string {
-  const normalized = value.trim();
-
-  if (!normalized) {
-    throw new CliUsageError("--images must not be empty");
-  }
-
-  return resolve(normalized);
-}
-
-function readProvider(value: string): ParserProvider {
-  if (!(parserProviders as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown parser provider: ${value}`);
-  }
-
-  return value as ParserProvider;
-}
-
-function readFormat(value: string): ParseOutputFormat {
-  if (!(parseOutputFormats as readonly string[]).includes(value)) {
-    throw new CliUsageError(
-      `--format must be one of: ${parseOutputFormats.join(", ")}`,
-    );
-  }
-
-  return value as ParseOutputFormat;
-}
-
-function readTier(value: string): LlamaParseTier {
-  if (!(llamaParseTiers as readonly string[]).includes(value)) {
-    throw new CliUsageError(
-      `--tier must be one of: ${llamaParseTiers.join(", ")}`,
-    );
-  }
-
-  return value as LlamaParseTier;
-}
-
-function readNonEmptyOption(value: string, option: string): string {
-  const normalized = value.trim();
-
-  if (!normalized) {
-    throw new CliUsageError(`${option} must not be empty`);
-  }
-
-  return normalized;
-}
-
-function validateOutputPath(value: string, format: ParseOutputFormat): string {
-  const normalized = value.trim();
-
-  if (!normalized) {
-    throw new CliUsageError("--out must not be empty");
-  }
-
-  const expectedExtension = {
-    markdown: ".md",
-    text: ".txt",
-    json: ".json",
-  } satisfies Record<ParseOutputFormat, string>;
-  const extension = extname(normalized).toLowerCase();
-
-  if (extension !== expectedExtension[format]) {
-    throw new CliUsageError(
-      `--out must use ${expectedExtension[format]} for ${format} output`,
-    );
-  }
-
-  return resolve(normalized);
 }

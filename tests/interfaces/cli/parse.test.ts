@@ -127,6 +127,37 @@ describe("parse command", () => {
     });
   });
 
+  test("validates final provider and output selections after reading flags", () => {
+    expect(
+      parseParseCommand([
+        "report.pdf",
+        "--unwarp",
+        "--pages",
+        " 2-4 ",
+        "--provider",
+        "paddleocr",
+        "--force",
+        "--out",
+        " report.json ",
+        "--format",
+        "json",
+      ]),
+    ).toMatchObject({
+      useDocUnwarping: true,
+      pages: "2-4",
+      provider: "paddleocr",
+      overwrite: true,
+      outputPath: " report.json ",
+      format: "json",
+    });
+    expect(() => parseParseCommand(["report.pdf", "--invalid"])).toThrow(
+      "unknown parse option: --invalid",
+    );
+    expect(() =>
+      parseParseCommand(["report.pdf", "--tier", "--force"]),
+    ).toThrow("--tier requires a value");
+  });
+
   test("rejects invalid and unsafe options", () => {
     expect(() => parseParseCommand([])).toThrow("requires an input file");
     expect(() =>
