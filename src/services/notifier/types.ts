@@ -9,6 +9,10 @@ export type NotificationProviderSelection =
   (typeof notificationProviderSelections)[number];
 
 export type NotificationRequest = {
+  provider?: never;
+  username?: never;
+  avatarUrl?: never;
+  chatId?: never;
   content: string;
   providers?: readonly NotificationProviderSelection[];
   signal?: AbortSignal;
@@ -26,6 +30,19 @@ export type TelegramNotificationRequest = {
   chatId?: string;
   signal?: AbortSignal;
 };
+
+export type SingleNotificationRequest =
+  | (DiscordNotificationRequest & {
+      provider: "discord";
+      providers?: never;
+      chatId?: never;
+    })
+  | (TelegramNotificationRequest & {
+      provider: "telegram";
+      providers?: never;
+      username?: never;
+      avatarUrl?: never;
+    });
 
 export type NotificationDeliveryResult =
   | {

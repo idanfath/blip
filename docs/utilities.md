@@ -75,8 +75,16 @@ blip notify "Download complete" --provider telegram --chat-id 123456789
 ```
 
 Without `--provider`, the message goes to every configured provider.
-Provider-specific options require exactly one explicit provider. Credentials are
-never accepted as arguments or included in errors.
+Provider-specific options require exactly one explicit provider. With
+`--provider telegram`, `--chat-id` overrides the default chat and works even when
+`BLIP_TELEGRAM_CHAT_ID` is unset. Credentials are never accepted as arguments or
+included in errors.
+
+In TypeScript, use `notifier.send({ provider: "discord", content, username })`
+or `notifier.send({ provider: "telegram", content, chatId })` for a single
+delivery. These calls propagate provider errors directly. Broadcast requests
+with `providers` or no selector report delivery failures through
+`NotificationSendError`, including results for every attempted provider.
 
 ## QR codes
 

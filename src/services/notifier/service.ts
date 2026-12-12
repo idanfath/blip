@@ -7,6 +7,7 @@ import type {
   NotificationProviderSelection,
   NotificationRequest,
   NotificationSendResult,
+  SingleNotificationRequest,
 } from "./types.ts";
 
 type DiscordCapability = Pick<DiscordWebhookProvider, "config" | "send">;
@@ -18,7 +19,14 @@ export class NotifierService {
     readonly telegram: TelegramCapability,
   ) {}
 
-  async send(request: NotificationRequest): Promise<NotificationSendResult> {
+  async send(
+    request: NotificationRequest | SingleNotificationRequest,
+  ): Promise<NotificationSendResult> {
+    if (request.provider) {
+      await this.deliver(request);
+      return { deliveries: [{ provider: request.provider, ok: true }] };
+    }
+
     const providers = selectNotificationProviders(
       request.providers,
       Boolean(this.discord.config.webhookUrl),
@@ -36,23 +44,21 @@ export class NotifierService {
     return result;
   }
 
+  private deliver(request: SingleNotificationRequest): Promise<void> {
+    const { provider, ...options } = request;
+    return this[provider].send(options);
+  }
+
   private async sendWithProvider(
     provider: NotificationProvider,
     request: NotificationRequest,
   ): Promise<NotificationDeliveryResult> {
     try {
-      if (provider === "discord") {
-        await this.discord.send({
-          content: request.content,
-          signal: request.signal,
-        });
-      } else {
-        await this.telegram.send({
-          content: request.content,
-          signal: request.signal,
-        });
-      }
-
+      await this.deliver({
+        provider,
+        content: request.content,
+        signal: request.signal,
+      });
       return { provider, ok: true };
     } catch (error) {
       return {

@@ -4,6 +4,8 @@ import {
   notificationProviderSelections,
   type NotificationProviderSelection,
   type NotificationSendResult,
+  type NotificationRequest,
+  type SingleNotificationRequest,
 } from "@src/services/notifier/index.ts";
 
 import { CliUsageError } from "../errors.ts";
@@ -23,38 +25,8 @@ export async function runNotify(args: readonly string[]): Promise<number> {
   const command = parseNotifyCommand(args);
   const notifier = createBlip().notifier;
 
-  if (command.providers.length === 1) {
-    const provider = command.providers[0];
-
-    if (provider === "discord") {
-      await notifier.discord.send({
-        content: command.request.content,
-        username: command.request.username,
-        avatarUrl: command.request.avatarUrl,
-      });
-      printNotificationResult({
-        deliveries: [{ provider: "discord", ok: true }],
-      });
-      return 0;
-    }
-
-    if (provider === "telegram") {
-      await notifier.telegram.send({
-        content: command.request.content,
-        chatId: command.request.chatId,
-      });
-      printNotificationResult({
-        deliveries: [{ provider: "telegram", ok: true }],
-      });
-      return 0;
-    }
-  }
-
   try {
-    const result = await notifier.send({
-      content: command.request.content,
-      providers: command.providers,
-    });
+    const result = await notifier.send(toNotificationRequest(command));
     printNotificationResult(result);
     return 0;
   } catch (error) {
@@ -65,6 +37,17 @@ export async function runNotify(args: readonly string[]): Promise<number> {
 
     throw error;
   }
+}
+
+function toNotificationRequest({
+  providers,
+  request,
+}: ParsedNotifyCommand): NotificationRequest | SingleNotificationRequest {
+  const { content, username, avatarUrl, chatId } = request;
+  const provider = providers.length === 1 ? providers[0] : undefined;
+  if (provider === "discord") return { provider, content, username, avatarUrl };
+  if (provider === "telegram") return { provider, content, chatId };
+  return { providers, content };
 }
 
 export function parseNotifyCommand(

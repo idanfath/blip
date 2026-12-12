@@ -18,5 +18,6 @@ export type {
   NotificationProviderSelection,
   NotificationRequest,
   NotificationSendResult,
+  SingleNotificationRequest,
   TelegramNotificationRequest,
 } from "./types.ts";
