@@ -29,6 +29,13 @@ const CREATE_TABLE_SQL = `
   ) STRICT;
 `;
 
+const PRUNE_SQL = `
+  DELETE FROM cache_entries WHERE rowid IN (
+    SELECT rowid FROM cache_entries
+    WHERE expires_at_ms <= $now ORDER BY expires_at_ms LIMIT 128
+  );
+`;
+
 const READ_SQL = `
   SELECT
     value_json AS valueJson,
@@ -64,6 +71,9 @@ export class SqliteCache {
     private readonly clock: Clock = Date.now,
   ) {
     this.database.run(CREATE_TABLE_SQL);
+    this.database.run(
+      "CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at_ms)",
+    );
   }
 
   get<T>(namespace: string, key: string): T | undefined {
@@ -91,9 +101,11 @@ export class SqliteCache {
 
   set(namespace: string, key: string, value: unknown, ttlMs: number): void {
     const validated = validateKey(namespace, key);
-    const expiresAtMs = createExpiration(readNow(this.clock), ttlMs);
+    const now = readNow(this.clock);
+    const expiresAtMs = createExpiration(now, ttlMs);
     const valueJson = serialize(value);
 
+    this.database.query<never, { now: number }>(PRUNE_SQL).run({ now });
     this.database
       .query<never, CacheWriteBindings>(WRITE_SQL)
       .run({ ...validated, valueJson, expiresAtMs });

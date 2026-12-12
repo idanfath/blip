@@ -57,6 +57,23 @@ describe("SqliteCache", () => {
     ).toEqual({ count: 0n });
   });
 
+  test("prunes expired keys across namespaces in bounded batches on write", () => {
+    using database = openSqliteDatabase({ path: ":memory:", busyTimeoutMs: 0 });
+    let now = 100;
+    const cache = new SqliteCache(database, () => now);
+    cache.set("news", "live", true, 100);
+    for (let i = 0; i < 129; i++) cache.set("search", String(i), i, 1);
+    now++;
+    const expired = database.query(
+      "SELECT count(*) AS count FROM cache_entries WHERE namespace = 'search'",
+    );
+    cache.set("weather", "today", true, 10);
+    expect(expired.get()).toEqual({ count: 1n });
+    cache.set("weather", "tomorrow", true, 10);
+    expect(expired.get()).toEqual({ count: 0n });
+    expect(cache.get("news", "live")).toBe(true);
+  });
+
   test("deletes entries explicitly", () => {
     using database = openSqliteDatabase({
       path: ":memory:",

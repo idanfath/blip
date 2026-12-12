@@ -15,6 +15,7 @@ Behavior and limits for `blip search`, `fetch`, `crawl`, `map`, `news`,
 ### Caching
 
 Successful results are cached in Blip's SQLite database. Errors are not cached.
+Each cache write removes up to 128 expired entries across all capabilities.
 `--fresh` bypasses the cache read and stores the new result.
 
 | Capability | Default TTL | Variable |
