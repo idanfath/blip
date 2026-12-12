@@ -134,12 +134,24 @@ export function createAppConfig(environment?: Environment): AppConfig {
   const parsed = readEnvironment(source);
   const scriptRegistry = createDefaultScriptRegistryConfig(source);
 
+  function withDownloadDefaults<
+    T extends { downloadDir: string; timeoutMs: number },
+  >(defaults: T, timeoutMs: number | undefined) {
+    return {
+      ...defaults,
+      downloadDir: parsed.downloadDir ?? defaults.downloadDir,
+      timeoutMs: timeoutMs ?? defaults.timeoutMs,
+    };
+  }
+
   return {
     audioPlayer: {
       ...defaultAudioPlayerConfig,
-      binary: parsed.audioPlayerBinary ?? defaultAudioPlayerConfig.binary,
-      timeoutMs:
-        parsed.audioPlayerTimeoutMs ?? defaultAudioPlayerConfig.timeoutMs,
+      ...binaryConfig(
+        defaultAudioPlayerConfig,
+        parsed.audioPlayerBinary,
+        parsed.audioPlayerTimeoutMs,
+      ),
     },
     database: {
       path: parsed.databasePath ?? createDefaultSqliteDatabasePath(source),
@@ -148,34 +160,35 @@ export function createAppConfig(environment?: Environment): AppConfig {
         defaultSqliteDatabaseConfig.busyTimeoutMs,
     },
     documentProcessor: {
-      ghostscript: {
-        binary: parsed.ghostscriptBinary ?? defaultGhostscriptConfig.binary,
-        timeoutMs:
-          parsed.ghostscriptTimeoutMs ?? defaultGhostscriptConfig.timeoutMs,
-      },
-      libreoffice: {
-        binary: parsed.libreOfficeBinary ?? defaultLibreOfficeConfig.binary,
-        timeoutMs:
-          parsed.libreOfficeTimeoutMs ?? defaultLibreOfficeConfig.timeoutMs,
-      },
-      pdfcpu: {
-        binary: parsed.pdfcpuBinary ?? defaultPdfcpuConfig.binary,
-        timeoutMs: parsed.pdfcpuTimeoutMs ?? defaultPdfcpuConfig.timeoutMs,
-      },
+      ghostscript: binaryConfig(
+        defaultGhostscriptConfig,
+        parsed.ghostscriptBinary,
+        parsed.ghostscriptTimeoutMs,
+      ),
+      libreoffice: binaryConfig(
+        defaultLibreOfficeConfig,
+        parsed.libreOfficeBinary,
+        parsed.libreOfficeTimeoutMs,
+      ),
+      pdfcpu: binaryConfig(
+        defaultPdfcpuConfig,
+        parsed.pdfcpuBinary,
+        parsed.pdfcpuTimeoutMs,
+      ),
     },
     fetch: {
       defaultProvider: parsed.fetchProvider,
       cacheTtlMs: parsed.fetchCacheTtlMs ?? defaultFetchCacheTtlMs,
-      exa: {
-        ...defaultExaFetchConfig,
-        apiKey: parsed.exaApiKey,
-        timeoutMs: parsed.exaTimeoutMs ?? defaultExaFetchConfig.timeoutMs,
-      },
-      tavily: {
-        ...defaultTavilyFetchConfig,
-        apiKey: parsed.tavilyApiKey,
-        timeoutMs: parsed.tavilyTimeoutMs ?? defaultTavilyFetchConfig.timeoutMs,
-      },
+      exa: apiProviderConfig(
+        defaultExaFetchConfig,
+        parsed.exaApiKey,
+        parsed.exaTimeoutMs,
+      ),
+      tavily: apiProviderConfig(
+        defaultTavilyFetchConfig,
+        parsed.tavilyApiKey,
+        parsed.tavilyTimeoutMs,
+      ),
     },
     image: {
       outputDir: parsed.imageOutputDir ?? defaultImageConfig.outputDir,
@@ -203,36 +216,24 @@ export function createAppConfig(environment?: Environment): AppConfig {
     },
     mediaDownloader: {
       aria2c: {
-        ...defaultAria2cConfig,
+        ...withDownloadDefaults(defaultAria2cConfig, parsed.aria2cTimeoutMs),
         binary: parsed.aria2cBinary ?? defaultAria2cConfig.binary,
-        downloadDir: parsed.downloadDir ?? defaultAria2cConfig.downloadDir,
-        timeoutMs: parsed.aria2cTimeoutMs ?? defaultAria2cConfig.timeoutMs,
       },
-      btch: {
-        ...defaultBtchConfig,
-        downloadDir: parsed.downloadDir ?? defaultBtchConfig.downloadDir,
-        timeoutMs: parsed.btchTimeoutMs ?? defaultBtchConfig.timeoutMs,
-      },
+      btch: withDownloadDefaults(defaultBtchConfig, parsed.btchTimeoutMs),
       instaloader: {
-        ...defaultInstaloaderConfig,
+        ...withDownloadDefaults(
+          defaultInstaloaderConfig,
+          parsed.instaloaderTimeoutMs,
+        ),
         binary: parsed.instaloaderBinary ?? defaultInstaloaderConfig.binary,
-        downloadDir: parsed.downloadDir ?? defaultInstaloaderConfig.downloadDir,
         sessionFile: parsed.instaloaderSessionFile,
-        timeoutMs:
-          parsed.instaloaderTimeoutMs ?? defaultInstaloaderConfig.timeoutMs,
         username: parsed.instaloaderUsername,
       },
-      tikwm: {
-        ...defaultTikwmConfig,
-        downloadDir: parsed.downloadDir ?? defaultTikwmConfig.downloadDir,
-        timeoutMs: parsed.tikwmTimeoutMs ?? defaultTikwmConfig.timeoutMs,
-      },
+      tikwm: withDownloadDefaults(defaultTikwmConfig, parsed.tikwmTimeoutMs),
       ytDlp: {
-        ...defaultYtDlpConfig,
+        ...withDownloadDefaults(defaultYtDlpConfig, parsed.ytDlpTimeoutMs),
         binary: parsed.ytDlpBinary ?? defaultYtDlpConfig.binary,
         cookiesFile: parsed.ytDlpCookiesFile,
-        downloadDir: parsed.downloadDir ?? defaultYtDlpConfig.downloadDir,
-        timeoutMs: parsed.ytDlpTimeoutMs ?? defaultYtDlpConfig.timeoutMs,
       },
     },
     mediaProcessor: {
@@ -249,32 +250,32 @@ export function createAppConfig(environment?: Environment): AppConfig {
           parsed.libheifEncoderBinary ?? defaultLibheifConfig.encoderBinary,
         timeoutMs: parsed.libheifTimeoutMs ?? defaultLibheifConfig.timeoutMs,
       },
-      removebg: {
-        ...defaultRemoveBgConfig,
-        apiKey: parsed.removeBgApiKey,
-        timeoutMs: parsed.removeBgTimeoutMs ?? defaultRemoveBgConfig.timeoutMs,
-      },
+      removebg: apiProviderConfig(
+        defaultRemoveBgConfig,
+        parsed.removeBgApiKey,
+        parsed.removeBgTimeoutMs,
+      ),
     },
     news: {
       defaultLanguage: parsed.newsLanguage,
       defaultCountry: parsed.newsCountry,
       defaultProvider: parsed.newsProvider,
       cacheTtlMs: parsed.newsCacheTtlMs ?? defaultNewsCacheTtlMs,
-      gnews: {
-        ...defaultGNewsConfig,
-        apiKey: parsed.gnewsApiKey,
-        timeoutMs: parsed.gnewsTimeoutMs ?? defaultGNewsConfig.timeoutMs,
-      },
-      currents: {
-        ...defaultCurrentsConfig,
-        apiKey: parsed.currentsApiKey,
-        timeoutMs: parsed.currentsTimeoutMs ?? defaultCurrentsConfig.timeoutMs,
-      },
-      newsdata: {
-        ...defaultNewsDataConfig,
-        apiKey: parsed.newsDataApiKey,
-        timeoutMs: parsed.newsDataTimeoutMs ?? defaultNewsDataConfig.timeoutMs,
-      },
+      gnews: apiProviderConfig(
+        defaultGNewsConfig,
+        parsed.gnewsApiKey,
+        parsed.gnewsTimeoutMs,
+      ),
+      currents: apiProviderConfig(
+        defaultCurrentsConfig,
+        parsed.currentsApiKey,
+        parsed.currentsTimeoutMs,
+      ),
+      newsdata: apiProviderConfig(
+        defaultNewsDataConfig,
+        parsed.newsDataApiKey,
+        parsed.newsDataTimeoutMs,
+      ),
     },
     notifier: {
       discord: {
@@ -297,11 +298,11 @@ export function createAppConfig(environment?: Environment): AppConfig {
         ...defaultLlamaParseConfig,
         apiKey: parsed.llamaCloudApiKey,
       },
-      markitdown: {
-        binary: parsed.markItDownBinary ?? defaultMarkItDownConfig.binary,
-        timeoutMs:
-          parsed.markItDownTimeoutMs ?? defaultMarkItDownConfig.timeoutMs,
-      },
+      markitdown: binaryConfig(
+        defaultMarkItDownConfig,
+        parsed.markItDownBinary,
+        parsed.markItDownTimeoutMs,
+      ),
       paddleocr: {
         ...defaultPaddleOcrConfig,
         accessToken: parsed.baiduAiStudioAccessToken,
@@ -310,21 +311,21 @@ export function createAppConfig(environment?: Environment): AppConfig {
     search: {
       defaultProvider: parsed.searchProvider,
       cacheTtlMs: parsed.searchCacheTtlMs ?? defaultSearchCacheTtlMs,
-      exa: {
-        ...defaultExaConfig,
-        apiKey: parsed.exaApiKey,
-        timeoutMs: parsed.exaTimeoutMs ?? defaultExaConfig.timeoutMs,
-      },
-      serper: {
-        ...defaultSerperConfig,
-        apiKey: parsed.serperApiKey,
-        timeoutMs: parsed.serperTimeoutMs ?? defaultSerperConfig.timeoutMs,
-      },
-      tavily: {
-        ...defaultTavilyConfig,
-        apiKey: parsed.tavilyApiKey,
-        timeoutMs: parsed.tavilyTimeoutMs ?? defaultTavilyConfig.timeoutMs,
-      },
+      exa: apiProviderConfig(
+        defaultExaConfig,
+        parsed.exaApiKey,
+        parsed.exaTimeoutMs,
+      ),
+      serper: apiProviderConfig(
+        defaultSerperConfig,
+        parsed.serperApiKey,
+        parsed.serperTimeoutMs,
+      ),
+      tavily: apiProviderConfig(
+        defaultTavilyConfig,
+        parsed.tavilyApiKey,
+        parsed.tavilyTimeoutMs,
+      ),
     },
     scriptRegistry: {
       ...scriptRegistry,
@@ -394,18 +395,35 @@ export function createAppConfig(environment?: Environment): AppConfig {
       defaultLocation: parsed.weatherLocation,
       defaultProvider: parsed.weatherProvider,
       cacheTtlMs: parsed.weatherCacheTtlMs ?? defaultWeatherCacheTtlMs,
-      openMeteo: {
-        ...defaultOpenMeteoConfig,
-        apiKey: parsed.openMeteoApiKey,
-        timeoutMs:
-          parsed.openMeteoTimeoutMs ?? defaultOpenMeteoConfig.timeoutMs,
-      },
-      weatherApi: {
-        ...defaultWeatherApiConfig,
-        apiKey: parsed.weatherApiKey,
-        timeoutMs:
-          parsed.weatherApiTimeoutMs ?? defaultWeatherApiConfig.timeoutMs,
-      },
+      openMeteo: apiProviderConfig(
+        defaultOpenMeteoConfig,
+        parsed.openMeteoApiKey,
+        parsed.openMeteoTimeoutMs,
+      ),
+      weatherApi: apiProviderConfig(
+        defaultWeatherApiConfig,
+        parsed.weatherApiKey,
+        parsed.weatherApiTimeoutMs,
+      ),
     },
   };
+}
+
+function binaryConfig(
+  defaults: { binary: string; timeoutMs: number },
+  binary: string | undefined,
+  timeoutMs: number | undefined,
+): { binary: string; timeoutMs: number } {
+  return {
+    binary: binary ?? defaults.binary,
+    timeoutMs: timeoutMs ?? defaults.timeoutMs,
+  };
+}
+
+function apiProviderConfig<T extends { timeoutMs: number }>(
+  defaults: T,
+  apiKey: string | undefined,
+  timeoutMs: number | undefined,
+) {
+  return { ...defaults, apiKey, timeoutMs: timeoutMs ?? defaults.timeoutMs };
 }

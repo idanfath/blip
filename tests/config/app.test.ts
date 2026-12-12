@@ -1,7 +1,39 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 
-import { createAppConfig } from "@src/config/index.ts";
+import { createAppConfig, readEnvironment } from "@src/config/index.ts";
+
+describe("readEnvironment", () => {
+  test("treats blanks as absent and preserves integer parsing rules", () => {
+    const parsed = readEnvironment({
+      BLIP_FETCH_PROVIDER: " ",
+      BLIP_NEWS_COUNTRY: " ID ",
+      BLIP_ARIA2C_TIMEOUT_MS: " 1e3 ",
+      BLIP_BTCH_TIMEOUT_MS: "9007199254740992",
+      BLIP_DATABASE_BUSY_TIMEOUT_MS: " 0 ",
+    });
+
+    expect(parsed).toMatchObject({
+      fetchProvider: undefined,
+      newsCountry: "id",
+      aria2cTimeoutMs: 1000,
+      btchTimeoutMs: 9007199254740992,
+      databaseBusyTimeoutMs: 0,
+    });
+    expect(() =>
+      readEnvironment({ BLIP_DATABASE_BUSY_TIMEOUT_MS: "9007199254740992" }),
+    ).toThrow("BLIP_DATABASE_BUSY_TIMEOUT_MS must be a non-negative integer");
+  });
+
+  test("reports the first validation error in parser order", () => {
+    expect(() =>
+      readEnvironment({
+        BLIP_FETCH_PROVIDER: "other",
+        BLIP_ARIA2C_TIMEOUT_MS: "0",
+      }),
+    ).toThrow("BLIP_ARIA2C_TIMEOUT_MS must be a positive integer");
+  });
+});
 
 describe("createAppConfig", () => {
   test("uses cwd output defaults and an XDG database path", () => {
@@ -83,6 +115,30 @@ describe("createAppConfig", () => {
     expect(config.mediaDownloader.btch).toMatchObject({
       baseUrl: "https://backend1.tioo.eu.org",
       timeoutMs: 45000,
+    });
+  });
+
+  test("applies the shared download directory and provider-specific timeouts", () => {
+    const defaults = createAppConfig({}).mediaDownloader;
+    const { mediaDownloader } = createAppConfig({
+      BLIP_DOWNLOAD_DIR: " storage/downloads ",
+      BLIP_BTCH_TIMEOUT_MS: "45000",
+      BLIP_YTDLP_TIMEOUT_MS: " ",
+    });
+
+    expect(mediaDownloader).toEqual({
+      aria2c: { ...defaults.aria2c, downloadDir: "storage/downloads" },
+      btch: {
+        ...defaults.btch,
+        downloadDir: "storage/downloads",
+        timeoutMs: 45000,
+      },
+      instaloader: {
+        ...defaults.instaloader,
+        downloadDir: "storage/downloads",
+      },
+      tikwm: { ...defaults.tikwm, downloadDir: "storage/downloads" },
+      ytDlp: { ...defaults.ytDlp, downloadDir: "storage/downloads" },
     });
   });
 
