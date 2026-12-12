@@ -131,13 +131,17 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   const llamaParse = new LlamaParseProvider(config.parser.llamaparse);
   const markItDown = new MarkItDownProvider(config.parser.markitdown);
   const paddleOcr = new PaddleOcrProvider(config.parser.paddleocr);
+  let markItDownAvailable: boolean | undefined;
   const parser = new ParserService(
     llamaParse,
     markItDown,
     paddleOcr,
     {
       llamaparse: Boolean(config.parser.llamaparse.apiKey?.trim()),
-      markitdown: markItDown.isAvailable(),
+      get markitdown() {
+        markItDownAvailable ??= markItDown.isAvailable();
+        return markItDownAvailable;
+      },
       paddleocr: Boolean(config.parser.paddleocr.accessToken?.trim()),
     },
     config.parser.defaultProvider,

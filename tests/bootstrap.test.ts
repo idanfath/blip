@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { createBlip } from "@src/bootstrap.ts";
 import { createAppConfig } from "@src/config/index.ts";
+import { MarkItDownProvider } from "@src/services/parser/index.ts";
 import { openSqliteDatabase } from "@src/shared/database/sqlite.ts";
 
 const catalog = { provider: "deepgram", route: "flux" } as const;
@@ -16,6 +17,31 @@ function cacheConfig() {
 }
 
 describe("createBlip", () => {
+  test("checks MarkItDown once when parser selection first needs it", async () => {
+    using available = spyOn(
+      MarkItDownProvider.prototype,
+      "isAvailable",
+    ).mockReturnValue(false);
+    const blip = createBlip(cacheConfig());
+    try {
+      const inputPath = "report.pdf";
+      await expect(
+        blip.parser.parse({ inputPath, provider: "llamaparse" }),
+      ).rejects.toThrow("parser provider is not configured: llamaparse");
+      expect(available).not.toHaveBeenCalled();
+
+      await expect(blip.parser.parse({ inputPath })).rejects.toThrow(
+        "no parser providers are configured",
+      );
+      await expect(
+        blip.parser.parse({ inputPath, provider: "markitdown" }),
+      ).rejects.toThrow("parser provider is not configured: markitdown");
+      expect(available).toHaveBeenCalledTimes(1);
+    } finally {
+      blip.close();
+    }
+  });
+
   test("unrelated work and closing an unused cache leave SQLite unopened", async () => {
     const config = cacheConfig();
     const blip = createBlip(config);
