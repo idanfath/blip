@@ -204,6 +204,76 @@ describe("LlamaParseProvider", () => {
     );
   });
 
+  test("merges sparse pages and preserves the first parsing error", async () => {
+    const inputPath = join(await createTempDirectory(), "report.pdf");
+    await Bun.write(inputPath, "%PDF-1.7\nfixture\n%%EOF\n");
+    const responses = [
+      { id: "file" },
+      { id: "job" },
+      {
+        job: { status: "COMPLETED", tier: "future", version: " " },
+        markdown: {
+          pages: [
+            { page_number: 3, success: false },
+            { page_number: 2, markdown: " # Title " },
+          ],
+        },
+        text: {
+          pages: [
+            { page_number: 3, text: " body " },
+            { page_number: 1, text: " " },
+          ],
+        },
+        items: {
+          pages: [
+            { page_number: 3, success: false },
+            {
+              page_number: 2,
+              items: [
+                {
+                  type: "list",
+                  ordered: false,
+                  items: [null, { type: "formula", value: " x " }],
+                },
+              ],
+            },
+          ],
+        },
+        metadata: { pages: [{ page_number: 1, confidence: 0 }] },
+      },
+    ];
+    const provider = new LlamaParseProvider(
+      { apiKey: "test" },
+      { fetchFn: async () => jsonResponse(responses.shift()) },
+    );
+
+    const result = await provider.parse({
+      inputPath,
+      tier: "agentic",
+      version: "latest",
+    });
+
+    expect(result.tier).toBe("agentic");
+    expect(result.version).toBe("latest");
+    expect(result.markdown).toBe("# Title");
+    expect(result.text).toBe("\n\nbody");
+    expect(result.pages).toEqual([
+      { pageNumber: 1, text: "", confidence: 0 },
+      {
+        pageNumber: 2,
+        markdown: "# Title",
+        items: [
+          {
+            type: "list",
+            ordered: false,
+            items: [{ type: "unknown", sourceType: "formula", text: "x" }],
+          },
+        ],
+      },
+      { pageNumber: 3, text: "body", error: "markdown parsing failed" },
+    ]);
+  });
+
   test("rejects invalid input options before remote parsing", async () => {
     const directory = await createTempDirectory();
     const inputPath = join(directory, "report.pdf");
