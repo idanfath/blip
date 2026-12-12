@@ -1,6 +1,14 @@
 import { lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -74,7 +82,9 @@ describe("RembgProvider", () => {
     const inputPath = join(directory, "subject.jpg");
     const outputPath = join(directory, "cutout.png");
     await writeFile(inputPath, "jpeg fixture");
-    await writeFile(outputPath, "keep");
+    const alias = join(directory, "alias.png");
+    await writeFile(outputPath, "keep", { mode: 0o600 });
+    await link(outputPath, alias);
     const provider = createProvider([]);
 
     await expect(
@@ -87,13 +97,15 @@ describe("RembgProvider", () => {
       outputPath,
       overwrite: true,
     });
+    expect(await readFile(alias, "utf8")).toBe("keep");
+    expect((await stat(outputPath)).mode & 0o777).toBe(0o600);
     expect(new Uint8Array(await readFile(result.outputPath))).toEqual(png);
   });
 
   test("replace atomically replaces PNG input", async () => {
     const directory = await createTemporaryDirectory();
     const inputPath = join(directory, "subject.png");
-    await writeFile(inputPath, "old png");
+    await writeFile(inputPath, "old png", { mode: 0o600 });
     const provider = createProvider([]);
 
     const result = await provider.removeBackground({
@@ -102,6 +114,7 @@ describe("RembgProvider", () => {
     });
 
     expect(result.outputPath).toBe(resolve(inputPath));
+    expect((await stat(inputPath)).mode & 0o777).toBe(0o600);
     expect(new Uint8Array(await readFile(inputPath))).toEqual(png);
   });
 
@@ -204,6 +217,7 @@ describe("RembgProvider", () => {
     await expect(provider.removeBackground({ inputPath })).rejects.toThrow(
       "rembg executable was not found",
     );
+    expect(await readdir(directory)).toEqual(["subject.jpg"]);
     await expect(
       createProvider([]).removeBackground({
         inputPath,

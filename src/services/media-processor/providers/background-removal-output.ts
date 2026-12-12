@@ -1,16 +1,19 @@
 import type { Stats } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { constants, copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname, extname, join, parse, resolve } from "node:path";
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { dirname, extname, join, parse, resolve } from "node:path";
 
 import type { ProviderRemoveImageBackgroundRequest } from "../types.ts";
-import { validateDestination, validateInputPath } from "./image-files.ts";
+import {
+  ensureImageDestinationAvailable,
+  validateDestination,
+  validateInputPath,
+} from "./image-files.ts";
 
 export type PreparedBackgroundRemovalOutput = {
   inputPath: string;
   outputPath: string;
   temporaryPath: string;
-  replaceSamePath: boolean;
+  temporaryDirectory: string;
   removeSourceAfterWrite: boolean;
 };
 
@@ -23,19 +26,17 @@ export async function prepareBackgroundRemovalOutput(
   const inputPath = await validateInputPath(request.inputPath);
   const destination = resolveDestination(inputPath, request);
   validatePngOutputPath(destination.outputPath);
-  await validateDestinationAvailability(
-    destination,
-    request.overwrite === true,
-  );
-  await mkdir(dirname(destination.outputPath), { recursive: true });
+  if (destination.outputPath !== inputPath && request.overwrite !== true)
+    await ensureImageDestinationAvailable(destination.outputPath);
+  const parent = dirname(destination.outputPath);
+  await mkdir(parent, { recursive: true });
+  const temporaryDirectory = await mkdtemp(join(parent, ".blip-rmbg-"));
 
   return {
     inputPath,
     ...destination,
-    temporaryPath: join(
-      dirname(destination.outputPath),
-      `.${basename(destination.outputPath)}.${randomUUID()}.blip-rmbg.png`,
-    ),
+    temporaryDirectory,
+    temporaryPath: join(temporaryDirectory, "output.png"),
   };
 }
 
@@ -46,7 +47,7 @@ export async function validatePngOutput(
   let metadata: Stats;
 
   try {
-    metadata = await stat(path);
+    metadata = await lstat(path);
   } catch {
     throw new Error(`${providerName} did not produce an output image`);
   }
@@ -66,46 +67,19 @@ export async function validatePngOutput(
   return metadata.size;
 }
 
-export async function commitBackgroundRemovalOutput(
-  prepared: PreparedBackgroundRemovalOutput,
-  overwrite: boolean,
-): Promise<void> {
-  if (prepared.replaceSamePath) {
-    await rename(prepared.temporaryPath, prepared.inputPath);
-    return;
-  }
-
-  try {
-    await copyFile(
-      prepared.temporaryPath,
-      prepared.outputPath,
-      overwrite ? 0 : constants.COPYFILE_EXCL,
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new Error(
-        `image output file already exists: ${prepared.outputPath}`,
-      );
-    }
-
-    throw error;
-  }
-
-  if (prepared.removeSourceAfterWrite) {
-    await rm(prepared.inputPath);
-  }
-}
-
 export async function removeTemporaryBackgroundOutput(
   prepared: PreparedBackgroundRemovalOutput,
 ): Promise<void> {
-  await rm(prepared.temporaryPath, { force: true });
+  await rm(prepared.temporaryDirectory, { recursive: true, force: true });
 }
 
 function resolveDestination(
   inputPath: string,
   request: ProviderRemoveImageBackgroundRequest,
-): Omit<PreparedBackgroundRemovalOutput, "inputPath" | "temporaryPath"> {
+): Pick<
+  PreparedBackgroundRemovalOutput,
+  "outputPath" | "removeSourceAfterWrite"
+> {
   if (request.outputPath !== undefined) {
     const trimmed = request.outputPath.trim();
 
@@ -121,7 +95,6 @@ function resolveDestination(
 
     return {
       outputPath,
-      replaceSamePath: false,
       removeSourceAfterWrite: false,
     };
   }
@@ -132,21 +105,18 @@ function resolveDestination(
     if (parts.ext.toLowerCase() === ".png") {
       return {
         outputPath: inputPath,
-        replaceSamePath: true,
         removeSourceAfterWrite: false,
       };
     }
 
     return {
       outputPath: join(parts.dir, `${parts.name}.png`),
-      replaceSamePath: false,
       removeSourceAfterWrite: true,
     };
   }
 
   return {
     outputPath: join(parts.dir, `${parts.name}-rmbg.png`),
-    replaceSamePath: false,
     removeSourceAfterWrite: false,
   };
 }
@@ -157,30 +127,4 @@ function validatePngOutputPath(outputPath: string): void {
       "background removal output path must use .png extension",
     );
   }
-}
-
-async function validateDestinationAvailability(
-  destination: Omit<
-    PreparedBackgroundRemovalOutput,
-    "inputPath" | "temporaryPath"
-  >,
-  overwrite: boolean,
-): Promise<void> {
-  if (destination.replaceSamePath || overwrite) {
-    return;
-  }
-
-  try {
-    await stat(destination.outputPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return;
-    }
-
-    throw error;
-  }
-
-  throw new Error(
-    `image output file already exists: ${destination.outputPath}`,
-  );
 }

@@ -8,6 +8,7 @@ import {
   lstat,
   rename,
   rm,
+  stat,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -71,12 +72,15 @@ async function validateStage(path: string) {
 export async function commitStagedFile(
   file: StagedFile,
   overwrite: boolean,
+  modeFrom?: string,
 ): Promise<void> {
   await validateStage(file.temporaryPath);
   if (overwrite) {
     await prepareOverwrite(file, "file");
     await rename(file.temporaryPath, file.outputPath);
   } else {
+    if (modeFrom)
+      await chmod(file.temporaryPath, (await stat(modeFrom)).mode & 0o777);
     await linkOrCopyExclusive(file.temporaryPath, file.outputPath);
   }
 }

@@ -1,13 +1,4 @@
-import {
-  constants,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readdir,
-  rm,
-  stat,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
@@ -21,7 +12,12 @@ import type {
   ImageTransformResult,
   LibheifDiagnostic,
 } from "../types.ts";
-import { validateDestination, validateInputPath } from "./image-files.ts";
+import {
+  commitImageOutput,
+  ensureImageDestinationAvailable,
+  validateDestination,
+  validateInputPath,
+} from "./image-files.ts";
 
 type LibheifDependencies = {
   which: (binary: string) => string | null;
@@ -74,7 +70,9 @@ export class LibheifHeicProvider implements HeicConverter {
       decoding ? this.config.decoderBinary : this.config.encoderBinary,
       decoding ? "decoder" : "encoder",
     );
-    const temporaryDirectory = await mkdtemp(join(tmpdir(), "blip-libheif-"));
+    const temporaryDirectory = await mkdtemp(
+      join(dirname(prepared.outputPath), ".blip-libheif-"),
+    );
     const requestedTemporaryPath = join(
       temporaryDirectory,
       `output${extensionForFormat(request.format)}`,
@@ -104,7 +102,10 @@ export class LibheifHeicProvider implements HeicConverter {
         "libheif output",
       );
 
-      await commitOutput(prepared, outputPath, request.overwrite === true);
+      await commitImageOutput(
+        { ...prepared, temporaryPath: outputPath },
+        request.overwrite === true,
+      );
 
       return {
         provider: "libheif",
@@ -364,7 +365,7 @@ async function prepareOutput(
   }
 
   if (request.overwrite !== true) {
-    await ensureDestinationAvailable(outputPath);
+    await ensureImageDestinationAvailable(outputPath);
   }
 
   await mkdir(dirname(outputPath), { recursive: true });
@@ -392,20 +393,6 @@ function resolveOutputPath(
   return join(parts.dir, `${parts.name}${extensionForFormat(request.format)}`);
 }
 
-async function ensureDestinationAvailable(outputPath: string): Promise<void> {
-  try {
-    await stat(outputPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return;
-    }
-
-    throw error;
-  }
-
-  throw new Error(`image output file already exists: ${outputPath}`);
-}
-
 async function findSingleOutput(
   directory: string,
   format: ImageConvertFormat,
@@ -430,32 +417,6 @@ async function findSingleOutput(
   }
 
   return output;
-}
-
-async function commitOutput(
-  prepared: PreparedOutput,
-  temporaryPath: string,
-  overwrite: boolean,
-): Promise<void> {
-  try {
-    await copyFile(
-      temporaryPath,
-      prepared.outputPath,
-      overwrite ? 0 : constants.COPYFILE_EXCL,
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new Error(
-        `image output file already exists: ${prepared.outputPath}`,
-      );
-    }
-
-    throw error;
-  }
-
-  if (prepared.removeSourceAfterWrite) {
-    await rm(prepared.inputPath);
-  }
 }
 
 async function validateImageFile(

@@ -6,6 +6,7 @@ import {
   readFile,
   readdir,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -91,6 +92,19 @@ describe("FfmpegProvider", () => {
       provider.convert({ inputPath, format: "mp4" }),
     ).rejects.toThrow("mp4 conversion requires a video stream");
     expect(await readdir(directory)).toEqual(["album.m4a"]);
+  });
+
+  test("format-changing replacement keeps private source permissions", async () => {
+    const directory = await makeTemporaryDirectory();
+    const inputPath = join(directory, "clip.mkv");
+    await writeFile(inputPath, new Uint8Array(100), { mode: 0o600 });
+    const result = await createProvider([]).convert({
+      inputPath,
+      format: "mp4",
+      replace: true,
+    });
+    expect((await stat(result.outputPath)).mode & 0o777).toBe(0o600);
+    expect(await readdir(directory)).toEqual(["clip.mp4"]);
   });
 
   test("converts video with deterministic MP4 arguments and commits safely", async () => {

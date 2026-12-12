@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import sharp from "sharp";
@@ -68,6 +68,7 @@ describe("SharpProvider", () => {
 
   test("replaces the input image only after the transform succeeds", async () => {
     const provider = new SharpProvider();
+    await chmod(inputPath, 0o600);
     const before = await readFile(inputPath);
     const result = await provider.compress({
       inputPath,
@@ -77,6 +78,7 @@ describe("SharpProvider", () => {
     const after = await readFile(inputPath);
 
     expect(result.outputPath).toBe(inputPath);
+    expect((await stat(inputPath)).mode & 0o777).toBe(0o600);
     expect(after.byteLength).toBeGreaterThan(0);
     expect(Buffer.compare(before, after)).not.toBe(0);
   });
@@ -90,6 +92,7 @@ describe("SharpProvider", () => {
 
     const replaceSource = join(directory, "replace.jpg");
     await sharp(inputPath).toFile(replaceSource);
+    await chmod(replaceSource, 0o600);
     const replaced = await provider.convert({
       inputPath: replaceSource,
       format: "png",
@@ -97,6 +100,7 @@ describe("SharpProvider", () => {
     });
 
     expect(replaced.outputPath).toBe(join(directory, "replace.png"));
+    expect((await stat(replaced.outputPath)).mode & 0o777).toBe(0o600);
     await expect(stat(replaceSource)).rejects.toThrow();
     expect((await sharp(replaced.outputPath).metadata()).format).toBe("png");
 

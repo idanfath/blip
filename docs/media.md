@@ -14,8 +14,12 @@ Every transform follows the same rules:
   unless `--force` is also supplied.
 - `--replace` replaces the source, and only after the operation succeeds. A
   format-changing replacement writes the new extension first, then removes the
-  old source.
-- Temporary files are removed after success or failure.
+  old source. If source removal fails, both files can remain.
+- Single-file overwrites replace the named entry, leaving other hard links and
+  symlink targets untouched. Replacements keep the regular file's permission
+  bits, including when `--replace` changes the extension.
+- Blip attempts to remove temporary files after success or failure. See
+  [file publication](architecture.md#files) for filesystem and rollback limits.
 
 `video thumbnail` and `audio split` do not support `--replace`.
 

@@ -11,8 +11,8 @@ import type {
   ProviderRemoveImageBackgroundRequest,
   RemoveImageBackgroundResult,
 } from "../types.ts";
+import { commitImageOutput } from "./image-files.ts";
 import {
-  commitBackgroundRemovalOutput,
   prepareBackgroundRemovalOutput,
   removeTemporaryBackgroundOutput,
   validatePngOutput,
@@ -48,17 +48,17 @@ export class RemoveBgProvider implements ImageBackgroundRemover {
     }
 
     const prepared = await prepareBackgroundRemovalOutput(request);
-    const form = new FormData();
-    const input = Bun.file(prepared.inputPath);
-    form.set(
-      "image_file",
-      new File([input], basename(prepared.inputPath), { type: input.type }),
-    );
-    form.set("size", "auto");
-    form.set("format", "png");
-    const startedAt = performance.now();
-
     try {
+      const form = new FormData();
+      const input = Bun.file(prepared.inputPath);
+      form.set(
+        "image_file",
+        new File([input], basename(prepared.inputPath), { type: input.type }),
+      );
+      form.set("size", "auto");
+      form.set("format", "png");
+      const startedAt = performance.now();
+
       let response: Response;
 
       try {
@@ -91,7 +91,7 @@ export class RemoveBgProvider implements ImageBackgroundRemover {
         prepared.temporaryPath,
         "remove.bg",
       );
-      await commitBackgroundRemovalOutput(prepared, request.overwrite === true);
+      await commitImageOutput(prepared, request.overwrite === true);
 
       return {
         provider: "removebg",

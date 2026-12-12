@@ -1,8 +1,16 @@
 import { argumentAfter, lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 
 import { LibheifHeicProvider } from "@src/services/media-processor/index.ts";
 import type { ProcessResult } from "@src/shared/process/types.ts";
@@ -127,7 +135,7 @@ describe("LibheifHeicProvider", () => {
     const directory = await createTemporaryDirectory();
     const inputPath = join(directory, "replace.jpg");
     const outputPath = join(directory, "replace.heic");
-    await writeFile(inputPath, jpeg);
+    await writeFile(inputPath, jpeg, { mode: 0o600 });
     await writeFile(outputPath, "existing");
     const calls: ProcessCall[] = [];
     const provider = createProvider(calls);
@@ -146,8 +154,59 @@ describe("LibheifHeicProvider", () => {
     });
 
     expect(result.outputPath).toBe(outputPath);
+    expect((await stat(outputPath)).mode & 0o777).toBe(0o600);
     await expect(stat(inputPath)).rejects.toThrow();
     expect(new Uint8Array(await readFile(outputPath))).toEqual(heic);
+  });
+
+  test("stages beside the output and replaces only the requested name", async () => {
+    const directory = await createTemporaryDirectory();
+    const inputPath = join(directory, "source.heic");
+    const outputPath = join(directory, "out.png");
+    const alias = join(directory, "alias.png");
+    await writeFile(inputPath, heic);
+    await writeFile(outputPath, "old", { mode: 0o600 });
+    await link(outputPath, alias);
+    const calls: ProcessCall[] = [];
+    await createProvider(calls).convert({
+      inputPath,
+      outputPath,
+      format: "png",
+      overwrite: true,
+    });
+    const stage = lastArgument(calls[0]?.args ?? []);
+    expect(dirname(dirname(stage))).toBe(directory);
+    expect(await readFile(alias, "utf8")).toBe("old");
+    expect((await stat(outputPath)).mode & 0o777).toBe(0o600);
+    expect(new Uint8Array(await readFile(outputPath))).toEqual(png);
+    expect(await exists(dirname(stage))).toBe(false);
+  });
+
+  test("a late collision preserves both the source and the competing output", async () => {
+    const directory = await createTemporaryDirectory();
+    const inputPath = join(directory, "photo.heic");
+    const outputPath = join(directory, "photo.png");
+    await writeFile(inputPath, heic);
+    const provider = new LibheifHeicProvider(
+      {},
+      {
+        which: () => "/usr/bin/heif-dec",
+        runProcess: async (command, args) => {
+          await writeFile(lastArgument(args), png);
+          await writeFile(outputPath, "other");
+          return processResult(command, args);
+        },
+      },
+    );
+    await expect(
+      provider.convert({ inputPath, format: "png", replace: true }),
+    ).rejects.toThrow("image output file already exists");
+    expect(new Uint8Array(await readFile(inputPath))).toEqual(heic);
+    expect(await readFile(outputPath, "utf8")).toBe("other");
+    expect((await readdir(directory)).sort()).toEqual([
+      "photo.heic",
+      "photo.png",
+    ]);
   });
 
   test("rejects failed, malformed, and multiple outputs without source loss", async () => {

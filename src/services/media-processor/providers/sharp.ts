@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { rename, rm, stat } from "node:fs/promises";
-import { basename, dirname, extname, join, parse, resolve } from "node:path";
+import { rm, stat } from "node:fs/promises";
+import { extname, join, parse, resolve } from "node:path";
 import type { Sharp } from "sharp";
 
 import {
@@ -210,17 +209,13 @@ export class SharpProvider
     const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
 
     try {
-      if (destination.replaceSamePath) {
-        await replaceFileAtomically(options.inputPath, data, this.outputWriter);
-      } else {
-        await this.outputWriter(destination.outputPath, data, {
-          overwrite: options.overwrite === true,
-        });
-
-        if (destination.removeSourceAfterWrite) {
-          await rm(options.inputPath);
-        }
-      }
+      await this.outputWriter(destination.outputPath, data, {
+        overwrite: destination.replaceSamePath || options.overwrite === true,
+        modeFrom: destination.removeSourceAfterWrite
+          ? options.inputPath
+          : undefined,
+      });
+      if (destination.removeSourceAfterWrite) await rm(options.inputPath);
     } catch (error) {
       if (isFileExistsError(error)) {
         throw new Error(
@@ -475,22 +470,4 @@ function extensionForFormat(format: SharpImageFormat): string {
     : format === "tiff"
       ? ".tiff"
       : `.${format}`;
-}
-
-async function replaceFileAtomically(
-  inputPath: string,
-  data: Uint8Array,
-  outputWriter: typeof writeOutputFile,
-): Promise<void> {
-  const temporaryPath = join(
-    dirname(inputPath),
-    `.${basename(inputPath)}.${randomUUID()}.blip-tmp`,
-  );
-
-  try {
-    await outputWriter(temporaryPath, data);
-    await rename(temporaryPath, inputPath);
-  } finally {
-    await rm(temporaryPath, { force: true });
-  }
 }

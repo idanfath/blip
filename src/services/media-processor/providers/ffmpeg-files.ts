@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { Stats } from "node:fs";
-import { link, mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
-import { readPathMetadata } from "@src/shared/files/commit-staged-files.ts";
-import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
+import {
+  commitStagedFile,
+  isFileExistsError,
+  readPathMetadata,
+} from "@src/shared/files/commit-staged-files.ts";
 
 import type { MediaTransformResult, TransformDestination } from "../types.ts";
 
@@ -237,16 +240,8 @@ function extensionForFormat(format: MediaTransformResult["format"]): string {
 }
 
 async function ensureDestinationAvailable(outputPath: string): Promise<void> {
-  try {
-    await stat(outputPath);
-  } catch (error) {
-    if (isFileNotFoundError(error)) {
-      return;
-    }
-    throw error;
-  }
-
-  throw new Error(`media output file already exists: ${outputPath}`);
+  if (await readPathMetadata(outputPath))
+    throw new Error(`media output file already exists: ${outputPath}`);
 }
 
 export async function commitOutput(
@@ -255,12 +250,11 @@ export async function commitOutput(
   overwrite: boolean,
 ): Promise<void> {
   try {
-    if (prepared.replaceSamePath || overwrite) {
-      await rename(prepared.temporaryPath, prepared.outputPath);
-    } else {
-      await link(prepared.temporaryPath, prepared.outputPath);
-      await rm(prepared.temporaryPath);
-    }
+    await commitStagedFile(
+      prepared,
+      prepared.replaceSamePath || overwrite,
+      prepared.removeSourceAfterWrite ? inputPath : undefined,
+    );
 
     if (prepared.removeSourceAfterWrite) {
       await rm(inputPath);
@@ -273,12 +267,4 @@ export async function commitOutput(
     }
     throw error;
   }
-}
-
-function isFileNotFoundError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    (error as NodeJS.ErrnoException).code === "ENOENT"
-  );
 }

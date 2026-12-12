@@ -9,8 +9,8 @@ import {
   type ProviderRemoveImageBackgroundRequest,
   type RemoveImageBackgroundResult,
 } from "../types.ts";
+import { commitImageOutput } from "./image-files.ts";
 import {
-  commitBackgroundRemovalOutput,
   prepareBackgroundRemovalOutput,
   removeTemporaryBackgroundOutput,
   validatePngOutput,
@@ -47,16 +47,16 @@ export class RembgProvider implements ImageBackgroundRemover {
   ): Promise<RemoveImageBackgroundResult> {
     const model = validateModel(request.model);
     const prepared = await prepareBackgroundRemovalOutput(request);
-    const binary = this.resolveBinary();
-    const args = ["i"];
-
-    if (model) {
-      args.push("-m", model);
-    }
-
-    args.push(prepared.inputPath, prepared.temporaryPath);
-
     try {
+      const binary = this.resolveBinary();
+      const args = ["i"];
+
+      if (model) {
+        args.push("-m", model);
+      }
+
+      args.push(prepared.inputPath, prepared.temporaryPath);
+
       let result: ProcessResult;
 
       try {
@@ -78,7 +78,7 @@ export class RembgProvider implements ImageBackgroundRemover {
         prepared.temporaryPath,
         "rembg",
       );
-      await commitBackgroundRemovalOutput(prepared, request.overwrite === true);
+      await commitImageOutput(prepared, request.overwrite === true);
 
       return {
         provider: "rembg",

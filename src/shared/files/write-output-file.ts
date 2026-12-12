@@ -7,6 +7,7 @@ export { isFileExistsError } from "./commit-staged-files.ts";
 
 export type WriteOutputFileOptions = {
   overwrite?: boolean;
+  modeFrom?: string;
 };
 
 export async function writeOutputFile(
@@ -23,6 +24,7 @@ export async function writeOutputFile(
     await commitStagedFile(
       { temporaryPath, outputPath: path },
       options.overwrite === true,
+      options.modeFrom,
     );
   } finally {
     await rm(directory, { recursive: true, force: true });

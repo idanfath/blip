@@ -405,8 +405,10 @@ cleanup in a `finally` block. Services own extension, format and path rules.
 - Explicit overwrite uses a single rename. On filesystems with atomic rename,
   readers see the old or new file. A destination symlink itself is replaced
   and other hard links retain the old data. Regular-file replacements inherit
-  the destination's permission bits (`0777` mask). Ownership, ACLs, special
-  bits and extended attributes are not guaranteed to survive.
+  the destination's permission bits (`0777` mask). When a media replacement
+  changes the extension, the provider passes the input path as `modeFrom`
+  for exclusive publication and deletes the source only after success.
+  Ownership, ACLs, special bits and extended attributes may change.
 - Parser and audio split batches publish in order. Exclusive batches require
   hard links. Before overwriting an earlier output, Blip keeps a sibling
   backup until the last file commits. On failure, rollback checks the published
