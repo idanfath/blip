@@ -75,6 +75,8 @@ printf 'input\n' | blip script run analyze
   current environment and run locally with user permissions.
 - Do not invent custom runtimes, shell command strings, or dependency installs.
 
+## Download destinations
+
 For named aria2c downloads, choose an unused filename on a filesystem that
 supports hard links. For yt-dlp and Instaloader metadata-only downloads, use a
 different directory if the metadata JSON already exists.
