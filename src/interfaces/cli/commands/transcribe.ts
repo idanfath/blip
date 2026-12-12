@@ -14,10 +14,16 @@ import {
   type SpeechToTextProvider,
   type SpeechTranscriptionResult,
 } from "@src/services/speech-to-text/index.ts";
+import type { TranscribeRequest } from "@src/workflows/transcribe.ts";
 import { extname, resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
 import { readOptionValue } from "../option-value.ts";
+import {
+  readSpeechChoice,
+  requireOutputForOverwrite,
+  requireProviderForModel,
+} from "./speech-options.ts";
 
 export const transcriptionOutputFormats = ["text", "json"] as const;
 export type TranscriptionOutputFormat =
@@ -59,20 +65,13 @@ export async function runTranscribe(args: readonly string[]): Promise<number> {
     timestamps: parsed.timestamps,
     trimSilence: parsed.trimSilence,
   };
-  const result =
+  const request: TranscribeRequest =
     parsed.provider === "groq"
-      ? await blip.workflows.transcribe.run({
-          ...common,
-          provider: "groq",
-          model: parsed.model,
-        })
+      ? { ...common, provider: parsed.provider, model: parsed.model }
       : parsed.provider === "9router"
-        ? await blip.workflows.transcribe.run({
-            ...common,
-            provider: "9router",
-            model: parsed.model,
-          })
-        : await blip.workflows.transcribe.run(common);
+        ? { ...common, provider: parsed.provider, model: parsed.model }
+        : common;
+  const result = await blip.workflows.transcribe.run(request);
 
   const output = formatSpeechTranscriptionResult(result, parsed.format);
 
@@ -95,72 +94,24 @@ export function parseTranscribeCommand(
     throw new CliUsageError("transcription media path is required");
   }
 
-  let provider: SpeechToTextProvider | undefined;
-  let rawModel: string | undefined;
-  let language: string | undefined;
-  let timestamps: SpeechTimestampGranularity[] | undefined;
-  let trimSilence = false;
-  let format: TranscriptionOutputFormat = "text";
-  let outputPath: string | undefined;
-  let overwrite = false;
+  const {
+    provider,
+    rawModel,
+    language,
+    timestamps,
+    trimSilence,
+    format,
+    outputPath,
+    overwrite,
+  } = readTranscribeOptions(args);
 
-  for (let index = 1; index < args.length; index += 1) {
-    const option = args[index];
-
-    if (option === "--provider") {
-      provider = readProvider(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--model") {
-      rawModel = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--language") {
-      language = readOptionValue(args, ++index, option).trim();
-      continue;
-    }
-
-    if (option === "--timestamps") {
-      timestamps = readTimestamps(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--trim-silence") {
-      trimSilence = true;
-      continue;
-    }
-
-    if (option === "--format") {
-      format = readOutputFormat(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--out") {
-      outputPath = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--force") {
-      overwrite = true;
-      continue;
-    }
-
-    throw new CliUsageError(`unknown option: ${option}`);
-  }
-
-  if (rawModel !== undefined && provider === undefined) {
-    throw new CliUsageError("--model requires an explicit --provider");
-  }
+  requireProviderForModel(rawModel, provider);
 
   if (timestamps !== undefined && format !== "json") {
     throw new CliUsageError("--timestamps requires --format json");
   }
 
-  if (overwrite && outputPath === undefined) {
-    throw new CliUsageError("--force requires --out");
-  }
+  requireOutputForOverwrite(overwrite, outputPath);
 
   const common = {
     inputPath,
@@ -176,7 +127,14 @@ export function parseTranscribeCommand(
     return {
       ...common,
       provider,
-      model: rawModel === undefined ? undefined : readGroqModel(rawModel),
+      model:
+        rawModel === undefined
+          ? undefined
+          : readSpeechChoice(
+              rawModel,
+              groqSpeechToTextModels,
+              "Groq speech-to-text model",
+            ),
     };
   }
 
@@ -204,6 +162,68 @@ export function parseTranscribeCommand(
   }
 
   return { ...common, provider: undefined, model: undefined };
+}
+
+function readTranscribeOptions(args: readonly string[]) {
+  let provider: SpeechToTextProvider | undefined;
+  let rawModel: string | undefined;
+  let language: string | undefined;
+  let timestamps: SpeechTimestampGranularity[] | undefined;
+  let trimSilence = false;
+  let format: TranscriptionOutputFormat = "text";
+  let outputPath: string | undefined;
+  let overwrite = false;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+    switch (option) {
+      case "--provider":
+        provider = readSpeechChoice(
+          readOptionValue(args, ++index, option),
+          speechToTextProviders,
+          "speech-to-text provider",
+        );
+        break;
+      case "--model":
+        rawModel = readOptionValue(args, ++index, option);
+        break;
+      case "--language":
+        language = readOptionValue(args, ++index, option).trim();
+        break;
+      case "--timestamps":
+        timestamps = readTimestamps(readOptionValue(args, ++index, option));
+        break;
+      case "--trim-silence":
+        trimSilence = true;
+        break;
+      case "--format":
+        format = readSpeechChoice(
+          readOptionValue(args, ++index, option),
+          transcriptionOutputFormats,
+          "transcription output format",
+        );
+        break;
+      case "--out":
+        outputPath = readOptionValue(args, ++index, option);
+        break;
+      case "--force":
+        overwrite = true;
+        break;
+      default:
+        throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  return {
+    provider,
+    rawModel,
+    language,
+    timestamps,
+    trimSilence,
+    format,
+    outputPath,
+    overwrite,
+  };
 }
 
 export function formatSpeechTranscriptionResult(
@@ -250,22 +270,6 @@ export async function writeSpeechTranscriptionOutput(
   }
 }
 
-function readProvider(value: string): SpeechToTextProvider {
-  if (!(speechToTextProviders as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown speech-to-text provider: ${value}`);
-  }
-
-  return value as SpeechToTextProvider;
-}
-
-function readGroqModel(value: string): GroqSpeechToTextModel {
-  if (!(groqSpeechToTextModels as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown Groq speech-to-text model: ${value}`);
-  }
-
-  return value as GroqSpeechToTextModel;
-}
-
 function readNineRouterModel(value: string): string {
   try {
     return validateNineRouterSpeechToTextModel(value);
@@ -288,27 +292,12 @@ function readTimestamps(value: string): SpeechTimestampGranularity[] {
     throw new CliUsageError("--timestamps requires at least one value");
   }
 
-  const result: SpeechTimestampGranularity[] = [];
-
-  for (const item of values) {
-    if (!(speechTimestampGranularities as readonly string[]).includes(item)) {
-      throw new CliUsageError(`unknown timestamp granularity: ${item}`);
-    }
-
-    const value = item as SpeechTimestampGranularity;
-
-    if (!result.includes(value)) {
-      result.push(value);
-    }
-  }
-
-  return result;
-}
-
-function readOutputFormat(value: string): TranscriptionOutputFormat {
-  if (!(transcriptionOutputFormats as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown transcription output format: ${value}`);
-  }
-
-  return value as TranscriptionOutputFormat;
+  const granularities = values.map((item) =>
+    readSpeechChoice(
+      item,
+      speechTimestampGranularities,
+      "timestamp granularity",
+    ),
+  );
+  return [...new Set(granularities)];
 }

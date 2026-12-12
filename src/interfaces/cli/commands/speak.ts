@@ -16,6 +16,11 @@ import {
 
 import { CliUsageError } from "../errors.ts";
 import { readOptionValue } from "../option-value.ts";
+import {
+  readSpeechChoice,
+  requireOutputForOverwrite,
+  requireProviderForModel,
+} from "./speech-options.ts";
 
 export type ParsedSpeakSynthesisCommand = {
   operation: "synthesize";
@@ -78,20 +83,9 @@ export async function runSpeak(args: readonly string[]): Promise<number> {
     outputPath,
     overwrite: parsed.overwrite,
   };
-  const request: TextToSpeechRequest =
-    parsed.provider === "deepgram"
-      ? {
-          ...common,
-          provider: "deepgram",
-          model: parsed.model,
-        }
-      : parsed.provider === "9router"
-        ? {
-            ...common,
-            provider: "9router",
-            model: parsed.model,
-          }
-        : common;
+  const request: TextToSpeechRequest = parsed.provider
+    ? { ...common, provider: parsed.provider, model: parsed.model }
+    : common;
 
   if (parsed.play) {
     const result = await blip.workflows.speakAndPlay.run(request);
@@ -112,92 +106,23 @@ export async function runSpeak(args: readonly string[]): Promise<number> {
 }
 
 export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
-  let text: string | undefined;
-  let startIndex = 0;
+  const first = args[0];
+  const text = first && !first.startsWith("--") ? first : undefined;
 
-  if (args[0] && !args[0].startsWith("--")) {
-    text = args[0];
-    startIndex = 1;
-  }
-
-  let provider: TextToSpeechProvider | undefined;
-  let rawModel: string | undefined;
-  let format: TextToSpeechFormat | undefined;
-  let speed: number | undefined;
-  let outputPath: string | undefined;
-  let route: string | undefined;
-  let language: string | undefined;
-  let overwrite = false;
-  let play = false;
-  let listModels = false;
-  let fresh = false;
-  let json = false;
-
-  for (let index = startIndex; index < args.length; index += 1) {
-    const option = args[index];
-
-    if (option === "--provider") {
-      provider = readProvider(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--model") {
-      rawModel = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--format") {
-      format = readFormat(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--speed") {
-      speed = readSpeed(readOptionValue(args, ++index, option));
-      continue;
-    }
-
-    if (option === "--out") {
-      outputPath = readOptionValue(args, ++index, option);
-      continue;
-    }
-
-    if (option === "--route") {
-      route = readOptionValue(args, ++index, option).trim();
-      continue;
-    }
-
-    if (option === "--language") {
-      language = readOptionValue(args, ++index, option).trim();
-      continue;
-    }
-
-    if (option === "--force") {
-      overwrite = true;
-      continue;
-    }
-
-    if (option === "--play") {
-      play = true;
-      continue;
-    }
-
-    if (option === "--list-models") {
-      listModels = true;
-      continue;
-    }
-
-    if (option === "--fresh") {
-      fresh = true;
-      continue;
-    }
-
-    if (option === "--json") {
-      json = true;
-      continue;
-    }
-
-    throw new CliUsageError(`unknown option: ${option}`);
-  }
+  const {
+    provider,
+    rawModel,
+    format,
+    speed,
+    outputPath,
+    route,
+    language,
+    overwrite,
+    play,
+    listModels,
+    fresh,
+    json,
+  } = readSpeakOptions(args, text === undefined ? 0 : 1);
 
   if (listModels) {
     if (text !== undefined) {
@@ -245,9 +170,7 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
     );
   }
 
-  if (rawModel !== undefined && provider === undefined) {
-    throw new CliUsageError("--model requires an explicit --provider");
-  }
+  requireProviderForModel(rawModel, provider);
 
   if (provider === "9router" && speed !== undefined) {
     throw new CliUsageError(
@@ -259,9 +182,7 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
     throw new CliUsageError("9Router text-to-speech supports only MP3 output");
   }
 
-  if (overwrite && outputPath === undefined) {
-    throw new CliUsageError("--force requires --out");
-  }
+  requireOutputForOverwrite(overwrite, outputPath);
 
   const outputFormat = outputPath
     ? readOutputPathFormat(outputPath)
@@ -290,6 +211,88 @@ export function parseSpeakCommand(args: readonly string[]): ParsedSpeakCommand {
     outputPath,
     overwrite,
     play,
+  };
+}
+
+function readSpeakOptions(args: readonly string[], startIndex: number) {
+  let provider: TextToSpeechProvider | undefined;
+  let rawModel: string | undefined;
+  let format: TextToSpeechFormat | undefined;
+  let speed: number | undefined;
+  let outputPath: string | undefined;
+  let route: string | undefined;
+  let language: string | undefined;
+  let overwrite = false;
+  let play = false;
+  let listModels = false;
+  let fresh = false;
+  let json = false;
+
+  for (let index = startIndex; index < args.length; index += 1) {
+    const option = args[index];
+    switch (option) {
+      case "--provider":
+        provider = readSpeechChoice(
+          readOptionValue(args, ++index, option),
+          textToSpeechProviders,
+          "text-to-speech provider",
+        );
+        break;
+      case "--model":
+        rawModel = readOptionValue(args, ++index, option);
+        break;
+      case "--format":
+        format = readSpeechChoice(
+          readOptionValue(args, ++index, option),
+          textToSpeechFormats,
+          "text-to-speech format",
+        );
+        break;
+      case "--speed":
+        speed = readSpeed(readOptionValue(args, ++index, option));
+        break;
+      case "--out":
+        outputPath = readOptionValue(args, ++index, option);
+        break;
+      case "--route":
+        route = readOptionValue(args, ++index, option).trim();
+        break;
+      case "--language":
+        language = readOptionValue(args, ++index, option).trim();
+        break;
+      case "--force":
+        overwrite = true;
+        break;
+      case "--play":
+        play = true;
+        break;
+      case "--list-models":
+        listModels = true;
+        break;
+      case "--fresh":
+        fresh = true;
+        break;
+      case "--json":
+        json = true;
+        break;
+      default:
+        throw new CliUsageError(`unknown option: ${option}`);
+    }
+  }
+
+  return {
+    provider,
+    rawModel,
+    format,
+    speed,
+    outputPath,
+    route,
+    language,
+    overwrite,
+    play,
+    listModels,
+    fresh,
+    json,
   };
 }
 
@@ -471,14 +474,6 @@ function formatLanguages(
   return names.length > 0 ? names.join(", ") : codes.join(", ");
 }
 
-function readProvider(value: string): TextToSpeechProvider {
-  if (!(textToSpeechProviders as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown text-to-speech provider: ${value}`);
-  }
-
-  return value as TextToSpeechProvider;
-}
-
 function readModel(value: string, provider: TextToSpeechProvider): string {
   try {
     return provider === "deepgram"
@@ -491,14 +486,6 @@ function readModel(value: string, provider: TextToSpeechProvider): string {
         : `invalid ${provider} text-to-speech model`,
     );
   }
-}
-
-function readFormat(value: string): TextToSpeechFormat {
-  if (!(textToSpeechFormats as readonly string[]).includes(value)) {
-    throw new CliUsageError(`unknown text-to-speech format: ${value}`);
-  }
-
-  return value as TextToSpeechFormat;
 }
 
 function readOutputPathFormat(value: string): TextToSpeechFormat {

@@ -123,6 +123,18 @@ describe("parseSpeakCommand", () => {
     });
   });
 
+  test("validates each format and uses the last valid repeated option", () => {
+    expect(
+      parseSpeakCommand(["hello", "--format", "wav", "--format", "mp3"]),
+    ).toHaveProperty("format", "mp3");
+    expect(() =>
+      parseSpeakCommand(["hello", "--format", "invalid", "--format", "mp3"]),
+    ).toThrow("unknown text-to-speech format: invalid");
+    expect(() => parseSpeakCommand(["hello", "--out", "--force"])).toThrow(
+      "--out requires a value",
+    );
+  });
+
   test("rejects ambiguous and incompatible options", () => {
     expect(() =>
       parseSpeakCommand(["hello", "--model", "aura-2-thalia-en"]),

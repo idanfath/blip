@@ -174,6 +174,28 @@ describe("parseTranscribeCommand", () => {
       ]),
     ).toThrow("9router deepgram speech-to-text does not support timestamps");
   });
+
+  test("keeps model, timestamp, and overwrite error precedence", () => {
+    const options = ["recording.wav", "--timestamps", "word", "--force"];
+
+    expect(() =>
+      parseTranscribeCommand([...options, "--model", "invalid"]),
+    ).toThrow("--model requires an explicit --provider");
+    expect(() => parseTranscribeCommand(options)).toThrow(
+      "--timestamps requires --format json",
+    );
+    expect(() =>
+      parseTranscribeCommand([
+        ...options,
+        "--format",
+        "json",
+        "--provider",
+        "groq",
+        "--model",
+        "invalid",
+      ]),
+    ).toThrow("--force requires --out");
+  });
 });
 
 describe("formatSpeechTranscriptionResult", () => {
