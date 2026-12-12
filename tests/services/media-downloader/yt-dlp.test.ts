@@ -174,6 +174,23 @@ describe("YtDlpProvider", () => {
     });
   });
 
+  test("preserves existing metadata files", async () => {
+    const outputDir = await createTemporaryDirectory("blip-yt-dlp-save-");
+    const path = join(outputDir, "video.json");
+    await Bun.write(path, "original");
+    const provider = createProvider(outputDir, async () =>
+      successfulResult(JSON.stringify({ id: "video" })),
+    );
+
+    await expect(
+      provider.getMetadata({
+        url: "https://www.youtube.com/watch?v=video",
+        outputDir,
+      }),
+    ).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await Bun.file(path).text()).toBe("original");
+  });
+
   test("retrieves bounded comments and filters selected fields", async () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-comments-");
     let args: readonly string[] = [];

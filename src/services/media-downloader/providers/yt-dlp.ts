@@ -1,6 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
 
+import { writeOutputFile } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
 import type {
   ProcessResult,
@@ -182,15 +183,13 @@ export class YtDlpProvider {
 
     if (request.outputDir !== undefined) {
       const outputDir = validateOutputDir(request.outputDir);
-      await mkdir(outputDir, { recursive: true });
       const outputPath = join(
         outputDir,
         `${metadataFileStem(rawMetadata.id, "yt-dlp-metadata")}.json`,
       );
-      await writeFile(
+      await writeOutputFile(
         outputPath,
         `${JSON.stringify(metadata, null, 2)}\n`,
-        "utf8",
       );
       result.outputPath = outputPath;
     }

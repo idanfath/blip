@@ -1,3 +1,5 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { describe, expect, test } from "bun:test";
@@ -229,6 +231,26 @@ describe("InstaloaderProvider", () => {
     });
   });
 
+  test("preserves existing metadata files", async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), "blip-instaloader-save-"));
+    try {
+      const path = join(outputDir, "ABC123.json");
+      await Bun.write(path, "original");
+      const provider = createProvider({
+        listDirectory: async () => ["ABC123.json"],
+      });
+      await expect(
+        provider.getMetadata({
+          url: "https://www.instagram.com/p/ABC123/",
+          outputDir,
+        }),
+      ).rejects.toMatchObject({ code: "EEXIST" });
+      expect(await Bun.file(path).text()).toBe("original");
+    } finally {
+      await rm(outputDir, { recursive: true, force: true });
+    }
+  });
+
   test("rejects metadata fields without metadata output", async () => {
     const provider = createProvider();
 
@@ -370,7 +392,7 @@ function createProvider(
     listDirectory: overrides.listDirectory ?? (async () => []),
     makeTemporaryDirectory: async () => "/tmp/blip-instaloader-test",
     readTextFile: overrides.readTextFile ?? (async () => metadataJson),
-    writeTextFile: overrides.writeTextFile ?? (async () => {}),
+    writeTextFile: overrides.writeTextFile,
     removeDirectory: overrides.removeDirectory ?? (async () => {}),
     runProcess: overrides.runProcess ?? (async () => successfulResult()),
   });

@@ -42,6 +42,8 @@ blip download "https://www.youtube.com/watch?v=VIDEO_ID" --provider yt-dlp --met
 
 - `--with-metadata` writes complete metadata beside the media.
 - `--metadata-only` prints JSON, or saves it when `--dir` is supplied.
+  yt-dlp and Instaloader fail if the target JSON file already exists. Choose
+  another directory to keep both copies.
 - `--meta` filters the fields of `--metadata-only` output for yt-dlp and
   Instaloader. Without it, large collections such as `formats`, `comments`, and
   `media` are excluded.

@@ -1,14 +1,8 @@
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 
+import { writeOutputFile } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
 import type {
   ProcessResult,
@@ -91,11 +85,7 @@ export class InstaloaderProvider {
       readTextFile:
         dependencies.readTextFile ??
         ((path) => readFile(path, { encoding: "utf8" })),
-      writeTextFile:
-        dependencies.writeTextFile ??
-        (async (path, contents) => {
-          await writeFile(path, contents, { encoding: "utf8" });
-        }),
+      writeTextFile: dependencies.writeTextFile ?? writeOutputFile,
       makeTemporaryDirectory:
         dependencies.makeTemporaryDirectory ?? ((prefix) => mkdtemp(prefix)),
       removeDirectory:
