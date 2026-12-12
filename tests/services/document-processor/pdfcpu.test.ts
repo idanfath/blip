@@ -121,6 +121,9 @@ describe("PdfcpuProvider", () => {
     const input = await writePdf(directory, "report.pdf");
     const calls: string[][] = [];
     const provider = createProvider(async (command, args) => {
+      if (args.includes("info")) {
+        return processResult(command, args, { stdout: infoJson(["old"]) });
+      }
       calls.push([...args]);
       return processResult(command, args);
     });
@@ -161,6 +164,26 @@ describe("PdfcpuProvider", () => {
       expect.arrayContaining(["properties", "remove", "dept"]),
     );
     expect(calls[5]).toEqual(expect.arrayContaining(["keywords", "remove"]));
+  });
+
+  test("skips keyword removal when the PDF has no keywords", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const calls: string[][] = [];
+    const provider = createProvider(async (command, args) => {
+      if (args.includes("info")) {
+        return processResult(command, args, { stdout: infoJson([]) });
+      }
+      calls.push([...args]);
+      return processResult(command, args);
+    });
+
+    await provider.setMetadata({ inputPath: input, keywords: ["finance"] });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual(
+      expect.arrayContaining(["keywords", "add", "finance"]),
+    );
   });
 
   test("extracts, removes, and reorders selected pages", async () => {
@@ -347,6 +370,25 @@ async function writeImage(directory: string, name: string): Promise<string> {
   const path = join(directory, name);
   await Bun.write(path, "image");
   return path;
+}
+
+function infoJson(keywords: string[]): string {
+  return JSON.stringify({
+    infos: [
+      {
+        version: "1.7",
+        pageCount: 1,
+        pageSizes: [{ width: 612, height: 792 }],
+        encrypted: false,
+        linearized: false,
+        bookmarks: false,
+        form: false,
+        signatures: false,
+        keywords,
+        properties: {},
+      },
+    ],
+  });
 }
 
 function processResult(

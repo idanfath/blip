@@ -151,10 +151,14 @@ export class PdfcpuProvider {
       }
 
       if (update.keywords !== undefined) {
-        await this.execute(
-          [...globalArgs, "keywords", "remove", prepared.temporaryPath],
-          "pdfcpu metadata keywords",
-        );
+        // pdfcpu exits 1 when removing keywords from a PDF that has none
+        const current = await this.inspect({ inputPath: input.path });
+        if (current.keywords.length > 0) {
+          await this.execute(
+            [...globalArgs, "keywords", "remove", prepared.temporaryPath],
+            "pdfcpu metadata keywords",
+          );
+        }
 
         if (update.keywords.length > 0) {
           await this.execute(
