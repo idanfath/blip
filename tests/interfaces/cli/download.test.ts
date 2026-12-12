@@ -4,6 +4,120 @@ import { parseDownloadCommand } from "@src/interfaces/cli/commands/download.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
 describe("parseDownloadCommand", () => {
+  test("uses the last provider and metadata fields, preserving field order", () => {
+    const url = "https://www.youtube.com/watch?v=video";
+    expect(
+      parseDownloadCommand([
+        url,
+        "--provider",
+        "instaloader",
+        "--meta",
+        "shortcode",
+        "--meta",
+        " comments,title, comments, ,id ",
+        "--comment-limit",
+        "3",
+        "--comments",
+        "--metadata-only",
+        "--provider",
+        "yt-dlp",
+      ]),
+    ).toStrictEqual({
+      action: "metadata",
+      provider: "yt-dlp",
+      request: {
+        url,
+        outputDir: undefined,
+        metadataFields: ["comments", "title", "id"],
+        includeComments: true,
+        commentLimit: 3,
+        cookiesFile: undefined,
+      },
+    });
+  });
+
+  test("keeps both item filters on supported downloads", () => {
+    for (const provider of ["auto", "instaloader", "btch", "tikwm"]) {
+      const command = parseDownloadCommand([
+        "https://example.com/post",
+        "--exclude-items",
+        "2",
+        "--items",
+        "1-4",
+        "--provider",
+        provider,
+      ]);
+      expect(command).toMatchObject({
+        action: "download",
+        request: {
+          provider,
+          itemSelection: [{ start: 1, end: 4 }],
+          itemExclusion: [{ start: 2, end: 2 }],
+        },
+      });
+    }
+  });
+
+  test.each([
+    [
+      "auto",
+      ["--out", "a"],
+      "provider-specific options require an explicit provider",
+    ],
+    [
+      "aria2c",
+      ["--with-metadata"],
+      "metadata and provider options are not supported by aria2c",
+    ],
+    [
+      "yt-dlp",
+      ["--comment-limit", "2", "--music"],
+      "--comment-limit requires --comments",
+    ],
+    [
+      "yt-dlp",
+      ["--metadata-only", "--meta", "media", "--resolution", "720"],
+      "unknown yt-dlp metadata field: media",
+    ],
+    [
+      "yt-dlp",
+      ["--metadata-only", "--template", "a"],
+      "--metadata-only does not accept --template or --resolution",
+    ],
+    [
+      "instaloader",
+      ["--with-metadata", "--meta", "formats"],
+      "unknown Instaloader metadata field: formats",
+    ],
+    [
+      "btch",
+      ["--music", "--cookies-file", "a"],
+      "yt-dlp options require --provider yt-dlp",
+    ],
+    [
+      "btch",
+      ["--with-metadata", "--meta", "title", "--music"],
+      "TikWM options require --provider tikwm",
+    ],
+    [
+      "tikwm",
+      ["--username", "person", "--session-file", "a"],
+      "--username and --session-file require --provider instaloader",
+    ],
+  ] as const)(
+    "reports the first incompatible option for %s %j",
+    (provider, options, message) => {
+      expect(() =>
+        parseDownloadCommand([
+          "https://example.com/post",
+          "--provider",
+          provider,
+          ...options,
+        ]),
+      ).toThrow(new CliUsageError(message));
+    },
+  );
+
   test("rejects a missing directory before a metadata-only flag", () => {
     expect(() =>
       parseDownloadCommand([
