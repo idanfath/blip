@@ -30,6 +30,21 @@ function unavailableProvider() {
 }
 
 describe("SearchService", () => {
+  test("ignores whitespace-only keys for automatic and explicit selection", async () => {
+    const blank = {
+      ...unavailableProvider(),
+      config: { apiKey: " \t ", timeoutMs: 1_000 },
+    };
+    const service = new SearchService(blank, blank, blank);
+
+    await expect(service.search({ query: "hello" })).rejects.toThrow(
+      "no search providers are configured",
+    );
+    await expect(
+      service.search({ query: "hello", provider: "exa" }),
+    ).rejects.toThrow("search provider is not configured: exa");
+  });
+
   test("caches canonical search inputs and refreshes explicitly", async () => {
     let calls = 0;
     const entries = new Map<string, unknown>();

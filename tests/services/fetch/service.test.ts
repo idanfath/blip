@@ -21,6 +21,25 @@ const unusedTavily = {
 };
 
 describe("FetchService", () => {
+  test("ignores whitespace-only keys for fetch, crawl, and map", async () => {
+    const blank = {
+      ...unusedTavily,
+      config: { apiKey: " \t ", timeoutMs: 30_000 },
+    };
+    const service = new FetchService(blank, blank);
+    const url = "https://example.com/";
+
+    await expect(service.fetch({ url })).rejects.toThrow(
+      "no fetch providers are configured",
+    );
+    await expect(service.crawl({ url, provider: "exa" })).rejects.toThrow(
+      "fetch provider is not configured: exa",
+    );
+    await expect(service.map({ url })).rejects.toThrow(
+      "no map providers are configured",
+    );
+  });
+
   test("caches full fetch results before truncation and refreshes explicitly", async () => {
     const entries = new Map<string, unknown>();
     const ttls: number[] = [];

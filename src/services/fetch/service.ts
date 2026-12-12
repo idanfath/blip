@@ -168,7 +168,7 @@ export class FetchService {
     );
     const provider = selectMapProvider(
       request.provider,
-      Boolean(this.tavily.config.apiKey),
+      Boolean(this.tavily.config.apiKey?.trim()),
     );
     const validated = validateMapRequest({
       url: request.url,
@@ -202,8 +202,8 @@ export class FetchService {
     return selectFetchProvider(
       requested,
       this.defaultProvider,
-      Boolean(this.exa.config.apiKey),
-      Boolean(this.tavily.config.apiKey),
+      Boolean(this.exa.config.apiKey?.trim()),
+      Boolean(this.tavily.config.apiKey?.trim()),
     );
   }
 

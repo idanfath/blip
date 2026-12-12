@@ -62,9 +62,9 @@ export class SearchService {
     const provider = selectSearchProvider(
       request.provider,
       this.defaultProvider,
-      Boolean(this.serper.config.apiKey),
-      Boolean(this.tavily.config.apiKey),
-      Boolean(this.exa.config.apiKey),
+      Boolean(this.serper.config.apiKey?.trim()),
+      Boolean(this.tavily.config.apiKey?.trim()),
+      Boolean(this.exa.config.apiKey?.trim()),
     );
     validateProviderOptions(request, provider);
 
