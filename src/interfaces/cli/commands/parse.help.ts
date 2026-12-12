@@ -80,6 +80,7 @@ export const parseHelp: CliCommandSpec = {
       description: "Save embedded raster images to a directory",
       notes: [
         "Requires --out and Markdown or JSON output",
+        "Use a directory separate from the output file",
         "LlamaParse requires a non-fast tier",
       ],
     },

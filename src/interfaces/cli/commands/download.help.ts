@@ -20,7 +20,8 @@ const aria2cHelp: CliCommandSpec = {
     {
       flags: ["--out"],
       valueName: "file-name",
-      description: "Use a literal output filename",
+      description: "Use an unused output filename",
+      notes: ["The destination filesystem must support hard links"],
     },
   ],
 };
@@ -56,6 +57,7 @@ const ytDlpHelp: CliCommandSpec = {
     {
       flags: ["--metadata-only"],
       description: "Extract metadata without downloading media",
+      notes: ["With --dir, an existing metadata JSON file stops the operation"],
     },
     {
       flags: ["--meta"],
@@ -220,6 +222,7 @@ const instaloaderHelp: CliCommandSpec = {
     {
       flags: ["--metadata-only"],
       description: "Extract metadata without downloading media",
+      notes: ["With --dir, an existing metadata JSON file stops the operation"],
     },
     {
       flags: ["--meta"],
@@ -287,7 +290,7 @@ export const downloadHelp: CliCommandSpec = {
     {
       flags: ["--out"],
       valueName: "file-name",
-      description: "Set an aria2c literal filename",
+      description: "Set an unused aria2c filename",
       notes: ["Requires --provider aria2c"],
     },
     {

@@ -129,7 +129,8 @@ or JSON. JSON contains image metadata and local paths, not image bytes.
 Use a separate image directory. Blip stages the document and images before
 publishing them. If publishing fails, Blip removes newly published files and
 attempts to restore overwritten files. Unrelated files in an existing image
-directory are preserved.
+directory are preserved. Publishing without `--force` requires a filesystem
+that supports hard links.
 
 Screenshots, layout crops, word-level grounding, form enrichment, and table XLSX
 files are not exposed.

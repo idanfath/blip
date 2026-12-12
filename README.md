@@ -58,6 +58,9 @@ blip --help
 blip help video compress
 ```
 
+Supply a value after each option that takes one. If a filename starts with
+`--`, prefix it with `./` so Blip reads it as a path.
+
 To run from source without installing, use `bun run blip` in place of `blip`. To
 uninstall, run `blip uninstall`. Your configuration, data, and generated files
 are kept.

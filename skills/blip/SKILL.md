@@ -20,6 +20,8 @@ TypeScript library or codebase to modify.
 Use `blip help <command> <operation>` for nested commands, such as
 `blip help video convert` or `blip help news headlines`.
 
+Prefix filenames starting with `--` with `./` when passing them as option values.
+
 ## Capability routing
 
 | User goal | Command |
@@ -72,6 +74,10 @@ printf 'input\n' | blip script run analyze
 - Never place credentials in script metadata or arguments. Scripts inherit the
   current environment and run locally with user permissions.
 - Do not invent custom runtimes, shell command strings, or dependency installs.
+
+For named aria2c downloads, choose an unused filename on a filesystem that
+supports hard links. For yt-dlp and Instaloader metadata-only downloads, use a
+different directory if the metadata JSON already exists.
 
 ## TikTok downloads
 
