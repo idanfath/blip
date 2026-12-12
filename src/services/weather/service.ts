@@ -1,4 +1,7 @@
-import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import {
+  readThroughCache,
+  type ResultCache,
+} from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -47,8 +50,6 @@ type OutputWriter = (
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
 
-type ResultCache = Pick<SqliteCache, "get" | "set">;
-
 type WeatherServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -92,7 +93,9 @@ export class WeatherService {
       units: request.units,
       signal: request.signal,
     });
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       WEATHER_CURRENT_CACHE_NAMESPACE,
       createWeatherCacheKey(provider, providerRequest),
       request.fresh,
@@ -116,7 +119,9 @@ export class WeatherService {
       hours: request.hours,
       signal: request.signal,
     });
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       WEATHER_HOURLY_CACHE_NAMESPACE,
       createWeatherCacheKey(provider, providerRequest),
       request.fresh,
@@ -140,7 +145,9 @@ export class WeatherService {
       days: request.days,
       signal: request.signal,
     });
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       WEATHER_FORECAST_CACHE_NAMESPACE,
       createWeatherCacheKey(provider, providerRequest),
       request.fresh,
@@ -151,25 +158,6 @@ export class WeatherService {
 
   private capability(provider: WeatherProvider): WeatherCapability {
     return provider === "open-meteo" ? this.openMeteo : this.weatherApi;
-  }
-
-  private async readThroughCache<T extends WeatherResult>(
-    namespace: string,
-    key: string,
-    fresh: boolean | undefined,
-    load: () => Promise<T>,
-  ): Promise<T> {
-    if (!fresh) {
-      const cached = this.cache?.get<T>(namespace, key);
-
-      if (cached !== undefined) {
-        return cached;
-      }
-    }
-
-    const result = await load();
-    this.cache?.set(namespace, key, result, this.cacheTtlMs);
-    return result;
   }
 
   private async finish<T extends WeatherResult>(

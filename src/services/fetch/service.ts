@@ -1,4 +1,7 @@
-import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import {
+  readThroughCache,
+  type ResultCache,
+} from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -46,8 +49,6 @@ type OutputWriter = (
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
 
-type ResultCache = Pick<SqliteCache, "get" | "set">;
-
 type FetchServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -92,7 +93,9 @@ export class FetchService {
       url: request.url,
       signal: request.signal,
     });
-    const fullResult = await this.readThroughCache(
+    const fullResult = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       FETCH_CACHE_NAMESPACE,
       createCacheKey(provider, validated.url),
       request.fresh,
@@ -134,7 +137,9 @@ export class FetchService {
       targets: request.targets,
       signal: request.signal,
     });
-    const fullResult = await this.readThroughCache(
+    const fullResult = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       CRAWL_CACHE_NAMESPACE,
       createCacheKey(
         provider,
@@ -177,7 +182,9 @@ export class FetchService {
       limit: request.limit ?? defaultMapLimit,
       signal: request.signal,
     });
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       MAP_CACHE_NAMESPACE,
       createCacheKey(provider, validated.url, validated.limit),
       request.fresh,
@@ -196,25 +203,6 @@ export class FetchService {
     );
 
     return { ...result, outputPath };
-  }
-
-  private async readThroughCache<T>(
-    namespace: string,
-    key: string,
-    fresh: boolean | undefined,
-    load: () => Promise<T>,
-  ): Promise<T> {
-    if (!fresh) {
-      const cached = this.cache?.get<T>(namespace, key);
-
-      if (cached !== undefined) {
-        return cached;
-      }
-    }
-
-    const result = await load();
-    this.cache?.set(namespace, key, result, this.cacheTtlMs);
-    return result;
   }
 
   private selectProvider(requested: FetchProvider | undefined): FetchProvider {

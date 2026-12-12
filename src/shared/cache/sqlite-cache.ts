@@ -181,3 +181,22 @@ function serialize(value: unknown): string {
     });
   }
 }
+
+export type ResultCache = Pick<SqliteCache, "get" | "set">;
+
+export async function readThroughCache<T>(
+  cache: ResultCache | undefined,
+  ttlMs: number,
+  namespace: string,
+  key: string,
+  fresh: boolean | undefined,
+  load: () => Promise<T>,
+): Promise<T> {
+  if (!fresh) {
+    const cached = cache?.get<T>(namespace, key);
+    if (cached !== undefined) return cached;
+  }
+  const result = await load();
+  cache?.set(namespace, key, result, ttlMs);
+  return result;
+}

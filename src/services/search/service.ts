@@ -1,4 +1,7 @@
-import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import {
+  readThroughCache,
+  type ResultCache,
+} from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -14,7 +17,6 @@ import type {
   SearchOperationResult,
   SearchProvider,
   SearchRequest,
-  SearchResult,
 } from "./types.ts";
 import {
   validateExaSearchOptions,
@@ -31,8 +33,6 @@ type OutputWriter = (
   contents: string | Uint8Array,
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
-
-type ResultCache = Pick<SqliteCache, "get" | "set">;
 
 type SearchServiceOptions = {
   cache?: ResultCache;
@@ -90,11 +90,17 @@ export class SearchService {
         : undefined;
     const capability = this[provider] as SearchCapability;
     const key = createSearchCacheKey(provider, validated, exaOptions);
-    const result = await this.readThroughCache(key, request.fresh, () =>
-      capability.search({
-        ...validated,
-        ...(exaOptions ?? {}),
-      }),
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
+      SEARCH_CACHE_NAMESPACE,
+      key,
+      request.fresh,
+      () =>
+        capability.search({
+          ...validated,
+          ...(exaOptions ?? {}),
+        }),
     );
 
     if (outputPath === undefined) {
@@ -119,24 +125,6 @@ export class SearchService {
       ...result,
       outputPath,
     };
-  }
-
-  private async readThroughCache(
-    key: string,
-    fresh: boolean | undefined,
-    load: () => Promise<SearchResult>,
-  ): Promise<SearchResult> {
-    if (!fresh) {
-      const cached = this.cache?.get<SearchResult>(SEARCH_CACHE_NAMESPACE, key);
-
-      if (cached !== undefined) {
-        return cached;
-      }
-    }
-
-    const result = await load();
-    this.cache?.set(SEARCH_CACHE_NAMESPACE, key, result, this.cacheTtlMs);
-    return result;
   }
 }
 

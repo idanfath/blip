@@ -1,4 +1,7 @@
-import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import {
+  readThroughCache,
+  type ResultCache,
+} from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
@@ -39,8 +42,6 @@ type OutputWriter = (
   contents: string | Uint8Array,
   options?: WriteOutputFileOptions,
 ) => Promise<void>;
-
-type ResultCache = Pick<SqliteCache, "get" | "set">;
 
 type NewsServiceOptions = {
   cache?: ResultCache;
@@ -101,7 +102,9 @@ export class NewsService {
       validated.searchFields ?? null,
       validated.sortBy ?? null,
     ]);
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       NEWS_SEARCH_CACHE_NAMESPACE,
       key,
       request.fresh,
@@ -140,7 +143,9 @@ export class NewsService {
       validated.language ?? null,
       validated.country ?? null,
     ]);
-    const result = await this.readThroughCache(
+    const result = await readThroughCache(
+      this.cache,
+      this.cacheTtlMs,
       NEWS_HEADLINES_CACHE_NAMESPACE,
       key,
       request.fresh,
@@ -151,25 +156,6 @@ export class NewsService {
     );
 
     return await this.finish(result, outputPath, request.overwrite === true);
-  }
-
-  private async readThroughCache<T extends NewsResult>(
-    namespace: string,
-    key: string,
-    fresh: boolean | undefined,
-    load: () => Promise<T>,
-  ): Promise<T> {
-    if (!fresh) {
-      const cached = this.cache?.get<T>(namespace, key);
-
-      if (cached !== undefined) {
-        return cached;
-      }
-    }
-
-    const result = await load();
-    this.cache?.set(namespace, key, result, this.cacheTtlMs);
-    return result;
   }
 
   private capability(provider: NewsProvider): NewsCapability {
