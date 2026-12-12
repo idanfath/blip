@@ -127,8 +127,9 @@ image references relative to the output file. It requires `--out` with Markdown
 or JSON. JSON contains image metadata and local paths, not image bytes.
 
 Use a separate image directory. Blip stages the document and images before
-publishing them. If publishing fails, Blip removes newly published files and
-attempts to restore overwritten files. Unrelated files in an existing image
+publishing them. If publishing fails, Blip attempts to remove newly published
+files and restore overwritten files. If rollback is incomplete, check for
+`.*.blip-backup` files beside the outputs. Unrelated files in an existing image
 directory are preserved. Publishing without `--force` requires a filesystem
 that supports hard links.
 

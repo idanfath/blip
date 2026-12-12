@@ -393,9 +393,30 @@ provider.
 
 ### Files
 
-Shared output helpers create parent directories and preserve existing files
-unless overwrite is explicit. Services retain their own extension, format,
-and path semantics.
+`writeOutputFile` creates parent directories and stages bytes in a private
+directory beside the destination. Providers can pass a completed regular file
+on the destination filesystem to `commitStagedFile`. The caller owns staging
+cleanup in a `finally` block. Services own extension, format and path rules.
+
+- By default, a hard link publishes the complete file or fails on collision,
+  including a dangling symlink. For single files, if linking is unsupported
+  or disallowed, an exclusive copy still prevents clobbering but readers may
+  see an incomplete copy. Never retry a collision with overwrite enabled.
+- Explicit overwrite uses a single rename. On filesystems with atomic rename,
+  readers see the old or new file. A destination symlink itself is replaced
+  and other hard links retain the old data. Regular-file replacements inherit
+  the destination's permission bits (`0777` mask). Ownership, ACLs, special
+  bits and extended attributes are not guaranteed to survive.
+- Parser and audio split batches publish in order. Exclusive batches require
+  hard links. Before overwriting an earlier output, Blip keeps a sibling
+  backup until the last file commits. On failure, rollback checks the published
+  file's device and inode before removing it or restoring the backup. An
+  incomplete rollback can leave `.*.blip-backup` files for recovery.
+
+Batch rollback is best effort. These helpers assume trusted parent directories,
+do not lock paths against concurrent changes and do not provide crash durability.
+Cleanup can fail after publication. Downloads streamed directly by a provider
+and whole-directory moves have separate publication rules.
 
 ### File input cardinality
 

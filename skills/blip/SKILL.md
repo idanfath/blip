@@ -157,7 +157,9 @@ blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out s
 - Use explicit providers only when the user selects one or the installed setup
   requires disambiguation. Do not invent fallback between providers.
 - Preserve existing output. Use `--force` or `--replace` only when the user
-  explicitly requests replacement.
+  explicitly requests replacement. For staged file outputs, replacing a symlink
+  replaces the link itself. If a parse or audio split rollback is incomplete,
+  preserve any `.*.blip-backup` files for recovery.
 - Keep credentials in Blip configuration. Never print, copy, or place secrets
   directly in command arguments.
 - Do not install external programs, change configuration, or run uninstall

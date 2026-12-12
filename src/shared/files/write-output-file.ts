@@ -1,5 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+import { commitStagedFile } from "./commit-staged-files.ts";
+
+export { isFileExistsError } from "./commit-staged-files.ts";
 
 export type WriteOutputFileOptions = {
   overwrite?: boolean;
@@ -10,14 +14,17 @@ export async function writeOutputFile(
   contents: string | Uint8Array,
   options: WriteOutputFileOptions = {},
 ): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, contents, {
-    flag: options.overwrite === true ? "w" : "wx",
-  });
-}
-
-export function isFileExistsError(
-  error: unknown,
-): error is NodeJS.ErrnoException {
-  return error instanceof Error && "code" in error && error.code === "EEXIST";
+  const parent = dirname(path);
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, ".blip-output-"));
+  try {
+    const temporaryPath = join(directory, "output");
+    await writeFile(temporaryPath, contents, { flag: "wx" });
+    await commitStagedFile(
+      { temporaryPath, outputPath: path },
+      options.overwrite === true,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
