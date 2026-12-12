@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Stats } from "node:fs";
 import { link, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
@@ -398,12 +399,11 @@ export class FfmpegProvider {
     const outputDir = resolveSplitOutputDir(input.path, request.outputDir);
     await ensureOutputDirectory(outputDir);
     const inputName = parse(input.path).name;
-    const outputPaths = ranges.map((_, index) =>
-      join(
-        outputDir,
-        `${inputName}-${String(index + 1).padStart(3, "0")}.${format}`,
-      ),
-    );
+    const parts = ranges.map((range, index) => {
+      const file = `${inputName}-${String(index + 1).padStart(3, "0")}.${format}`;
+      return { range, file, outputPath: join(outputDir, file) };
+    });
+    const outputPaths = parts.map((part) => part.outputPath);
     const manifestPath = join(outputDir, "manifest.json");
     await validateSplitTargets(
       [...outputPaths, manifestPath],
@@ -416,9 +416,7 @@ export class FfmpegProvider {
       const manifestParts: MediaSplitManifestPart[] = [];
       const stagedFiles: StagedFile[] = [];
 
-      for (let index = 0; index < ranges.length; index += 1) {
-        const range = ranges[index]!;
-        const file = `${inputName}-${String(index + 1).padStart(3, "0")}.${format}`;
+      for (const [index, { range, file, outputPath }] of parts.entries()) {
         const temporaryPath = join(stagingDir, file);
         const args = buildTrimArgs(
           input.path,
@@ -440,7 +438,7 @@ export class FfmpegProvider {
           request.signal,
         );
         validateRequiredStream(outputInspection, format);
-        stagedFiles.push({ temporaryPath, outputPath: outputPaths[index]! });
+        stagedFiles.push({ temporaryPath, outputPath });
         manifestParts.push({
           index: index + 1,
           file,
@@ -808,7 +806,7 @@ export class FfmpegProvider {
         timeoutMs: this.config.timeoutMs,
         signal,
       });
-    } catch (error) {
+    } catch {
       if (signal?.aborted) {
         throw signal.reason ?? new DOMException("Aborted", "AbortError");
       }
@@ -1470,7 +1468,7 @@ async function validateInput(value: string): Promise<ValidatedInput> {
   }
 
   const path = resolve(trimmed);
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);
@@ -1492,7 +1490,7 @@ async function validateInput(value: string): Promise<ValidatedInput> {
 async function validateOutputFile(
   path: string,
 ): Promise<{ sizeBytes: number }> {
-  let metadata;
+  let metadata: Stats;
 
   try {
     metadata = await stat(path);
