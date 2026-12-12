@@ -1,6 +1,6 @@
 import { argumentAfter, lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -167,6 +167,45 @@ describe("PdfcpuProvider", () => {
       expect.arrayContaining(["properties", "remove", "dept"]),
     );
     expect(calls[5]).toEqual(expect.arrayContaining(["keywords", "remove"]));
+  });
+
+  test("discards staged property edits when inspection returns invalid keywords", async () => {
+    const directory = await createTempDirectory();
+    const input = await writePdf(directory, "report.pdf");
+    const original = await Bun.file(input).text();
+    const calls: string[][] = [];
+    const provider = createProvider(async (command, args) => {
+      calls.push([...args]);
+      if (args.includes("info")) {
+        return processResult(command, args, { stdout: infoJson([" "]) });
+      }
+      await Bun.write(argumentAfter(args, "add"), "%PDF-1.7\nedited\n%%EOF\n");
+      return processResult(command, args);
+    });
+
+    await expect(
+      provider.setMetadata({
+        inputPath: input,
+        replace: true,
+        title: "Edited",
+        keywords: ["new"],
+      }),
+    ).rejects.toThrow("pdfcpu info returned invalid keywords");
+
+    const flags = ["--conf", "disable", "--offline"];
+    expect(calls).toEqual([
+      [
+        ...flags,
+        "--quiet",
+        "properties",
+        "add",
+        expect.any(String),
+        "Title = Edited",
+      ],
+      [...flags, "info", "--json", input],
+    ]);
+    expect(await Bun.file(input).text()).toBe(original);
+    expect(await readdir(directory)).toEqual(["report.pdf"]);
   });
 
   test("skips keyword removal when the PDF has no keywords", async () => {
