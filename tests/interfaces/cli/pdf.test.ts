@@ -202,6 +202,28 @@ describe("pdf command", () => {
     });
   });
 
+  test("preserves input order around options and enforces operation-specific limits", () => {
+    for (const operation of ["merge", "create"] as const) {
+      expect(
+        parsePdfCommand([operation, "b", "--out", "all.pdf", "a", "--force"]),
+      ).toEqual({
+        operation,
+        inputPaths: ["b", "a"],
+        outputPath: "all.pdf",
+        overwrite: true,
+      });
+    }
+    expect(() => parsePdfCommand(["merge", "a.pdf"])).toThrow(
+      "PDF merge requires at least two input files",
+    );
+    expect(() =>
+      parsePdfCommand(["extract", "a.pdf", "--pages", "2", "--replace"]),
+    ).toThrow("--replace is not supported for PDF extract");
+    expect(
+      parsePdfCommand(["extract", "a.pdf", "--pages", "2"]),
+    ).not.toHaveProperty("replace");
+  });
+
   test("rejects invalid or unsafe combinations", () => {
     expect(() => parsePdfCommand([])).toThrow("PDF operation is required");
     expect(() => parsePdfCommand(["merge", "a.pdf", "--out", "x.pdf"])).toThrow(
