@@ -62,7 +62,10 @@ export async function runDoctor(): Promise<number> {
     blip.parser.markitdown.diagnose(),
   ]);
   const dependencyDiagnostics = [aria2c, ytDlp, instaloader];
-  const credentialDiagnostics = diagnoseCredentials(config);
+  const credentialDiagnostics = diagnoseCredentials(
+    config,
+    Boolean(markitdown.resolvedPath),
+  );
 
   for (const diagnostic of dependencyDiagnostics) {
     printDependencyDiagnostic(diagnostic);
@@ -95,13 +98,16 @@ export async function runDoctor(): Promise<number> {
     : 1;
 }
 
-export function diagnoseCredentials(config: AppConfig): CredentialDiagnostic[] {
+export function diagnoseCredentials(
+  config: AppConfig,
+  markItDownAvailable = false,
+): CredentialDiagnostic[] {
   return [
     diagnoseImageCredentials(config),
     diagnoseVideoCredentials(config),
     diagnoseBackgroundRemovalCredentials(config),
     diagnoseFetchCredentials(config),
-    diagnoseParserCredentials(config),
+    diagnoseParserCredentials(config, markItDownAvailable),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
     diagnoseSpeechToTextCredentials(config),
@@ -235,7 +241,10 @@ function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
   return { name: "fetch", status: "ok", details };
 }
 
-function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
+function diagnoseParserCredentials(
+  config: AppConfig,
+  markItDownAvailable: boolean,
+): CredentialDiagnostic {
   const defaultProvider = config.parser.defaultProvider;
   const llamaParseConfigured = Boolean(config.parser.llamaparse.apiKey?.trim());
   const paddleOcrConfigured = Boolean(
@@ -260,27 +269,37 @@ function diagnoseParserCredentials(config: AppConfig): CredentialDiagnostic {
     };
   }
 
-  const configuredRemoteProviders = [
+  if (defaultProvider === "markitdown" && !markItDownAvailable) {
+    return {
+      name: "parser",
+      status: "failed",
+      details,
+      message: "default parser provider is missing its executable: markitdown",
+    };
+  }
+
+  const configuredProviders = [
+    markItDownAvailable,
     llamaParseConfigured,
     paddleOcrConfigured,
   ].filter(Boolean).length;
 
-  if (configuredRemoteProviders === 0) {
+  if (configuredProviders === 0) {
     return {
       name: "parser",
       status: "warning",
       details,
-      message: "no remote parser providers are configured",
+      message: "no parser providers are configured",
     };
   }
 
-  if (configuredRemoteProviders > 1 && !defaultProvider) {
+  if (configuredProviders > 1 && !defaultProvider) {
     return {
       name: "parser",
       status: "warning",
       details,
       message:
-        "multiple remote parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
+        "multiple parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
     };
   }
 

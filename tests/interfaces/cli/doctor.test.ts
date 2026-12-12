@@ -354,6 +354,31 @@ describe("diagnoseCredentials", () => {
     expect(JSON.stringify(configured)).not.toContain(configuredValue);
   });
 
+  test("counts local MarkItDown when checking parser selection", () => {
+    const local = createAppConfig({});
+    const both = createAppConfig({ BLIP_LLAMA_CLOUD_API_KEY: "fixture" });
+    const selected = createAppConfig({
+      BLIP_PARSER_PROVIDER: "markitdown",
+      BLIP_LLAMA_CLOUD_API_KEY: "fixture",
+    });
+    expect(
+      findDiagnostic(diagnoseCredentials(local, true), "parser").status,
+    ).toBe("ok");
+    expect(
+      findDiagnostic(diagnoseCredentials(both, true), "parser"),
+    ).toMatchObject({
+      status: "warning",
+      message:
+        "multiple parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
+    });
+    expect(
+      findDiagnostic(diagnoseCredentials(selected, true), "parser").status,
+    ).toBe("ok");
+    expect(
+      findDiagnostic(diagnoseCredentials(selected, false), "parser").status,
+    ).toBe("failed");
+  });
+
   test("validates PaddleOCR and multi-remote parser configuration", () => {
     const missingPaddle = diagnoseCredentials(
       createAppConfig({ BLIP_PARSER_PROVIDER: "paddleocr" }),
@@ -392,7 +417,7 @@ describe("diagnoseCredentials", () => {
       name: "parser",
       status: "warning",
       message:
-        "multiple remote parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
+        "multiple parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
     });
     expect(JSON.stringify(bothWithoutDefault)).not.toContain(paddleToken);
   });

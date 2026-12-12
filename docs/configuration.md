@@ -32,7 +32,9 @@ blip doctor
 Doctor checks local tools and provider configuration. It does not contact
 external APIs or print credentials. Missing optional tools and integrations are
 warnings. A selected provider without its required configuration, or a partial
-Telegram configuration, is a failure.
+Telegram configuration, is a failure. Doctor counts an installed MarkItDown
+executable alongside configured remote parsers. When several are available,
+set `BLIP_PARSER_PROVIDER` or pass `--provider` to `blip parse`.
 
 ## Installed files
 
