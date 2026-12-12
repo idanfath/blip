@@ -362,7 +362,7 @@ through the CLI.
 
 - subprocess execution and bounded output capture;
 - HTTP timeout and caller-cancellation composition;
-- exclusive output-file writing;
+- exclusive output-file writing and staged commits with rollback for audio splits and parser output;
 - SQLite connection setup and TTL cache infrastructure;
 - installation ownership and removal;
 - shared 9Router transport.

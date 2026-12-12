@@ -1,7 +1,19 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import {
   formatParseResult,
+  writeParseOutput,
+  runParse,
   parseParseCommand,
 } from "@src/interfaces/cli/commands/parse.ts";
 import type { ParsedDocument } from "@src/services/parser/index.ts";
@@ -335,4 +347,55 @@ describe("parse command", () => {
       },
     ]);
   });
+});
+
+test("rejects conflicting parse destinations before calling a provider", async () => {
+  for (const path of ["report.md", "report.md/images"]) {
+    await expect(
+      runParse(["input.pdf", "--out", "report.md", "--images", path]),
+    ).rejects.toThrow("--images cannot be the output file");
+  }
+});
+
+test("rolls back images if committing the document fails, including with --force", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "blip-parse-"));
+  const images = join(dir, "images");
+  const path = join(images, "one.png");
+  const output = join(dir, "report.md");
+  const assets = [
+    {
+      index: 1,
+      filename: "one.png",
+      contentType: "image/png",
+      sizeBytes: 3,
+      image: new Blob(["new"]),
+    },
+  ];
+  try {
+    await writeFile(output, "original");
+    await expect(
+      writeParseOutput(output, "doc", images, assets, false),
+    ).rejects.toThrow("already exists");
+    expect(await readdir(dir)).toEqual(["report.md"]);
+    expect(await readFile(output, "utf8")).toBe("original");
+    await mkdir(images);
+    await writeFile(path, "previous");
+    await writeFile(join(images, "unrelated"), "keep");
+    await mkdir(join(dir, "blocked.md"));
+    await expect(
+      writeParseOutput(join(dir, "blocked.md"), "doc", images, assets, true),
+    ).rejects.toThrow("directory");
+    expect(await readFile(path, "utf8")).toBe("previous");
+    await writeParseOutput(output, "doc", images, assets, true);
+    expect(await readFile(path, "utf8")).toBe("new");
+    expect(await readFile(output, "utf8")).toBe("doc");
+    expect((await readdir(images)).sort()).toEqual(["one.png", "unrelated"]);
+    expect((await readdir(dir)).sort()).toEqual([
+      "blocked.md",
+      "images",
+      "report.md",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

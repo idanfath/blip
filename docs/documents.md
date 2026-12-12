@@ -126,5 +126,10 @@ blip parse report.pdf --out report.md --images report-images
 image references relative to the output file. It requires `--out` with Markdown
 or JSON. JSON contains image metadata and local paths, not image bytes.
 
+Use a separate image directory. Blip stages the document and images before
+publishing them. If publishing fails, Blip removes newly published files and
+attempts to restore overwritten files. Unrelated files in an existing image
+directory are preserved.
+
 Screenshots, layout crops, word-level grounding, form enrichment, and table XLSX
 files are not exposed.

@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
-import {
-  link,
-  lstat,
-  mkdir,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { link, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 
+import {
+  commitStagedFiles,
+  readPathMetadata,
+  type StagedFile,
+} from "@src/shared/files/commit-staged-files.ts";
 import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
 import type {
@@ -99,11 +96,6 @@ type SilenceTrimRange = {
 };
 
 type SplitRange = SilenceTrimRange;
-
-type StagedSplitFile = {
-  temporaryPath: string;
-  outputPath: string;
-};
 
 const doctorTimeoutMs = 5000;
 const maxProcessOutputBytes = 256 * 1024;
@@ -422,7 +414,7 @@ export class FfmpegProvider {
 
     try {
       const manifestParts: MediaSplitManifestPart[] = [];
-      const stagedFiles: StagedSplitFile[] = [];
+      const stagedFiles: StagedFile[] = [];
 
       for (let index = 0; index < ranges.length; index += 1) {
         const range = ranges[index]!;
@@ -481,7 +473,11 @@ export class FfmpegProvider {
         temporaryPath: temporaryManifestPath,
         outputPath: manifestPath,
       });
-      await commitSplitFiles(stagedFiles, request.overwrite === true);
+      await commitStagedFiles(
+        stagedFiles,
+        request.overwrite === true,
+        "audio split",
+      );
 
       return {
         provider: "ffmpeg",
@@ -1439,96 +1435,6 @@ async function validateSplitTargets(
     if (!overwrite) {
       throw new Error(`audio split output already exists: ${path}`);
     }
-  }
-}
-
-async function commitSplitFiles(
-  files: readonly StagedSplitFile[],
-  overwrite: boolean,
-): Promise<void> {
-  if (!overwrite) {
-    const committed: string[] = [];
-
-    try {
-      for (const file of files) {
-        await link(file.temporaryPath, file.outputPath);
-        committed.push(file.outputPath);
-      }
-      return;
-    } catch (error) {
-      await Promise.all(committed.map((path) => rm(path, { force: true })));
-
-      if (isFileExistsError(error)) {
-        throw new Error("an audio split output appeared during processing");
-      }
-      throw error;
-    }
-  }
-
-  const backups: Array<{ outputPath: string; backupPath: string }> = [];
-  const committed: string[] = [];
-
-  try {
-    for (const [index, file] of files.entries()) {
-      const metadata = await readPathMetadata(file.outputPath);
-
-      if (!metadata) {
-        continue;
-      }
-
-      if (metadata.isDirectory()) {
-        throw new Error(
-          `audio split output target is a directory: ${file.outputPath}`,
-        );
-      }
-
-      const output = parse(file.outputPath);
-      const backupPath = join(
-        output.dir,
-        `.${output.base}.${randomUUID()}.blip-backup`,
-      );
-      await rename(file.outputPath, backupPath);
-      backups.push({ outputPath: file.outputPath, backupPath });
-    }
-
-    for (const file of files) {
-      await rename(file.temporaryPath, file.outputPath);
-      committed.push(file.outputPath);
-    }
-  } catch (error) {
-    await Promise.all(committed.map((path) => rm(path, { force: true })));
-    const restored = await Promise.allSettled(
-      backups.map(({ outputPath, backupPath }) =>
-        rename(backupPath, outputPath),
-      ),
-    );
-
-    if (restored.some((result) => result.status === "rejected")) {
-      throw new Error(
-        "audio split commit failed and previous outputs could not be restored",
-        { cause: error },
-      );
-    }
-
-    throw error;
-  }
-
-  const removed = await Promise.allSettled(
-    backups.map(({ backupPath }) => rm(backupPath, { force: true })),
-  );
-  if (removed.some((result) => result.status === "rejected")) {
-    throw new Error("audio split outputs committed but backup cleanup failed");
-  }
-}
-
-async function readPathMetadata(path: string) {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
   }
 }
 

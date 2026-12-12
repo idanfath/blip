@@ -1,10 +1,21 @@
 import { createBlip } from "@src/bootstrap.ts";
-import { lstat } from "node:fs/promises";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
 import {
-  isFileExistsError,
-  writeOutputFile,
-} from "@src/shared/files/write-output-file.ts";
+  basename,
+  dirname,
+  extname,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
+import {
+  commitStagedFiles,
+  readPathMetadata,
+  type StagedFile,
+} from "@src/shared/files/commit-staged-files.ts";
+import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
 import {
   llamaParseTiers,
   parserProviders,
@@ -93,22 +104,13 @@ export async function runParse(args: readonly string[]): Promise<number> {
     return 0;
   }
 
-  if (imageOutputDir) {
-    await writeParsedImages(
-      result.images ?? [],
-      imageOutputDir,
-      parsed.overwrite,
-    );
-  }
-
-  try {
-    await writeOutputFile(outputPath, output, { overwrite: parsed.overwrite });
-  } catch (error) {
-    if (isFileExistsError(error)) {
-      throw new Error(`parse output file already exists: ${outputPath}`);
-    }
-    throw error;
-  }
+  await writeParseOutput(
+    outputPath,
+    output,
+    imageOutputDir,
+    result.images ?? [],
+    parsed.overwrite,
+  );
 
   process.stdout.write(`${outputPath}\n`);
   return 0;
@@ -382,7 +384,20 @@ async function validateOutputTargets(
   imageOutputDir: string | undefined,
   overwrite: boolean,
 ): Promise<void> {
-  if (!overwrite && outputPath && (await pathExists(outputPath))) {
+  if (
+    outputPath &&
+    imageOutputDir &&
+    (imageOutputDir === outputPath ||
+      imageOutputDir.startsWith(outputPath + sep))
+  ) {
+    throw new CliUsageError(
+      "--images cannot be the output file or a directory beneath it",
+    );
+  }
+  const output = outputPath ? await readPathMetadata(outputPath) : undefined;
+  if (output?.isDirectory())
+    throw new Error(`parse output target is a directory: ${outputPath}`);
+  if (!overwrite && output) {
     throw new Error(`parse output file already exists: ${outputPath}`);
   }
 
@@ -405,27 +420,56 @@ async function validateOutputTargets(
   }
 }
 
-async function writeParsedImages(
+export async function writeParseOutput(
+  outputPath: string,
+  output: string,
+  imageOutputDir: string | undefined,
   images: readonly ParsedImageAsset[],
-  imageOutputDir: string,
   overwrite: boolean,
 ): Promise<void> {
-  for (const asset of images) {
-    validateImageFilename(asset.filename);
-    const imagePath = join(imageOutputDir, asset.filename);
-
-    try {
-      await writeOutputFile(
-        imagePath,
-        new Uint8Array(await asset.image.arrayBuffer()),
-        { overwrite },
-      );
-    } catch (error) {
-      if (isFileExistsError(error)) {
-        throw new Error(`parse image file already exists: ${imagePath}`);
+  const files: StagedFile[] = [];
+  let createdImageDir = false;
+  async function stage(path: string, contents: string | Uint8Array) {
+    const temporaryPath = join(dirname(path), `.${randomUUID()}.blip-parse`);
+    files.push({ temporaryPath, outputPath: path });
+    await writeFile(temporaryPath, contents, { flag: "wx" });
+  }
+  try {
+    if (imageOutputDir && images.length) {
+      const names = new Set<string>();
+      await mkdir(dirname(imageOutputDir), { recursive: true });
+      try {
+        await mkdir(imageOutputDir);
+        createdImageDir = true;
+      } catch (error) {
+        if (
+          !overwrite ||
+          !isFileExistsError(error) ||
+          !(await readPathMetadata(imageOutputDir))?.isDirectory()
+        )
+          throw error;
       }
-      throw error;
+      for (const asset of images) {
+        validateImageFilename(asset.filename);
+        const path = join(imageOutputDir, asset.filename);
+        if (names.has(path) || path === outputPath)
+          throw new Error(`duplicate parse output: ${path}`);
+        names.add(path);
+        await stage(path, new Uint8Array(await asset.image.arrayBuffer()));
+      }
     }
+    await mkdir(dirname(outputPath), { recursive: true });
+    await stage(outputPath, output);
+    await commitStagedFiles(files, overwrite, "parse");
+    createdImageDir = false;
+  } finally {
+    await Promise.all(
+      files.map(({ temporaryPath }) => rm(temporaryPath, { force: true })),
+    );
+    if (createdImageDir && imageOutputDir)
+      await rmdir(imageOutputDir).catch((error) => {
+        if (error.code !== "ENOTEMPTY" && error.code !== "ENOENT") throw error;
+      });
   }
 }
 
@@ -446,21 +490,6 @@ function validateImageOutputDir(value: string): string {
   }
 
   return resolve(normalized);
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  return (await readPathMetadata(path)) !== undefined;
-}
-
-async function readPathMetadata(path: string) {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  }
 }
 
 function readProvider(value: string): ParserProvider {

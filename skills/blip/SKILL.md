@@ -132,6 +132,7 @@ blip parse report.pdf --out report.md --images report-images
 blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out scan.md --images scan-images
 ```
 
+- Keep the image directory separate from the output file.
 - Inspect `blip help parse` for provider-specific options (`--tier`, `--version`,
   `--prompt` for `llamaparse`; `--orientation-classify`, `--unwarp`,
   `--chart-recognition` for `paddleocr`).
