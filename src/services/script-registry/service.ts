@@ -291,7 +291,6 @@ async function registerByMove(
       await chmod(sourcePath, (sourceStats.mode & 0o777) | 0o700);
       sourceModeChanged = true;
       await rename(sourcePath, stagingPath);
-      await chmod(stagingPath, (sourceStats.mode & 0o777) | 0o700);
     }
     relocated = true;
     await writeManifest(stagingPath, manifest);
@@ -308,8 +307,8 @@ async function registerByMove(
           await rename(join(stagingPath, basename(sourcePath)), sourcePath);
           await rm(stagingPath, { recursive: true, force: true });
         } else {
-          await chmod(stagingPath, sourceStats.mode & 0o777);
           await rename(stagingPath, sourcePath);
+          await chmod(sourcePath, sourceStats.mode & 0o777);
         }
       } catch (rollbackError) {
         throw new AggregateError(
@@ -321,7 +320,9 @@ async function registerByMove(
       if (sourceModeChanged) {
         await chmod(sourcePath, sourceStats.mode & 0o777).catch(() => {});
       }
-      await rm(stagingPath, { recursive: true, force: true });
+      if (sourceStats.isFile()) {
+        await rm(stagingPath, { recursive: true, force: true });
+      }
     }
     if ((error as NodeJS.ErrnoException).code === "EXDEV") {
       throw new Error(

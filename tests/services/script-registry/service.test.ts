@@ -4,6 +4,8 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
+  stat,
   rm,
   symlink,
   writeFile,
@@ -110,6 +112,40 @@ describe("ScriptRegistryService", () => {
     expect(
       await Bun.file(join(result.script.packagePath, "helper.py.txt")).text(),
     ).toBe("value = 1\n");
+  });
+
+  test("restores a moved directory when staging fails", async () => {
+    const root = await makeTemporaryDirectory();
+    const source = join(root, "example");
+    await mkdir(source);
+    await writeFile(join(source, "main.ts"), "original");
+    await chmod(source, 0o755);
+    // isolate the filesystem mock from other test modules
+    const result = Bun.spawnSync([
+      process.execPath,
+      "-e",
+      `
+      import { mock } from "bun:test";
+      import * as fs from "node:fs/promises";
+      const real = { ...fs };
+      mock.module("node:fs/promises", () => ({
+        ...real,
+        chmod: async (path, mode) => {
+          if (path.includes(".register-")) throw Error("staging failure");
+          return real.chmod(path, mode);
+        },
+        writeFile: async () => { throw Error("staging failure"); },
+      }));
+      const { ScriptRegistryService } = await import("@src/services/script-registry/service.ts");
+      const registry = new ScriptRegistryService({rootDir: process.argv[1] + "/registry", runtimeCommands: {}});
+      await registry.add({sourcePath: process.argv[1] + "/example", move: true});
+    `,
+      root,
+    ]);
+    expect(result.stderr.toString()).toContain("staging failure");
+    expect(await readFile(join(source, "main.ts"), "utf8")).toBe("original");
+    expect((await stat(source)).mode & 0o777).toBe(0o755);
+    expect(await readdir(join(root, "registry"))).toEqual([]);
   });
 
   test("requires an entrypoint for ambiguous directories", async () => {
