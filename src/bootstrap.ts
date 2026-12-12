@@ -1,5 +1,7 @@
+import { resolve } from "node:path";
+
 import { createAppConfig, type AppConfig } from "@src/config/index.ts";
-import { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import { createLazySqliteCache } from "@src/shared/cache/sqlite-cache.ts";
 import { openSqliteDatabase } from "@src/shared/database/sqlite.ts";
 import { AudioPlayerService } from "@src/services/audio-player/index.ts";
 import {
@@ -76,8 +78,15 @@ import { SpeakAndPlayWorkflow } from "@src/workflows/speak-and-play.ts";
 import { TranscribeWorkflow } from "@src/workflows/transcribe.ts";
 
 export function createBlip(config: AppConfig = createAppConfig()) {
-  const database = openSqliteDatabase(config.database);
-  const cache = new SqliteCache(database);
+  const databasePath = config.database.path.trim();
+  const databaseConfig = {
+    ...config.database,
+    path:
+      databasePath && databasePath !== ":memory:"
+        ? resolve(databasePath)
+        : databasePath,
+  };
+  const cache = createLazySqliteCache(() => openSqliteDatabase(databaseConfig));
   const audioPlayer = new AudioPlayerService(config.audioPlayer);
   const ghostscript = new GhostscriptProvider(
     config.documentProcessor.ghostscript,
@@ -167,6 +176,7 @@ export function createBlip(config: AppConfig = createAppConfig()) {
   );
 
   return {
+    close: cache.close,
     audioPlayer,
     documentProcessor,
     fetch: new FetchService(

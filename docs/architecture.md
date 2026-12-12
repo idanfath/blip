@@ -418,13 +418,16 @@ SQLite setup is infrastructure, not a public capability. It uses Bun's native
 `bun:sqlite` driver, strict binding, safe integers, foreign-key enforcement,
 a bounded busy timeout, and disabled trusted schema behavior.
 
-`createBlip()` opens one SQLite connection and constructs one shared `SqliteCache`
-for `FetchService`, `SearchService`, `NewsService`, `WeatherService`, and
-text-to-speech model catalog discovery. Each service owns its namespace, TTL,
-key semantics, and refresh policy;
-providers never read or write the cache. No repository layer, domain tables,
-connection manager, or separate resource lifecycle framework is needed for these
-cache use cases.
+Each `createBlip()` instance shares one `SqliteCache` across `FetchService`,
+`SearchService`, `NewsService`, `WeatherService`, and text-to-speech model catalog
+discovery. The first cache read or write opens SQLite and initializes the schema.
+If setup fails, the connection closes and the next access can retry. Each service
+owns its namespace, TTL, key semantics, and refresh policy. Providers never read
+or write the cache.
+
+Library callers should call `blip.close()` after pending operations finish.
+It releases the connection, is safe to repeat, and leaves an unused database
+unopened. Later cache access throws instead of reopening the connection.
 
 ## Configuration
 

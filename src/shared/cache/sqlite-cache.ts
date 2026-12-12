@@ -184,6 +184,38 @@ function serialize(value: unknown): string {
 
 export type ResultCache = Pick<SqliteCache, "get" | "set">;
 
+export function createLazySqliteCache(
+  open: () => Database,
+): ResultCache & { close(): void } {
+  let active: { database: Database; cache: SqliteCache } | undefined;
+  let closed = false;
+
+  function cache(): SqliteCache {
+    if (closed) throw new Error("cache is closed");
+    if (active) return active.cache;
+
+    const database = open();
+    try {
+      active = { database, cache: new SqliteCache(database) };
+      return active.cache;
+    } catch (error) {
+      database.close();
+      throw error;
+    }
+  }
+
+  return {
+    get: (namespace, key) => cache().get(namespace, key),
+    set: (namespace, key, value, ttlMs) =>
+      cache().set(namespace, key, value, ttlMs),
+    close() {
+      active?.database.close();
+      active = undefined;
+      closed = true;
+    },
+  };
+}
+
 export async function readThroughCache<T>(
   cache: ResultCache | undefined,
   ttlMs: number,
