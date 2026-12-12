@@ -1,3 +1,4 @@
+import { sanitizeTerminalText } from "../terminal-text.ts";
 import { createBlip } from "@src/bootstrap.ts";
 import {
   exaSearchCategories,
@@ -146,7 +147,7 @@ export function formatSearchResult(result: SearchResult): string {
     lines.push(
       "",
       `${item.position}. ${sanitizeTerminalText(item.title)}`,
-      `   ${item.url}`,
+      `   ${sanitizeTerminalText(item.url)}`,
     );
 
     if (item.snippet) {
@@ -169,13 +170,6 @@ export function formatSearchResult(result: SearchResult): string {
   }
 
   return `${lines.join("\n")}\n`;
-}
-
-function sanitizeTerminalText(value: string): string {
-  return value
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function readProvider(value: string): SearchProvider {

@@ -151,7 +151,7 @@ describe("formatSearchResult", () => {
         results: [
           {
             title: "Example",
-            url: "https://example.com/",
+            url: "https://example.com/\u001b\u009b",
             snippet: "Result snippet",
             position: 1,
             score: 0.9,

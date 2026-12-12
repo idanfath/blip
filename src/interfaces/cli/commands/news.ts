@@ -1,3 +1,4 @@
+import { sanitizeTerminalText } from "../terminal-text.ts";
 import { createBlip } from "@src/bootstrap.ts";
 import {
   newsCategories,
@@ -98,7 +99,10 @@ export function formatNewsResult(result: NewsResult): string {
       details.push(sanitizeTerminalText(article.publishedAt));
     }
 
-    lines.push(`   ${details.join(" | ")}`, `   ${article.url}`);
+    lines.push(
+      `   ${details.join(" | ")}`,
+      `   ${sanitizeTerminalText(article.url)}`,
+    );
 
     if (article.description) {
       lines.push(`   ${sanitizeTerminalText(article.description)}`);
@@ -323,11 +327,4 @@ function readCategory(value: string): NewsCategory {
   }
 
   return value as NewsCategory;
-}
-
-function sanitizeTerminalText(value: string): string {
-  return value
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }

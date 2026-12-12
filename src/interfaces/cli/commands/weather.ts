@@ -1,3 +1,4 @@
+import { sanitizeTerminalText } from "../terminal-text.ts";
 import { createBlip } from "@src/bootstrap.ts";
 import {
   weatherProviders,
@@ -210,7 +211,7 @@ export function formatWeatherResult(result: WeatherResult): string {
           ? ""
           : ` | rain ${day.precipitationProbabilityMax}%`;
       lines.push(
-        `${day.date} | ${formatNumber(day.temperatureMin)}–${formatNumber(day.temperatureMax)}${result.units.temperature} | ${sanitizeTerminalText(day.condition.text)}${chance}`,
+        `${sanitizeTerminalText(day.date)} | ${formatNumber(day.temperatureMin)}–${formatNumber(day.temperatureMax)}${result.units.temperature} | ${sanitizeTerminalText(day.condition.text)}${chance}`,
       );
     }
   }
@@ -326,11 +327,4 @@ function formatLocation(result: WeatherResult): string {
 
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function sanitizeTerminalText(value: string): string {
-  return value
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
