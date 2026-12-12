@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -45,6 +45,9 @@ describe("GhostscriptProvider", () => {
     expect(capturedArgs).toContain("-dGrayImageResolution=96");
     expect(capturedArgs).toContain("-dMonoImageResolution=200");
     expect(capturedArgs.some((arg) => arg.includes("PDFSETTINGS"))).toBe(false);
+    await chmod(inputPath, 0o600);
+    await provider.compress({ inputPath, replace: true });
+    expect((await stat(inputPath)).mode & 0o777).toBe(0o600);
   });
 
   test("renders selected pages to validated PNG files", async () => {

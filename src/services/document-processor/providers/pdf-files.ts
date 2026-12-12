@@ -1,9 +1,13 @@
 import type { Stats } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { link, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, parse, resolve } from "node:path";
 
-import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
+import {
+  commitStagedFile,
+  isFileExistsError,
+  readPathMetadata,
+} from "@src/shared/files/commit-staged-files.ts";
 
 export type ValidatedPdfInput = {
   path: string;
@@ -137,13 +141,7 @@ export async function commitPdfOutput(
   overwrite = false,
 ): Promise<void> {
   try {
-    if (prepared.replaceSamePath || overwrite) {
-      await rename(prepared.temporaryPath, prepared.outputPath);
-      return;
-    }
-
-    await link(prepared.temporaryPath, prepared.outputPath);
-    await rm(prepared.temporaryPath);
+    await commitStagedFile(prepared, prepared.replaceSamePath || overwrite);
   } catch (error) {
     if (isFileExistsError(error)) {
       throw new Error(`PDF output file already exists: ${prepared.outputPath}`);
@@ -247,16 +245,8 @@ function defaultSiblingDirectory(inputPath: string, suffix: string): string {
 }
 
 async function ensurePathAvailable(path: string, label: string): Promise<void> {
-  try {
-    await stat(path);
-  } catch (error) {
-    if (isFileNotFoundError(error)) {
-      return;
-    }
-    throw error;
-  }
-
-  throw new Error(`${label} already exists: ${path}`);
+  if (await readPathMetadata(path))
+    throw new Error(`${label} already exists: ${path}`);
 }
 
 async function validatePdfSignature(

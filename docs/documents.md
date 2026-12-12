@@ -21,9 +21,10 @@ configuration and network access disabled.
 | `create`, `merge` | None, `--out` is required | No |
 | `render`, `split` | New `<source>-rendered` or `<source>-split` directory | No |
 
-`--out` selects an explicit path and `--force` permits replacing it. Render and
-split directories must not already exist. Output is validated before it is
-committed.
+`--out` selects an explicit path and `--force` permits replacing it. Single-file
+replacements keep regular-file permission bits and replace a destination
+symlink itself. Render and split directories must not already exist. Output is
+validated before it is committed.
 
 ### Compression
 
