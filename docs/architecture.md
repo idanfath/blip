@@ -19,22 +19,28 @@ rebuilt inside an interface.
 Blip separates user documentation from developer architecture so each reader
 gets one focused source and behavior is not maintained in two places.
 
-- [README.md](../README.md) is the user and operator guide. It owns
-  installation, requirements, commands, configuration variables,
-  authentication, library examples, and user-visible limits.
+- [README.md](../README.md) is the landing page. It owns the overview,
+  installation, the capability table, requirements, and one short library
+  example. Keep it near 200 lines.
+- CLI help (`*.help.ts`) owns arguments, options, defaults, and command
+  examples. Do not copy option lists into Markdown.
+- Capability guides own behavior, provider differences, and user-visible limits
+  that help does not cover: [media](media.md), [documents](documents.md),
+  [web](web.md), [speech](speech.md), [downloads](downloads.md), and
+  [utilities](utilities.md).
+- [configuration.md](configuration.md) owns environment variables, value
+  precedence, and installed paths.
 - This document is the developer design guide. It owns dependency rules,
   folder responsibilities, composition, architectural decisions, and
   contributor guidance.
 - [AGENTS.md](../AGENTS.md) owns repository change policy and exact
   verification requirements for contributors and coding agents.
-- Capability-specific documents may be added under `docs/` when operational
-  detail makes the README difficult to navigate.
 
 Keep each fact in its owning document. Link to the canonical section instead
 of copying it. When a change affects both behavior and architecture, update
 both documents but describe each concern at its proper level:
 
-- README: what changed for users and how to use it;
+- CLI help or capability guide: what changed for users and how to use it;
 - architecture: why the boundary or responsibility changed.
 
 This split reduces drift, shortens onboarding, and keeps design rationale out
@@ -193,7 +199,7 @@ only when it is interface translation rather than reusable application logic.
 ## Capability composition
 
 This table documents construction shape, not command usage. Operational
-behavior belongs in the README.
+behavior belongs in the capability guides.
 
 | Capability | Composition |
 | --- | --- |
@@ -440,7 +446,8 @@ files, or discover credentials.
 defaults into `AppConfig`. Parsing configuration must not open databases,
 spawn processes, make network requests, or create output directories.
 
-The complete environment-variable reference belongs in the README.
+The complete environment-variable reference belongs in
+[configuration.md](configuration.md).
 
 ## Bootstrap
 
@@ -515,7 +522,8 @@ not installation artifacts and must survive uninstall.
 Registered personal scripts under the XDG data directory are user data and must
 also survive uninstall.
 
-Installation commands and paths belong in the README.
+Installation commands belong in the README. Installed paths belong in
+[configuration.md](configuration.md).
 
 ## Public exports
 
@@ -557,9 +565,11 @@ lists the available development commands.
 
 Update documentation in the same change when code changes:
 
-- user-visible behavior or usage: README;
-- configuration or environment variables: README;
-- setup, dependencies, authentication, or deployment: README;
+- commands, options, or defaults: CLI help;
+- user-visible behavior or limits: the capability guide;
+- configuration or environment variables: configuration.md;
+- new capabilities, providers, setup, or dependencies: README;
+- download authentication: downloads.md;
 - architecture or folder responsibilities: this document;
 - provider or capability composition: this document;
 - contributor policy: AGENTS.md;
