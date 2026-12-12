@@ -54,6 +54,13 @@ blip download "https://www.youtube.com/watch?v=VIDEO_ID" --provider yt-dlp --met
 
 ## Provider notes
 
+### aria2c
+
+An explicit `--out` filename must be unused. Blip stages the download in the
+destination directory and publishes it with a hard link, so the filesystem
+must support hard links. A collision fails and preserves the existing file.
+Without `--out`, aria2c manages filenames and Blip reports the directory.
+
 ### yt-dlp
 
 Downloads at up to 1080p by default. Change it with `--resolution`. `--template`

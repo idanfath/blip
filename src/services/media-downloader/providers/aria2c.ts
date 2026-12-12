@@ -1,6 +1,8 @@
-import { mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { link, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
+import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
 import type {
   ProcessResult,
@@ -48,14 +50,48 @@ export class Aria2cProvider {
   ): Promise<Aria2cDownloadResult> {
     const url = validateUrl(request.url);
 
-    const fileName = request.fileName
-      ? validateFileName(request.fileName)
-      : undefined;
+    const fileName =
+      request.fileName !== undefined
+        ? validateFileName(request.fileName)
+        : undefined;
     const binary = this.resolveBinary();
     const outputDir = resolve(request.outputDir ?? this.config.downloadDir);
 
     await mkdir(outputDir, { recursive: true });
 
+    if (!fileName) {
+      const { durationMs } = await this.execute(binary, url, outputDir);
+      return { provider: "aria2c", outputDir, durationMs };
+    }
+
+    const outputPath = join(outputDir, fileName);
+    const collision = `download output file already exists: ${outputPath}`;
+    if (existsSync(outputPath)) throw new Error(collision);
+
+    const stagingDir = await mkdtemp(join(outputDir, ".blip-aria2c-"));
+    try {
+      const { durationMs } = await this.execute(
+        binary,
+        url,
+        stagingDir,
+        fileName,
+      );
+      await link(join(stagingDir, fileName), outputPath);
+      return { provider: "aria2c", outputDir, outputPath, durationMs };
+    } catch (error) {
+      if (isFileExistsError(error)) throw new Error(collision);
+      throw error;
+    } finally {
+      await rm(stagingDir, { recursive: true, force: true });
+    }
+  }
+
+  private async execute(
+    binary: string,
+    url: string,
+    outputDir: string,
+    fileName?: string,
+  ): Promise<ProcessResult> {
     const args = [
       `--dir=${outputDir}`,
       "--summary-interval=0",
@@ -95,12 +131,7 @@ export class Aria2cProvider {
       );
     }
 
-    return {
-      provider: "aria2c",
-      outputDir,
-      outputPath: fileName ? join(outputDir, fileName) : undefined,
-      durationMs: result.durationMs,
-    };
+    return result;
   }
 
   async diagnose(): Promise<Aria2cDiagnostic> {

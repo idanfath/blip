@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -67,6 +67,9 @@ describe("Aria2cProvider", () => {
         which: () => "/usr/bin/aria2c",
         runProcess: async (command, args, options) => {
           invocation = { command, args, timeoutMs: options?.timeoutMs };
+          const dir = args[0]?.slice("--dir=".length);
+          if (!dir) throw new Error("missing aria2c download directory");
+          await Bun.write(join(dir, "archive.zip"), "download");
           return successfulResult();
         },
       },
@@ -80,7 +83,7 @@ describe("Aria2cProvider", () => {
     expect(invocation).toEqual({
       command: "/usr/bin/aria2c",
       args: [
-        `--dir=${resolve(outputDir)}`,
+        expect.stringContaining(`--dir=${resolve(outputDir)}/.blip-aria2c-`),
         "--summary-interval=0",
         "--console-log-level=notice",
         "--out=archive.zip",
@@ -90,6 +93,38 @@ describe("Aria2cProvider", () => {
       timeoutMs: 1234,
     });
     expect(result.outputPath).toBe(join(resolve(outputDir), "archive.zip"));
+    expect(await Bun.file(join(outputDir, "archive.zip")).text()).toBe(
+      "download",
+    );
+    expect(await readdir(outputDir)).toEqual(["archive.zip"]);
+  });
+
+  test("preserves a named output even if it appears during a download", async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), "blip-aria2c-"));
+    temporaryDirectories.push(outputDir);
+    const outputPath = join(outputDir, "archive.zip");
+    let downloads = 0;
+    const provider = new Aria2cProvider(defaultAria2cConfig, {
+      which: () => "/usr/bin/aria2c",
+      runProcess: async (_, args) => {
+        downloads++;
+        const dir = args[0]?.slice("--dir=".length);
+        if (!dir) throw new Error("missing aria2c download directory");
+        await Bun.write(join(dir, "archive.zip"), "download");
+        await Bun.write(outputPath, "original");
+        return successfulResult();
+      },
+    });
+    const request = {
+      url: "https://example.com/file.zip",
+      outputDir,
+      fileName: "archive.zip",
+    };
+    await expect(provider.download(request)).rejects.toThrow("already exists");
+    await expect(provider.download(request)).rejects.toThrow("already exists");
+    expect(downloads).toBe(1);
+    expect(await Bun.file(outputPath).text()).toBe("original");
+    expect(await readdir(outputDir)).toEqual(["archive.zip"]);
   });
 
   test("rejects option-shaped URLs before spawning", async () => {
