@@ -1,3 +1,5 @@
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
+
 import {
   parserProviders,
   type LlamaParseDocument,
@@ -142,26 +144,12 @@ export function selectParserProvider(
   defaultProvider: ParserProvider | undefined,
   configured: ParserAvailability,
 ): ParserProvider {
-  const selected = requested ?? defaultProvider;
-
-  if (selected) {
-    if (!configured[selected]) {
-      throw new Error(`parser provider is not configured: ${selected}`);
-    }
-    return selected;
-  }
-
-  const available = parserProviders.filter((provider) => configured[provider]);
-
-  if (available.length === 1 && available[0]) {
-    return available[0];
-  }
-
-  if (available.length === 0) {
-    throw new Error("no parser providers are configured");
-  }
-
-  throw new Error(
-    "multiple parser providers are configured; set BLIP_PARSER_PROVIDER or select one explicitly",
+  return selectProvider(
+    "parser",
+    "BLIP_PARSER_PROVIDER",
+    parserProviders,
+    requested,
+    defaultProvider,
+    configured,
   );
 }

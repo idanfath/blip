@@ -6,6 +6,7 @@ import {
   isFileExistsError,
   writeOutputFile,
 } from "@src/shared/files/write-output-file.ts";
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
 import { extname, resolve } from "node:path";
 
 import {
@@ -17,6 +18,7 @@ import type { ExaFetchProvider } from "./providers/exa.ts";
 import type { TavilyFetchProvider } from "./providers/tavily.ts";
 import {
   fetchOutputFormats,
+  fetchProviders,
   type CrawlOperationResult,
   type CrawlRequest,
   type CrawlResult,
@@ -239,34 +241,13 @@ export function selectFetchProvider(
   exaConfigured: boolean,
   tavilyConfigured: boolean,
 ): FetchProvider {
-  const configured = {
-    exa: exaConfigured,
-    tavily: tavilyConfigured,
-  } satisfies Record<FetchProvider, boolean>;
-  const selected = requested ?? defaultProvider;
-
-  if (selected) {
-    if (!configured[selected]) {
-      throw new Error(`fetch provider is not configured: ${selected}`);
-    }
-
-    return selected;
-  }
-
-  const configuredProviders = Object.entries(configured)
-    .filter(([, isConfigured]) => isConfigured)
-    .map(([provider]) => provider as FetchProvider);
-
-  if (configuredProviders.length === 1 && configuredProviders[0]) {
-    return configuredProviders[0];
-  }
-
-  if (configuredProviders.length === 0) {
-    throw new Error("no fetch providers are configured");
-  }
-
-  throw new Error(
-    "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or select one explicitly",
+  return selectProvider(
+    "fetch",
+    "BLIP_FETCH_PROVIDER",
+    fetchProviders,
+    requested,
+    defaultProvider,
+    { exa: exaConfigured, tavily: tavilyConfigured },
   );
 }
 

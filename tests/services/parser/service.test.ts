@@ -268,6 +268,29 @@ describe("ParserService", () => {
 });
 
 describe("selectParserProvider", () => {
+  test("only checks MarkItDown availability when needed", () => {
+    let checks = 0;
+    const configured = {
+      ...availability,
+      get markitdown() {
+        checks++;
+        return false;
+      },
+    };
+
+    expect(selectParserProvider("llamaparse", "markitdown", configured)).toBe(
+      "llamaparse",
+    );
+    expect(selectParserProvider(undefined, "llamaparse", configured)).toBe(
+      "llamaparse",
+    );
+    expect(checks).toBe(0);
+    expect(selectParserProvider(undefined, undefined, configured)).toBe(
+      "llamaparse",
+    );
+    expect(checks).toBe(1);
+  });
+
   test("selects explicit, default, and sole configured providers", () => {
     expect(selectParserProvider("llamaparse", undefined, availability)).toBe(
       "llamaparse",

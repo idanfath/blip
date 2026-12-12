@@ -6,16 +6,18 @@ import {
   isFileExistsError,
   writeOutputFile,
 } from "@src/shared/files/write-output-file.ts";
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
 import { extname, resolve } from "node:path";
 
 import { defaultSearchCacheTtlMs } from "./config.ts";
 import type { ExaProvider } from "./providers/exa.ts";
 import type { SerperProvider } from "./providers/serper.ts";
 import type { TavilyProvider } from "./providers/tavily.ts";
-import type {
-  SearchOperationResult,
-  SearchProvider,
-  SearchRequest,
+import {
+  searchProviders,
+  type SearchOperationResult,
+  type SearchProvider,
+  type SearchRequest,
 } from "./types.ts";
 import {
   validateExaSearchOptions,
@@ -128,35 +130,13 @@ export function selectSearchProvider(
   tavilyConfigured: boolean,
   exaConfigured: boolean,
 ): SearchProvider {
-  const configured = {
-    serper: serperConfigured,
-    tavily: tavilyConfigured,
-    exa: exaConfigured,
-  } satisfies Record<SearchProvider, boolean>;
-  const selected = requested ?? defaultProvider;
-
-  if (selected) {
-    if (!configured[selected]) {
-      throw new Error(`search provider is not configured: ${selected}`);
-    }
-
-    return selected;
-  }
-
-  const configuredProviders = Object.entries(configured)
-    .filter(([, isConfigured]) => isConfigured)
-    .map(([provider]) => provider as SearchProvider);
-
-  if (configuredProviders.length === 1 && configuredProviders[0]) {
-    return configuredProviders[0];
-  }
-
-  if (configuredProviders.length === 0) {
-    throw new Error("no search providers are configured");
-  }
-
-  throw new Error(
-    "multiple search providers are configured; set BLIP_SEARCH_PROVIDER or select one explicitly",
+  return selectProvider(
+    "search",
+    "BLIP_SEARCH_PROVIDER",
+    searchProviders,
+    requested,
+    defaultProvider,
+    { serper: serperConfigured, tavily: tavilyConfigured, exa: exaConfigured },
   );
 }
 

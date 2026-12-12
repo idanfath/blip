@@ -3,6 +3,7 @@ import {
   isFileExistsError,
   writeOutputFile,
 } from "@src/shared/files/write-output-file.ts";
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
 import { extname, resolve } from "node:path";
 
 import {
@@ -15,6 +16,7 @@ import type { DeepgramTextToSpeechProvider } from "./providers/deepgram.ts";
 import type { NineRouterTextToSpeechProvider } from "./providers/nine-router.ts";
 import {
   textToSpeechFormats,
+  textToSpeechProviders,
   type ListTextToSpeechModelsRequest,
   type TextToSpeechFormat,
   type TextToSpeechModelCatalog,
@@ -229,39 +231,14 @@ export function selectTextToSpeechProvider(
   deepgramConfigured: boolean,
   nineRouterConfigured: boolean,
 ): TextToSpeechProvider {
-  const selected = requested ?? defaultProvider;
-
-  if (selected === "deepgram") {
-    if (!deepgramConfigured) {
-      throw new Error("text-to-speech provider is not configured: deepgram");
-    }
-
-    return selected;
-  }
-
-  if (selected === "9router") {
-    if (!nineRouterConfigured) {
-      throw new Error("text-to-speech provider is not configured: 9router");
-    }
-
-    return selected;
-  }
-
-  if (deepgramConfigured && nineRouterConfigured) {
-    throw new Error(
-      "multiple text-to-speech providers are configured; set BLIP_TTS_PROVIDER or select one explicitly",
-    );
-  }
-
-  if (deepgramConfigured) {
-    return "deepgram";
-  }
-
-  if (nineRouterConfigured) {
-    return "9router";
-  }
-
-  throw new Error("no text-to-speech providers are configured");
+  return selectProvider(
+    "text-to-speech",
+    "BLIP_TTS_PROVIDER",
+    textToSpeechProviders,
+    requested,
+    defaultProvider,
+    { deepgram: deepgramConfigured, "9router": nineRouterConfigured },
+  );
 }
 
 export function validateTextToSpeechFormat(value: unknown): TextToSpeechFormat {

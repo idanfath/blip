@@ -6,6 +6,7 @@ import {
   isFileExistsError,
   writeOutputFile,
 } from "@src/shared/files/write-output-file.ts";
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
 import { extname, resolve } from "node:path";
 
 import { defaultNewsCacheTtlMs } from "./config.ts";
@@ -289,28 +290,13 @@ export function selectNewsProvider(
   defaultProvider: NewsProvider | undefined,
   configured: Readonly<Record<NewsProvider, boolean>>,
 ): NewsProvider {
-  const selected = requested ?? defaultProvider;
-
-  if (selected) {
-    if (!configured[selected]) {
-      throw new Error(`news provider is not configured: ${selected}`);
-    }
-
-    return selected;
-  }
-
-  const available = newsProviders.filter((provider) => configured[provider]);
-
-  if (available.length === 1) {
-    return available[0] as NewsProvider;
-  }
-
-  if (available.length === 0) {
-    throw new Error("no news providers are configured");
-  }
-
-  throw new Error(
-    "multiple news providers are configured; set BLIP_NEWS_PROVIDER or select one explicitly",
+  return selectProvider(
+    "news",
+    "BLIP_NEWS_PROVIDER",
+    newsProviders,
+    requested,
+    defaultProvider,
+    configured,
   );
 }
 

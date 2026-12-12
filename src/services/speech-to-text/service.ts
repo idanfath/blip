@@ -1,11 +1,14 @@
+import { selectProvider } from "@src/shared/providers/select-provider.ts";
+
 import { validateNineRouterSpeechToTextModel } from "./config.ts";
 import type { GroqSpeechToTextProvider } from "./providers/groq.ts";
 import type { NineRouterSpeechToTextProvider } from "./providers/nine-router.ts";
-import type {
-  SpeechToTextProvider,
-  SpeechTranscriptionRequest,
-  SpeechTranscriptionResult,
-  SpeechTimestampGranularity,
+import {
+  speechToTextProviders,
+  type SpeechToTextProvider,
+  type SpeechTranscriptionRequest,
+  type SpeechTranscriptionResult,
+  type SpeechTimestampGranularity,
 } from "./types.ts";
 import { validateSpeechTimestampGranularities } from "./validation.ts";
 
@@ -93,39 +96,14 @@ export function selectSpeechToTextProvider(
   groqConfigured: boolean,
   nineRouterConfigured: boolean,
 ): SpeechToTextProvider {
-  const selected = requested ?? defaultProvider;
-
-  if (selected === "groq") {
-    if (!groqConfigured) {
-      throw new Error("speech-to-text provider is not configured: groq");
-    }
-
-    return selected;
-  }
-
-  if (selected === "9router") {
-    if (!nineRouterConfigured) {
-      throw new Error("speech-to-text provider is not configured: 9router");
-    }
-
-    return selected;
-  }
-
-  if (groqConfigured && nineRouterConfigured) {
-    throw new Error(
-      "multiple speech-to-text providers are configured; set BLIP_STT_PROVIDER or select one explicitly",
-    );
-  }
-
-  if (groqConfigured) {
-    return "groq";
-  }
-
-  if (nineRouterConfigured) {
-    return "9router";
-  }
-
-  throw new Error("no speech-to-text providers are configured");
+  return selectProvider(
+    "speech-to-text",
+    "BLIP_STT_PROVIDER",
+    speechToTextProviders,
+    requested,
+    defaultProvider,
+    { groq: groqConfigured, "9router": nineRouterConfigured },
+  );
 }
 
 function enforceSpeechTranscriptionResult(
