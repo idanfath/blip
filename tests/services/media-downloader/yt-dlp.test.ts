@@ -129,6 +129,25 @@ describe("YtDlpProvider", () => {
     expect(result.metadataFileWritten).toBe(true);
   });
 
+  test("rejects playlist metadata even when a download path was reported", async () => {
+    const outputDir = await createTemporaryDirectory("blip-yt-dlp-");
+    const provider = createProvider(outputDir, async () =>
+      successfulResult(
+        [
+          pathPrefix + join(outputDir, "video.mp4"),
+          metadataPrefix + JSON.stringify({ _type: "playlist" }),
+        ].join("\r\n"),
+      ),
+    );
+
+    await expect(
+      provider.download({
+        url: "https://example.com/video",
+        writeMetadata: true,
+      }),
+    ).rejects.toThrow("yt-dlp returned unsupported metadata JSON");
+  });
+
   test("extracts metadata and tolerates missing fields", async () => {
     const outputDir = await createTemporaryDirectory("blip-yt-dlp-info-");
     let args: readonly string[] = [];
