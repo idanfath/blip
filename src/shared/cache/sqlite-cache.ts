@@ -182,7 +182,9 @@ function serialize(value: unknown): string {
   }
 }
 
-export type ResultCache = Pick<SqliteCache, "get" | "set">;
+export type ResultCache = Pick<SqliteCache, "get" | "set"> & {
+  assertOpen?(): void;
+};
 
 export function createLazySqliteCache(
   open: () => Database,
@@ -190,8 +192,12 @@ export function createLazySqliteCache(
   let active: { database: Database; cache: SqliteCache } | undefined;
   let closed = false;
 
-  function cache(): SqliteCache {
+  function assertOpen() {
     if (closed) throw new Error("cache is closed");
+  }
+
+  function cache(): SqliteCache {
+    assertOpen();
     if (active) return active.cache;
 
     const database = open();
@@ -205,6 +211,7 @@ export function createLazySqliteCache(
   }
 
   return {
+    assertOpen,
     get: (namespace, key) => cache().get(namespace, key),
     set: (namespace, key, value, ttlMs) =>
       cache().set(namespace, key, value, ttlMs),
@@ -224,6 +231,7 @@ export async function readThroughCache<T>(
   fresh: boolean | undefined,
   load: () => Promise<T>,
 ): Promise<T> {
+  if (fresh) cache?.assertOpen?.();
   if (!fresh) {
     const cached = cache?.get<T>(namespace, key);
     if (cached !== undefined) return cached;

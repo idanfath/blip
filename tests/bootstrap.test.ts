@@ -55,6 +55,26 @@ describe("createBlip", () => {
     expect(existsSync(config.database.path)).toBe(false);
   });
 
+  test("fresh requests reject before provider calls after close", async () => {
+    const config = cacheConfig();
+    config.search.serper.apiKey = "fixture";
+    const blip = createBlip(config);
+    using search = spyOn(blip.search.serper, "search").mockRejectedValue(
+      new Error("unexpected provider call"),
+    );
+    using list = spyOn(blip.textToSpeech.deepgram, "listModels");
+    blip.close();
+    await expect(
+      blip.search.search({ query: "example", fresh: true }),
+    ).rejects.toThrow("cache is closed");
+    await expect(
+      blip.textToSpeech.listModels({ ...catalog, fresh: true }),
+    ).rejects.toThrow("cache is closed");
+    expect(search).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    expect(existsSync(config.database.path)).toBe(false);
+  });
+
   test("opens on first write, reuses cached results and closes once", async () => {
     const config = cacheConfig();
     const blip = createBlip(config);

@@ -85,6 +85,7 @@ export class TextToSpeechService {
         : validateTextToSpeechModelLanguageFilter(request.language);
     const route = request.route?.trim().toLowerCase();
     const key = JSON.stringify([request.provider, route ?? null]);
+    if (request.fresh) this.dependencies.cache?.assertOpen?.();
     let catalog =
       request.fresh === true
         ? undefined
