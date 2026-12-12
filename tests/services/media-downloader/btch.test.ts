@@ -302,6 +302,21 @@ describe("BtchProvider", () => {
     ).rejects.toThrow("invalid Threads metadata");
   });
 
+  test("rejects off-site Threads redirects before following them", async () => {
+    const requests: string[] = [];
+    const provider = createProvider(async (input) => {
+      requests.push(String(input));
+      return Response.redirect(
+        "https://threads.com.example/@person/post/ABC123",
+      );
+    });
+    const url = "https://www.threads.net/t/ABC123";
+    await expect(provider.getMetadata({ url })).rejects.toThrow(
+      "Threads share URL redirected outside Threads",
+    );
+    expect(requests).toEqual([url]);
+  });
+
   test("selects highest Spotify quality", async () => {
     const outputDir = await makeTemporaryDirectory();
     const provider = createProvider(async (input) => {
