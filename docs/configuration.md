@@ -38,6 +38,23 @@ set `BLIP_PARSER_PROVIDER` or pass `--provider` to `blip parse`.
 
 ## Installed files
 
+The Linux x64 installer requires glibc, curl, GNU coreutils, grep, getconf
+and a home filesystem supporting hard links for first installation. It
+does not use sudo or edit shell startup files. If needed, add
+`export PATH="$HOME/.local/bin:$PATH"` to your shell profile.
+Run `blip doctor` to check optional dependencies.
+
+`blip update` checks the latest stable GitHub release for a newer version.
+Run it from the managed executable. This includes binaries built with
+`bun run install-cli`. Updating a local build replaces it with a release build.
+A standalone copy elsewhere or a source invocation cannot self-update.
+The installer refuses to overwrite an untracked executable or a symlink.
+For an older untracked installation, move the old binary aside first.
+
+`sh install.sh --skill` creates `~/.agents` if needed and explicitly requests
+skill installation. Use `blip skill install --target agents` after updates
+to refresh the skill. A failed skill install leaves the binary installed.
+
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME`
 accept absolute paths.
 Unset, empty, or relative values use the defaults below. `~` means the supplied

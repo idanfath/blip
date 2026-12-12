@@ -11,6 +11,7 @@ import { runOffice } from "./commands/office.ts";
 import { runParse } from "./commands/parse.ts";
 import { runPdf } from "./commands/pdf.ts";
 import { runQr } from "./commands/qr.ts";
+import { installSelf, runUpdate, runVersion } from "./commands/release.ts";
 import { runSearch } from "./commands/search.ts";
 import { runScript, scriptRunForwardsHelpFlag } from "./commands/script.ts";
 import { runSkill } from "./commands/skill.ts";
@@ -48,6 +49,8 @@ const commandHandlers = new Map<
   ["transcribe", runTranscribe],
   ["translate", runTranslate],
   ["uninstall", runUninstall],
+  ["update", runUpdate],
+  ["version", runVersion],
   ["video", runVideo],
   ["weather", runWeather],
 ]);
@@ -58,6 +61,10 @@ export const commandNames: readonly string[] = Object.freeze([
 
 export async function main(args: readonly string[] = Bun.argv.slice(2)) {
   try {
+    if (args[0] === "--version" || args[0] === "-V")
+      return await runVersion(args.slice(1));
+    if (args.length === 1 && args[0] === "--install-user")
+      return await installSelf();
     const help = scriptRunForwardsHelpFlag(args)
       ? undefined
       : resolveHelpRequest(rootCommandSpec, args);

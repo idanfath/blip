@@ -1,7 +1,9 @@
 import {
   chmod,
   copyFile,
+  link,
   mkdir,
+  mkdtemp,
   readFile,
   rename,
   rm,
@@ -11,6 +13,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
+import { readPathMetadata } from "@src/shared/files/commit-staged-files.ts";
 import { resolveHome, resolveXdgHome } from "@src/shared/files/xdg-home.ts";
 
 export type InstallationEnvironment = Record<string, string | undefined>;
@@ -118,9 +121,30 @@ export async function installUserBinary(
   };
 
   await mkdir(dirname(paths.binaryPath), { recursive: true });
-  await copyFile(source, paths.binaryPath);
-  await chmod(paths.binaryPath, 0o755);
-  await writeManifest(paths.manifestPath, manifest);
+  const destination = await readPathMetadata(paths.binaryPath);
+  if (destination && (!existing || !destination.isFile())) {
+    throw new Error(
+      `refusing to replace unmanaged binary: ${paths.binaryPath}`,
+    );
+  }
+  const staging = await mkdtemp(
+    join(dirname(paths.binaryPath), ".blip-stage-"),
+  );
+  try {
+    const staged = join(staging, "blip");
+    await copyFile(source, staged);
+    await chmod(staged, 0o755);
+    if (!existing) await writeManifest(paths.manifestPath, manifest);
+    try {
+      if (destination) await rename(staged, paths.binaryPath);
+      else await link(staged, paths.binaryPath);
+    } catch (error) {
+      if (!existing) await rm(paths.manifestPath, { force: true });
+      throw error;
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 
   return {
     binaryPath: paths.binaryPath,

@@ -162,6 +162,8 @@ blip parse scan.pdf --provider paddleocr --orientation-classify --unwarp --out s
   preserve any `.*.blip-backup` files for recovery.
 - Keep credentials in Blip configuration. Never print, copy, or place secrets
   directly in command arguments.
+- Use `blip --version` to check the installed version. Run `blip update` only
+  on explicit request. The update leaves installed skills unchanged.
 - Do not install external programs, change configuration, or run uninstall
   commands unless the user asks.
 

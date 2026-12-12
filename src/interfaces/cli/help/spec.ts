@@ -24,6 +24,9 @@ export const rootCommandSpec: CliCommandSpec = {
   summary: "Personal toolbox for reusable utilities and automation",
   usage: ["blip <command> [options]", "blip help [command [topic]]"],
   runnable: false,
+  options: [
+    { flags: ["--version", "-V"], description: "Print the Blip version" },
+  ],
   subcommands: [
     audioHelp,
     crawlHelp,
@@ -45,6 +48,20 @@ export const rootCommandSpec: CliCommandSpec = {
     transcribeHelp,
     translateHelp,
     uninstallHelp,
+    {
+      name: "update",
+      summary: "Update the managed Linux x64 binary from GitHub Releases",
+      usage: ["blip update"],
+      notes: [
+        "Checks the latest stable release and verifies SHA-256 before installation.",
+        "Installed skills stay unchanged. Refresh them separately with blip skill install --target agents.",
+      ],
+    },
+    {
+      name: "version",
+      summary: "Print the Blip version",
+      usage: ["blip version", "blip --version", "blip -V"],
+    },
     videoHelp,
     weatherHelp,
   ],

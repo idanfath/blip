@@ -80,6 +80,10 @@ describe("user installation", () => {
     await mkdir(paths.skillTargets.agents.rootPath, { recursive: true });
     await installUserSkill("# Blip\n", "agents", { environment });
 
+    await writeFixture(sourcePath, "new binary");
+    await installUserBinary(sourcePath, environment);
+    expect(await readFile(paths.binaryPath, "utf8")).toBe("new binary");
+
     const result = await uninstallUserInstallation(environment, "/usr/bin/bun");
 
     expect(result.removedPaths).toEqual([
@@ -94,6 +98,20 @@ describe("user installation", () => {
     expect(await exists(paths.manifestPath)).toBe(false);
     expect(await readFile(configPath, "utf8")).toBe("BLIP_EXA_API_KEY=secret");
     expect(await readFile(databasePath, "utf8")).toBe("database");
+  });
+
+  test("preserves unmanaged binaries", async () => {
+    const root = await createTemporaryDirectory();
+    const environment = createEnvironment(root);
+    const paths = createUserInstallationPaths(environment);
+    const source = join(root, "new");
+    await writeFixture(source, "new");
+    await writeFixture(paths.binaryPath, "unmanaged");
+    await expect(installUserBinary(source, environment)).rejects.toThrow(
+      "unmanaged binary",
+    );
+    expect(await readFile(paths.binaryPath, "utf8")).toBe("unmanaged");
+    expect(await exists(paths.manifestPath)).toBe(false);
   });
 
   test("detects supported targets and preserves modified skills", async () => {

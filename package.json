@@ -1,5 +1,6 @@
 {
   "name": "blip",
+  "version": "0.1.0",
   "module": "src/index.ts",
   "type": "module",
   "private": true,
@@ -13,6 +14,7 @@
     "typecheck": "bunx tsc --noEmit",
     "check": "bun run format:check && bun run lint && bun run typecheck",
     "build": "bun run scripts/build.ts",
+    "release:assets": "bun run build && bun run scripts/release-assets.ts",
     "install-cli": "bun run build && bun run scripts/install.ts",
     "uninstall-cli": "bun run src/interfaces/cli/index.ts uninstall"
   },

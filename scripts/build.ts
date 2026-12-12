@@ -19,6 +19,7 @@ const bindingModule = createSharpBindingModule({
 
 const result = await Bun.build({
   entrypoints: ["src/interfaces/cli/index.ts"],
+  define: { BLIP_STANDALONE: "true" },
   compile: { outfile: "dist/blip" },
   plugins: [
     {

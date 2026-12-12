@@ -541,12 +541,28 @@ when practical.
 
 ## User installation boundary
 
+The package version is the CLI version. The standalone build embeds
+`install.sh` so updates reuse the same verification and installation logic.
+The installer reads the latest stable version, pins both downloads to its
+tag, checks the binary digest and version, then invokes the verified binary
+to install itself. Only the standalone build supports this internal step.
+The user installer stages the binary next to the destination and replaces
+managed executables by rename so a running process can finish on the old inode.
+
+For a stable Linux x64 glibc build, run `bun run release:assets`. Publish
+`dist/VERSION`, `dist/blip-linux-x64` and `dist/blip-linux-x64.sha256` together
+under the matching `vX.Y.Z` GitHub release. VERSION contains the bare package
+version. The checksum file contains only its binary’s lowercase SHA-256 digest.
+The digest detects mismatched downloads. Both assets rely on the same
+GitHub release publisher for authenticity.
+
 Build and installation scripts own executable installation. Shared installation
 code records exact owned paths so uninstall removes only Blip-managed files.
 Optional agent skills use an explicit allowlist of supported home-directory
 targets. Their paths and content hashes live in the same user installation
-manifest as the binary and shell completions. Skill installation is a separate
-explicit command and never runs as an install-script side effect.
+manifest as the binary and shell completions. Skill installation requires
+an explicit command or the installer’s `--skill` flag.
+Updates leave installed skills unchanged.
 Configuration, credentials, data, caches, downloads, and generated output are
 not installation artifacts and must survive uninstall.
 Registered personal scripts under the XDG data directory are user data and must

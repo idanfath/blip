@@ -35,7 +35,27 @@ blip transcribe interview.mp4 --trim-silence
 
 ## Install
 
-You need [Bun](https://bun.sh/).
+### Linux x64 binary
+
+Once the first [GitHub Release](https://github.com/idanfath/blip/releases)
+is available, Linux x64 users with glibc, curl and GNU coreutils can install
+the latest stable version without Bun or Git.
+
+```sh
+curl -qfsSL https://raw.githubusercontent.com/idanfath/blip/main/install.sh -o install.sh
+sh install.sh
+blip --version
+blip update
+```
+
+Review the script before running it. Use `sh install.sh --skill` to also install
+the bundled agent skill. The installer verifies SHA-256, installs to
+`~/.local/bin/blip` and reports missing optional tools. Updates preserve
+installed skills. See [installation details](docs/configuration.md#installed-files).
+
+### From source
+
+Use this method before the first release or to build locally with [Bun](https://bun.sh/).
 
 ```bash
 git clone https://github.com/idanfath/blip.git
