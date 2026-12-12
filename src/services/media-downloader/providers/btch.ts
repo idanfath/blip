@@ -425,7 +425,7 @@ export function detectBtchPlatform(value: string): BtchPlatform | undefined {
   if (host === "open.spotify.com") {
     const trackIndex = segments[0]?.toLowerCase().startsWith("intl-") ? 1 : 0;
     return segments[trackIndex]?.toLowerCase() === "track" &&
-      Boolean(segments[trackIndex + 1])
+      segments[trackIndex + 1]
       ? "spotify"
       : undefined;
   }
@@ -679,9 +679,7 @@ function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
     }
     case "xiaohongshu": {
       if (resolved.metadata.downloads.length > 0) {
-        const selected = selectBestXiaohongshuDownload(
-          resolved.metadata.downloads,
-        );
+        const selected = selectBestQuality(resolved.metadata.downloads);
         return [
           {
             url: selected.url,
@@ -702,7 +700,7 @@ function selectMedia(resolved: ResolvedBtchMetadata): MediaDownload[] {
       }));
     }
     case "spotify": {
-      const selected = selectBestSpotifyFormat(resolved.metadata.formats);
+      const selected = selectBestQuality(resolved.metadata.formats);
       const extension = normalizeExtension(selected.extension) ?? ".mp3";
       return [
         {
@@ -765,20 +763,14 @@ function readSpotifyFormats(value: unknown): BtchSpotifyFormat[] {
   });
 }
 
-function selectBestXiaohongshuDownload(
-  downloads: readonly BtchXiaohongshuDownload[],
-): BtchXiaohongshuDownload {
-  return [...downloads].sort(
-    (left, right) => qualityScore(right.quality) - qualityScore(left.quality),
-  )[0]!;
-}
-
-function selectBestSpotifyFormat(
-  formats: readonly BtchSpotifyFormat[],
-): BtchSpotifyFormat {
-  return [...formats].sort(
-    (left, right) => qualityScore(right.quality) - qualityScore(left.quality),
-  )[0]!;
+function selectBestQuality<T extends { quality?: string }>(
+  formats: readonly T[],
+): T {
+  return formats.reduce((best, candidate) =>
+    qualityScore(candidate.quality) > qualityScore(best.quality)
+      ? candidate
+      : best,
+  );
 }
 
 function qualityScore(value: string | undefined): number {

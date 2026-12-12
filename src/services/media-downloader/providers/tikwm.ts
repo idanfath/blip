@@ -1,4 +1,4 @@
-import { mkdir, open, rm } from "node:fs/promises";
+import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
 import { isIP } from "node:net";
 import { basename, extname, join, resolve } from "node:path";
 
@@ -539,18 +539,16 @@ function extensionForDownload(
   contentTypeHeader: string | null,
 ): string {
   const contentType = contentTypeHeader?.split(";", 1)[0]?.trim().toLowerCase();
-  const known = contentType
-    ? extensionByContentType[contentType as keyof typeof extensionByContentType]
-    : undefined;
-
-  if (known && extensionMatchesMedia(media.type, contentType!)) {
-    return known;
-  }
-
   if (!contentType || contentType === "application/octet-stream") {
     return (
       extensionFromUrl(media.url, media.type) ?? fallbackExtension(media.type)
     );
+  }
+
+  const known =
+    extensionByContentType[contentType as keyof typeof extensionByContentType];
+  if (known && extensionMatchesMedia(media.type, contentType)) {
+    return known;
   }
 
   throw new Error(
@@ -652,7 +650,7 @@ async function writeUniqueMediaFile(
     const candidate =
       index === 1 ? safeName : `${stem}-${index}${fileExtension}`;
     const outputPath = join(outputDir, candidate);
-    let handle;
+    let handle: FileHandle;
 
     try {
       handle = await open(outputPath, "wx");
@@ -699,10 +697,7 @@ async function writeUniqueMediaFile(
   }
 }
 
-async function writeAll(
-  handle: Awaited<ReturnType<typeof open>>,
-  value: Uint8Array,
-): Promise<void> {
+async function writeAll(handle: FileHandle, value: Uint8Array): Promise<void> {
   let offset = 0;
   while (offset < value.byteLength) {
     const { bytesWritten } = await handle.write(
@@ -858,7 +853,7 @@ function readFiniteNumber(value: unknown): number | undefined {
 
 function readSafeMessage(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const normalized = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const normalized = value.replace(/\p{Cc}/gu, " ").trim();
   return normalized ? normalized.slice(0, 160) : undefined;
 }
 
