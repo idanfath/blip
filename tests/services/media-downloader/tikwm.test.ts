@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -449,6 +449,29 @@ describe("TikwmProvider", () => {
     expect(result.outputPaths).toEqual([
       join(outputDir, "tiktok-7673182947079474454-2.webp"),
     ]);
+  });
+
+  test("removes invalid MP4 output while preserving an existing file", async () => {
+    const outputDir = await makeTemporaryDirectory();
+    const fileName = `tiktok-${videoData.id}.mp4`;
+    const existing = join(outputDir, fileName);
+    await writeFile(existing, "original");
+    const provider = createProvider(async (input) =>
+      String(input).startsWith("https://tikwm.example/api/")
+        ? apiResponse(videoData)
+        : new Response("invalid signature", {
+            headers: { "content-type": "video/mp4" },
+          }),
+    );
+
+    await expect(
+      provider.download({
+        url: `https://www.tiktok.com/@person/video/${videoData.id}`,
+        outputDir,
+      }),
+    ).rejects.toThrow("TikWM video download returned invalid media");
+    expect(await readdir(outputDir)).toEqual([fileName]);
+    expect(await Bun.file(existing).text()).toBe("original");
   });
 
   test("rejects unsupported media content types and empty downloads", async () => {
