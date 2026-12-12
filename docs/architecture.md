@@ -376,8 +376,12 @@ All external commands use structured argument arrays through
 `src/shared/process/run-process.ts`. Never build shell command strings from
 untrusted input.
 
-Captured stdout and stderr are bounded. Timeout and output-limit termination
-send SIGTERM first, then SIGKILL after the grace period.
+Captured stdout and stderr share a byte limit. Timeouts, cancellation, and
+output overflow signal the captured process group on POSIX, including children
+holding pipes after the original process exits. Windows and interactive runs
+signal the direct child only. The runner sends SIGTERM first, then SIGKILL
+after one second if still waiting, and stops reading any remaining pipes.
+Descendants outside the signaled group may continue independently.
 Inherited-stdio mode is reserved for explicit local interactive capabilities
 such as the personal script registry; captured output remains the default.
 

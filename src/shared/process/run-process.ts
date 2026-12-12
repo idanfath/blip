@@ -1,3 +1,4 @@
+import type { ReadableStreamDefaultReader } from "node:stream/web";
 import type { ProcessResult, RunProcessOptions } from "./types.ts";
 
 const defaultMaxOutputBytes = 16 * 1024 * 1024;
@@ -11,6 +12,7 @@ export async function runProcess(
   options.signal?.throwIfAborted();
   const startedAt = performance.now();
   const inheritStdio = options.stdio === "inherit";
+  const useProcessGroup = !inheritStdio && process.platform !== "win32";
   const maxOutputBytes =
     inheritStdio || options.maxOutputBytes === undefined
       ? defaultMaxOutputBytes
@@ -23,6 +25,7 @@ export async function runProcess(
   let forceKill: ReturnType<typeof setTimeout> | undefined;
 
   const subprocess = Bun.spawn([command, ...args], {
+    detached: useProcessGroup,
     cwd: options.cwd,
     env: options.env ? { ...Bun.env, ...options.env } : undefined,
     stdin: inheritStdio ? "inherit" : "ignore",
@@ -30,17 +33,33 @@ export async function runProcess(
     stderr: inheritStdio ? "inherit" : "pipe",
   });
 
+  const stdoutReader = subprocess.stdout?.getReader();
+  const stderrReader = subprocess.stderr?.getReader();
+
+  const sendSignal = (signal: "SIGTERM" | "SIGKILL"): void => {
+    if (useProcessGroup) {
+      try {
+        process.kill(-subprocess.pid, signal);
+        return;
+      } catch {
+        // the process group may have already exited
+      }
+    }
+    if (subprocess.exitCode === null) subprocess.kill(signal);
+  };
+
   const terminate = (): void => {
-    if (terminating || subprocess.exitCode !== null) {
+    if (terminating) {
       return;
     }
 
     terminating = true;
-    subprocess.kill("SIGTERM");
+    sendSignal("SIGTERM");
     forceKill = setTimeout(() => {
-      if (subprocess.exitCode === null) {
-        subprocess.kill("SIGKILL");
-      }
+      sendSignal("SIGKILL");
+      // descendants outside the group may still hold either pipe open
+      void stdoutReader?.cancel().catch(() => {});
+      void stderrReader?.cancel().catch(() => {});
     }, killGraceMs);
   };
 
@@ -62,29 +81,16 @@ export async function runProcess(
         }, options.timeoutMs)
       : undefined;
 
+  const onLimitExceeded = () => {
+    outputLimitExceeded = true;
+    terminate();
+  };
+
   try {
     const [exitCode, stdout, stderr] = await Promise.all([
       subprocess.exited,
-      inheritStdio
-        ? Promise.resolve("")
-        : readOutput(
-            subprocess.stdout as ReadableStream<Uint8Array>,
-            outputBudget,
-            () => {
-              outputLimitExceeded = true;
-              terminate();
-            },
-          ),
-      inheritStdio
-        ? Promise.resolve("")
-        : readOutput(
-            subprocess.stderr as ReadableStream<Uint8Array>,
-            outputBudget,
-            () => {
-              outputLimitExceeded = true;
-              terminate();
-            },
-          ),
+      readOutput(stdoutReader, outputBudget, onLimitExceeded),
+      readOutput(stderrReader, outputBudget, onLimitExceeded),
     ]);
 
     if (outputLimitExceeded) {
@@ -122,11 +128,11 @@ export async function runProcess(
 }
 
 async function readOutput(
-  stream: ReadableStream<Uint8Array>,
+  reader: ReadableStreamDefaultReader<Uint8Array> | undefined,
   budget: { remaining: number },
   onLimitExceeded: () => void,
 ): Promise<string> {
-  const reader = stream.getReader();
+  if (!reader) return "";
   const decoder = new TextDecoder();
   const chunks: string[] = [];
 

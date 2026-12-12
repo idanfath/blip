@@ -71,6 +71,38 @@ describe("runProcess", () => {
     expect(result.durationMs).toBeLessThan(3000);
   });
 
+  test.skipIf(process.platform === "win32")(
+    "times out descendants holding pipes after the parent exits",
+    async () => {
+      const result = await runProcess(
+        "sh",
+        ["-c", "echo started; sleep 4 & exit 0"],
+        {
+          timeoutMs: 150,
+        },
+      );
+
+      expect(result.timedOut).toBe(true);
+      expect(result.stdout).toBe("started\n");
+      expect(result.durationMs).toBeLessThan(2500);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "cancels a running process and its descendants",
+    async () => {
+      const controller = new AbortController();
+      const running = runProcess("sh", ["-c", "sleep 4 & wait"], {
+        signal: controller.signal,
+      });
+      const started = performance.now();
+      setTimeout(() => controller.abort(new Error("cancelled")), 100);
+
+      await expect(running).rejects.toThrow("cancelled");
+      expect(performance.now() - started).toBeLessThan(2500);
+    },
+  );
+
   test("rejects output beyond the configured capture limit", async () => {
     const processPromise = runProcess(
       process.execPath,
