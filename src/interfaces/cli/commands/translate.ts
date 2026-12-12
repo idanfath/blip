@@ -9,6 +9,7 @@ import {
 } from "@src/services/translation/validation.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedTranslateCommand = TranslationRequest & { json: boolean };
 
@@ -96,18 +97,4 @@ function readLanguage(
   } catch (error) {
     throw new CliUsageError((error as Error).message);
   }
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

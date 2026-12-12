@@ -4,6 +4,18 @@ import { parseDownloadCommand } from "@src/interfaces/cli/commands/download.ts";
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
 describe("parseDownloadCommand", () => {
+  test("rejects a missing directory before a metadata-only flag", () => {
+    expect(() =>
+      parseDownloadCommand([
+        "https://www.youtube.com/watch?v=ABC123",
+        "--provider",
+        "yt-dlp",
+        "--dir",
+        "--metadata-only",
+      ]),
+    ).toThrow("--dir requires a value");
+  });
+
   test("parses an automatic download", () => {
     expect(
       parseDownloadCommand([

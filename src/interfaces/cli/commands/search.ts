@@ -11,6 +11,7 @@ import {
 } from "@src/services/search/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedSearchCommand = SearchRequest & { json: boolean };
 
@@ -219,18 +220,4 @@ function readResultLimit(value: string): number {
   }
 
   return parsed;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

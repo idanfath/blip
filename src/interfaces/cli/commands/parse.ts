@@ -17,6 +17,7 @@ import {
 import { rewriteMarkdownImageReferences } from "@src/services/parser/validation.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export const parseOutputFormats = ["markdown", "text", "json"] as const;
 export type ParseOutputFormat = (typeof parseOutputFormats)[number];
@@ -498,20 +499,6 @@ function readNonEmptyOption(value: string, option: string): string {
   }
 
   return normalized;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (value === undefined || value.startsWith("--")) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }
 
 function validateOutputPath(value: string, format: ParseOutputFormat): string {

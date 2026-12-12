@@ -17,6 +17,7 @@ import {
 } from "@src/services/media-downloader/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedDownloadCommand =
   | {
@@ -654,18 +655,4 @@ function readPositiveInteger(value: string, option: string): number {
   }
 
   return parsed;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

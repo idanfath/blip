@@ -12,6 +12,7 @@ import {
 } from "@src/services/fetch/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedFetchCommand = FetchRequest & { json: boolean };
 export type ParsedCrawlCommand = CrawlRequest & { json: boolean };
@@ -327,18 +328,4 @@ function validateOutputOptions(
   if (overwrite && outputPath === undefined) {
     throw new CliUsageError("--force requires --out");
   }
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

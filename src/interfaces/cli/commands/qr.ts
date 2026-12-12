@@ -2,6 +2,7 @@ import { createBlip } from "@src/bootstrap.ts";
 import type { GenerateQrRequest } from "@src/services/qr/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedQrCommand = GenerateQrRequest;
 
@@ -56,18 +57,4 @@ export function parseQrCommand(args: readonly string[]): ParsedQrCommand {
     outputPath,
     overwrite,
   };
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

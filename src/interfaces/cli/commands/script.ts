@@ -7,6 +7,8 @@ import {
 } from "@src/services/script-registry/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
+import { scriptHelp } from "./script.help.ts";
 
 export type ParsedScriptCommand =
   | { operation: "add"; input: AddScriptInput }
@@ -130,6 +132,10 @@ export function formatScriptDetails(script: RegisteredScript): string {
   return `${lines.join("\n")}\n`;
 }
 
+const addFlags = scriptHelp.subcommands
+  ?.find((command) => command.name === "add")
+  ?.options?.flatMap((option) => option.flags);
+
 function parseAddCommand(args: readonly string[]): ParsedScriptCommand {
   const sourcePath = readRequiredValue(args, 0, "script source");
   let name: string | undefined;
@@ -148,31 +154,31 @@ function parseAddCommand(args: readonly string[]): ParsedScriptCommand {
       continue;
     }
     if (option === "--name") {
-      name = readOptionValue(args, ++index, option);
+      name = readOptionValue(args, ++index, option).trim();
       continue;
     }
     if (option === "--title") {
-      title = readOptionValue(args, ++index, option);
+      title = readOptionValue(args, ++index, option).trim();
       continue;
     }
     if (option === "--description") {
-      description = readOptionValue(args, ++index, option);
+      description = readOptionValue(args, ++index, option).trim();
       continue;
     }
     if (option === "--usage") {
-      usage = readOptionValue(args, ++index, option);
+      usage = readOptionValue(args, ++index, option, addFlags).trim();
       continue;
     }
     if (option === "--example") {
-      examples.push(readOptionValue(args, ++index, option));
+      examples.push(readOptionValue(args, ++index, option, addFlags).trim());
       continue;
     }
     if (option === "--entry") {
-      entrypoint = readOptionValue(args, ++index, option);
+      entrypoint = readOptionValue(args, ++index, option).trim();
       continue;
     }
     if (option === "--runtime") {
-      runtime = readRuntime(readOptionValue(args, ++index, option));
+      runtime = readRuntime(readOptionValue(args, ++index, option).trim());
       continue;
     }
     throw new CliUsageError(`unknown option: ${option}`);
@@ -222,15 +228,5 @@ function readRequiredValue(
   if (!value || value.startsWith("-")) {
     throw new CliUsageError(`${label} is required`);
   }
-  return value;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index]?.trim();
-  if (!value) throw new CliUsageError(`${option} requires a value`);
   return value;
 }

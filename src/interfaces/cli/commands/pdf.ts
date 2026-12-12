@@ -8,6 +8,7 @@ import {
 } from "@src/services/document-processor/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 type ParsedPdfDestination = {
   outputPath?: string;
@@ -364,20 +365,20 @@ function parseRender(args: readonly string[]): ParsedRenderPdfCommand {
     const option = args[index];
 
     if (option === "--dir") {
-      outputDir = readOptionValue(args, index, option);
+      outputDir = readOptionValue(args, index + 1, option);
       index += 1;
       continue;
     }
 
     if (option === "--format") {
-      format = readRenderFormat(readOptionValue(args, index, option));
+      format = readRenderFormat(readOptionValue(args, index + 1, option));
       index += 1;
       continue;
     }
 
     if (option === "--dpi") {
       dpi = readBoundedInteger(
-        readOptionValue(args, index, option),
+        readOptionValue(args, index + 1, option),
         option,
         1,
         1200,
@@ -388,7 +389,7 @@ function parseRender(args: readonly string[]): ParsedRenderPdfCommand {
 
     if (option === "--quality") {
       quality = readBoundedInteger(
-        readOptionValue(args, index, option),
+        readOptionValue(args, index + 1, option),
         option,
         1,
         100,
@@ -398,7 +399,7 @@ function parseRender(args: readonly string[]): ParsedRenderPdfCommand {
     }
 
     if (option === "--pages") {
-      pages = readPages(readOptionValue(args, index, option));
+      pages = readPages(readOptionValue(args, index + 1, option));
       index += 1;
       continue;
     }
@@ -580,13 +581,13 @@ function parseMetadataRemove(
     }
     if (option === "--property") {
       properties.push(
-        readMetadataPropertyName(readOptionValue(args, index, option)),
+        readMetadataPropertyName(readOptionValue(args, index + 1, option)),
       );
       index += 1;
       continue;
     }
     if (option === "--out") {
-      outputPath = readOptionValue(args, index, option);
+      outputPath = readOptionValue(args, index + 1, option);
       index += 1;
       continue;
     }
@@ -709,7 +710,7 @@ function parseCreate(args: readonly string[]): ParsedCreatePdfCommand {
     const value = args[index];
 
     if (value === "--out") {
-      outputPath = readOptionValue(args, index, value);
+      outputPath = readOptionValue(args, index + 1, value);
       index += 1;
       continue;
     }
@@ -750,7 +751,7 @@ function parseMerge(args: readonly string[]): ParsedMergePdfCommand {
     const value = args[index];
 
     if (value === "--out") {
-      outputPath = readOptionValue(args, index, value);
+      outputPath = readOptionValue(args, index + 1, value);
       index += 1;
       continue;
     }
@@ -793,13 +794,16 @@ function parseSplit(args: readonly string[]): ParsedSplitPdfCommand {
     const option = args[index];
 
     if (option === "--dir") {
-      outputDir = readOptionValue(args, index, option);
+      outputDir = readOptionValue(args, index + 1, option);
       index += 1;
       continue;
     }
 
     if (option === "--span") {
-      span = readPositiveInteger(readOptionValue(args, index, option), option);
+      span = readPositiveInteger(
+        readOptionValue(args, index + 1, option),
+        option,
+      );
       index += 1;
       continue;
     }
@@ -856,7 +860,7 @@ function parseDestination(
       continue;
     }
 
-    const value = readOptionValue(args, index, option ?? "option");
+    const value = readOptionValue(args, index + 1, option ?? "option");
 
     if (option === "--out") {
       outputPath = value;
@@ -891,20 +895,6 @@ function readInput(args: readonly string[], operation: string): string {
   }
 
   return inputPath;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index + 1];
-
-  if (value === undefined || value.startsWith("--")) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }
 
 export function formatPdfInspection(result: InspectPdfResult): string {

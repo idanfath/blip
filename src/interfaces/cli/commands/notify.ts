@@ -7,6 +7,7 @@ import {
 } from "@src/services/notifier/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export type ParsedNotifyCommand = {
   providers: NotificationProviderSelection[];
@@ -173,18 +174,4 @@ function printNotificationResult(result: NotificationSendResult): void {
       console.error(`  ${delivery.provider}: failed: ${delivery.error}`);
     }
   }
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }

@@ -30,6 +30,7 @@ import {
 import { resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 type MediaCommandDomain = "audio" | "video";
 
@@ -657,7 +658,7 @@ function parseSplitAudio(args: readonly string[]): ParsedSplitAudioCommand {
 
     if (option === "--silence-threshold") {
       silenceThresholdDb = readSilenceThreshold(
-        readSignedOptionValue(args, ++index, option),
+        readOptionValue(args, ++index, option),
       );
       continue;
     }
@@ -921,20 +922,6 @@ function readRequiredInput(
   return inputPath;
 }
 
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value || value.startsWith("-")) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
-}
-
 function readFormat(
   value: string,
   allowedFormats: readonly MediaConvertFormat[],
@@ -1150,20 +1137,6 @@ function readSilenceThreshold(value: string): number {
   }
 
   return threshold;
-}
-
-function readSignedOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value || value.startsWith("--")) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }
 
 function formatStream(stream: MediaStreamInfo): string {

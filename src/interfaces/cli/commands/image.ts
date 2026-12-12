@@ -26,6 +26,7 @@ import {
 } from "@src/services/media-processor/index.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 type ParsedImageDestination = {
   outputPath?: string;
@@ -853,20 +854,6 @@ function readRequiredPositional(
 
   if (!value || value.startsWith("--")) {
     throw new CliUsageError(`${label} is required`);
-  }
-
-  return value;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value || value.startsWith("--")) {
-    throw new CliUsageError(`${option} requires a value`);
   }
 
   return value;

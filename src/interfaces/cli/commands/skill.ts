@@ -15,6 +15,7 @@ import {
 } from "@src/shared/installation/user-installation.ts";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export const bundledBlipSkill = bundledBlipSkillContent;
 
@@ -160,11 +161,7 @@ function parseOptions(args: readonly string[]): SkillOptions {
     }
 
     if (argument === "--target") {
-      const value = args[index + 1];
-
-      if (!value) {
-        throw new CliUsageError("--target requires a value");
-      }
+      const value = readOptionValue(args, index + 1, argument);
 
       if (value !== "auto" && !skillTargets.includes(value as SkillTarget)) {
         throw new CliUsageError(`unsupported skill target: ${value}`);

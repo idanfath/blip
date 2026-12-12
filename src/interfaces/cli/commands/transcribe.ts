@@ -17,6 +17,7 @@ import {
 import { extname, resolve } from "node:path";
 
 import { CliUsageError } from "../errors.ts";
+import { readOptionValue } from "../option-value.ts";
 
 export const transcriptionOutputFormats = ["text", "json"] as const;
 export type TranscriptionOutputFormat =
@@ -310,18 +311,4 @@ function readOutputFormat(value: string): TranscriptionOutputFormat {
   }
 
   return value as TranscriptionOutputFormat;
-}
-
-function readOptionValue(
-  args: readonly string[],
-  index: number,
-  option: string,
-): string {
-  const value = args[index];
-
-  if (!value) {
-    throw new CliUsageError(`${option} requires a value`);
-  }
-
-  return value;
 }
