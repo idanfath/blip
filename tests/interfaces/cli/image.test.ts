@@ -10,6 +10,40 @@ import {
 import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
 describe("parseImageCommand", () => {
+  test("keeps image option errors and destination validation in order", () => {
+    expect(() =>
+      parseImageCommand(["convert", "photo.jpg", "--force"]),
+    ).toThrow("image convert requires --to");
+    expect(() =>
+      parseImageCommand(["resize", "photo.jpg", "--quality"]),
+    ).toThrow("unknown option: --quality");
+    expect(() =>
+      parseImageCommand(["resize", "photo.jpg", "--width", "--force"]),
+    ).toThrow("--width requires a value");
+    expect(
+      parseImageCommand([
+        "resize",
+        "photo.jpg",
+        "--width",
+        "4",
+        "--force",
+        "--out",
+        "copy.jpg",
+        "--width",
+        "7",
+      ]),
+    ).toEqual({
+      operation: "resize",
+      inputPath: "photo.jpg",
+      width: 7,
+      height: undefined,
+      fit: undefined,
+      outputPath: "copy.jpg",
+      overwrite: true,
+      replace: false,
+    });
+  });
+
   test("parses image generation under the image command", () => {
     expect(
       parseImageCommand([

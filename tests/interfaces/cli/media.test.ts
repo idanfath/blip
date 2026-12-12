@@ -11,6 +11,35 @@ import {
 } from "@src/interfaces/cli/commands/media.ts";
 
 describe("audio and video commands", () => {
+  test("preserves media destination errors and format normalization", () => {
+    expect(() => parseVideoCommand(["convert", "clip.mp4", "--force"])).toThrow(
+      "--force requires --out",
+    );
+    expect(() =>
+      parseVideoCommand(["resize", "clip.mp4", "--quality"]),
+    ).toThrow("--quality requires a value");
+    expect(
+      parseVideoCommand(["thumbnail", "clip.mp4", "--at", "0", "--to", "PNG"]),
+    ).toStrictEqual({
+      operation: "thumbnail",
+      inputPath: "clip.mp4",
+      timestampSeconds: 0,
+      format: "png",
+      outputPath: undefined,
+      overwrite: false,
+    });
+    expect(() =>
+      parseAudioCommand([
+        "split",
+        "song.wav",
+        "--duration",
+        "1m",
+        "--strategy",
+        "FIXED",
+      ]),
+    ).toThrow("--strategy must be one of: fixed, silence-before");
+  });
+
   test("parses video generation with Veo aliases", () => {
     expect(
       parseVideoCommand([
