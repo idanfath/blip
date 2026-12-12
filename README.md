@@ -171,7 +171,7 @@ Every capability has typed requests and results. See
 ## Development
 
 ```bash
-bun run check   # formatting and types
+bun run check   # formatting, lint, and types
 bun test
 bun run build   # writes dist/blip
 ```
