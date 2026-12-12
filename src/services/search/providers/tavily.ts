@@ -24,7 +24,7 @@ export class TavilyProvider {
   async search(request: ProviderSearchRequest): Promise<SearchResult> {
     const apiKey = this.config.apiKey;
 
-    if (!apiKey) {
+    if (!apiKey?.trim()) {
       throw new Error("Tavily API key is not configured");
     }
 

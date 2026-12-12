@@ -15,7 +15,7 @@ export class DiscordWebhookProvider {
   async send(request: DiscordNotificationRequest): Promise<void> {
     const webhookUrl = this.config.webhookUrl;
 
-    if (!webhookUrl) {
+    if (!webhookUrl?.trim()) {
       throw new Error("Discord webhook URL is not configured");
     }
 

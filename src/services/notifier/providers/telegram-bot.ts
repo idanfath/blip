@@ -16,11 +16,11 @@ export class TelegramBotProvider {
     const credential = this.config.botToken;
     const chatId = request.chatId ?? this.config.chatId;
 
-    if (!credential) {
+    if (!credential?.trim()) {
       throw new Error("Telegram bot token is not configured");
     }
 
-    if (!chatId) {
+    if (!chatId?.trim()) {
       throw new Error("Telegram chat ID is not configured");
     }
 

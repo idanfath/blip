@@ -28,7 +28,7 @@ export class ExaProvider {
   async search(request: ExaSearchRequest): Promise<SearchResult> {
     const apiKey = this.config.apiKey;
 
-    if (!apiKey) {
+    if (!apiKey?.trim()) {
       throw new Error("Exa API key is not configured");
     }
 

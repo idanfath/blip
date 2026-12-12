@@ -39,7 +39,7 @@ export class RemoveBgProvider implements ImageBackgroundRemover {
   ): Promise<RemoveImageBackgroundResult> {
     const apiKey = this.config.apiKey;
 
-    if (!apiKey) {
+    if (!apiKey?.trim()) {
       throw new Error("remove.bg API key is not configured");
     }
 

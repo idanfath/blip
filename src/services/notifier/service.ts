@@ -29,8 +29,11 @@ export class NotifierService {
 
     const providers = selectNotificationProviders(
       request.providers,
-      Boolean(this.discord.config.webhookUrl),
-      Boolean(this.telegram.config.botToken && this.telegram.config.chatId),
+      Boolean(this.discord.config.webhookUrl?.trim()),
+      Boolean(
+        this.telegram.config.botToken?.trim() &&
+          this.telegram.config.chatId?.trim(),
+      ),
     );
     const deliveries = await Promise.all(
       providers.map((provider) => this.sendWithProvider(provider, request)),
