@@ -1,6 +1,6 @@
 import {
-  fetchWithTimeout,
   type FetchFunction,
+  fetchWithTimeout,
 } from "@src/shared/http/fetch-with-timeout.ts";
 
 import type { DiscordWebhookConfig } from "../config.ts";

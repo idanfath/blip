@@ -11,9 +11,9 @@ import {
   RemoveBgProvider,
 } from "@src/services/media-processor/index.ts";
 import {
+  DiscordWebhookProvider,
   defaultDiscordWebhookConfig,
   defaultTelegramBotConfig,
-  DiscordWebhookProvider,
   NotifierService,
   TelegramBotProvider,
 } from "@src/services/notifier/index.ts";

@@ -1,6 +1,6 @@
 import {
-  fetchWithTimeout,
   type FetchFunction,
+  fetchWithTimeout,
 } from "@src/shared/http/fetch-with-timeout.ts";
 import { readHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
 import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";

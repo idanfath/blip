@@ -1,8 +1,8 @@
 import { basename } from "node:path";
 
 import {
-  fetchWithTimeout,
   type FetchFunction,
+  fetchWithTimeout,
 } from "@src/shared/http/fetch-with-timeout.ts";
 
 import type { RemoveBgConfig } from "../config.ts";
