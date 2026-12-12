@@ -18,13 +18,18 @@ import type {
   WeatherLocation,
   WeatherTarget,
   WeatherUnitSystem,
-  WeatherUnits,
 } from "../types.ts";
 import {
   validateWeatherCurrentRequest,
   validateWeatherForecastRequest,
   validateWeatherHourlyRequest,
 } from "../validation.ts";
+import {
+  readOptionalNumber,
+  readOptionalString,
+  readRecord,
+  weatherUnits,
+} from "./normalization.ts";
 
 const WEATHER_API_BASE_URL = "https://api.weatherapi.com/v1/";
 const DISCLAIMER =
@@ -377,22 +382,6 @@ function targetQuery(target: WeatherTarget): string {
     : `${target.latitude},${target.longitude}`;
 }
 
-function weatherUnits(units: WeatherUnitSystem): WeatherUnits {
-  return units === "metric"
-    ? {
-        temperature: "°C",
-        precipitation: "mm",
-        windSpeed: "km/h",
-        visibility: "km",
-      }
-    : {
-        temperature: "°F",
-        precipitation: "in",
-        windSpeed: "mph",
-        visibility: "mi",
-      };
-}
-
 function readUnitNumber(
   record: Record<string, unknown>,
   prefix: string,
@@ -507,14 +496,6 @@ function readWeatherApiErrorCode(payload: unknown): number | undefined {
   return typeof code === "number" ? code : undefined;
 }
 
-function readRecord(value: unknown, message: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(message);
-  }
-
-  return value as Record<string, unknown>;
-}
-
 function readArray(record: Record<string, unknown>, key: string): unknown[] {
   const value = record[key];
 
@@ -529,44 +510,26 @@ function readRequiredString(
   record: Record<string, unknown>,
   key: string,
 ): string {
-  const value = record[key];
+  const value = readOptionalString(record, key);
 
-  if (typeof value !== "string" || !value.trim()) {
-    throw new Error("WeatherAPI returned an invalid response");
-  }
-
-  return value.trim();
-}
-
-function readOptionalString(
-  record: Record<string, unknown>,
-  key: string,
-): string | undefined {
-  const value = record[key];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function readRequiredNumber(
-  record: Record<string, unknown>,
-  key: string,
-): number {
-  const value = record[key];
-
-  if (typeof value !== "number" || !Number.isFinite(value)) {
+  if (value === undefined) {
     throw new Error("WeatherAPI returned an invalid response");
   }
 
   return value;
 }
 
-function readOptionalNumber(
+function readRequiredNumber(
   record: Record<string, unknown>,
   key: string,
-): number | undefined {
-  const value = record[key];
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
+): number {
+  const value = readOptionalNumber(record, key);
+
+  if (value === undefined) {
+    throw new Error("WeatherAPI returned an invalid response");
+  }
+
+  return value;
 }
 
 function readOptionalFlexibleNumber(

@@ -2,6 +2,7 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { CurrentsConfig } from "../config.ts";
 import type {
@@ -16,6 +17,12 @@ import {
   validateNewsHeadlinesRequest,
   validateNewsSearchRequest,
 } from "../validation.ts";
+import {
+  hostnameSourceName,
+  parsePublishedDate,
+  readArticleUrl,
+  readStringArray,
+} from "./normalization.ts";
 
 const CURRENTS_BASE_URL = "https://api.currentsapi.services/v2/";
 
@@ -244,7 +251,7 @@ function readArticle(
   }
 
   const title = readNonEmptyString(value, "title");
-  const url = readHttpUrl("url" in value ? value.url : undefined);
+  const url = readArticleUrl("url" in value ? value.url : undefined);
 
   if (!title || !url) {
     return undefined;
@@ -253,8 +260,9 @@ function readArticle(
   const parsedUrl = new URL(url);
   const providerArticleId = readNonEmptyString(value, "id");
   const description = readNonEmptyString(value, "description");
-  const imageUrl = readHttpUrl("image" in value ? value.image : undefined);
-  const publishedAt = normalizeDate(readNonEmptyString(value, "published"));
+  const imageUrl = readArticleUrl("image" in value ? value.image : undefined);
+  const published = readNonEmptyString(value, "published");
+  const publishedAt = parsePublishedDate(published) ?? published;
   const language = readNonEmptyString(value, "language");
   const author = readNonEmptyString(value, "author");
   const categories = readStringArray(
@@ -272,59 +280,9 @@ function readArticle(
     ...(author ? { authors: [author] } : {}),
     ...(categories.length > 0 ? { categories } : {}),
     source: {
-      name: parsedUrl.hostname.toLowerCase().replace(/^www\./, ""),
+      name: hostnameSourceName(parsedUrl),
       url: parsedUrl.origin,
     },
     position,
   };
-}
-
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.trim();
-  return normalized || undefined;
-}
-
-function readStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function readHttpUrl(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.toString()
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function normalizeDate(value: string | undefined): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-
-  const timestamp = Date.parse(value);
-  return Number.isNaN(timestamp) ? value : new Date(timestamp).toISOString();
 }

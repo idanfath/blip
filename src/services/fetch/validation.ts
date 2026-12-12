@@ -1,3 +1,5 @@
+import { isHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
+
 import type {
   ProviderCrawlRequest,
   ProviderFetchRequest,
@@ -78,28 +80,19 @@ function validateHttpUrl(value: string): string {
     throw new TypeError("fetch URL must not be empty");
   }
 
-  try {
-    const url = new URL(normalized);
+  const url = URL.parse(normalized);
 
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      !url.hostname ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      throw new TypeError(
-        "fetch URL must be an HTTP or HTTPS URL without credentials",
-      );
-    }
-
-    return url.toString();
-  } catch (error) {
-    if (error instanceof TypeError && error.message.startsWith("fetch URL")) {
-      throw error;
-    }
-
+  if (!url) {
     throw new TypeError("fetch URL must be a valid HTTP or HTTPS URL");
   }
+
+  if (!isHttpUrlWithoutCredentials(url)) {
+    throw new TypeError(
+      "fetch URL must be an HTTP or HTTPS URL without credentials",
+    );
+  }
+
+  return url.toString();
 }
 
 function validateTargets(values: string[] | undefined): string[] | undefined {

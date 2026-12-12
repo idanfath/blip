@@ -2,6 +2,8 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { ExaConfig } from "../config.ts";
 import type {
@@ -11,7 +13,6 @@ import type {
   SearchResultItem,
 } from "../types.ts";
 import {
-  readHttpUrl,
   validateExaSearchOptions,
   validateSearchRequest,
 } from "../validation.ts";
@@ -124,7 +125,9 @@ function readExaResult(
   }
 
   const title = readNonEmptyString(value, "title");
-  const url = readHttpUrl("url" in value ? value.url : undefined);
+  const url = readHttpUrlWithoutCredentials(
+    "url" in value ? value.url : undefined,
+  );
 
   if (!title || !url) {
     return undefined;
@@ -153,21 +156,6 @@ function readHighlights(value: object): string | undefined {
     .filter(Boolean);
 
   return highlights.length > 0 ? highlights.join("\n\n") : undefined;
-}
-
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.trim();
-  return normalized || undefined;
 }
 
 function toExaCategory(category: ExaSearchCategory): string {

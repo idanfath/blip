@@ -2,6 +2,8 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { SerperConfig } from "../config.ts";
 import type {
@@ -9,7 +11,7 @@ import type {
   SearchResult,
   SearchResultItem,
 } from "../types.ts";
-import { readHttpUrl, validateSearchRequest } from "../validation.ts";
+import { validateSearchRequest } from "../validation.ts";
 
 const SERPER_SEARCH_URL = "https://google.serper.dev/search";
 
@@ -117,7 +119,9 @@ function readOrganicResult(
   }
 
   const title = readNonEmptyString(value, "title");
-  const url = readHttpUrl("link" in value ? value.link : undefined);
+  const url = readHttpUrlWithoutCredentials(
+    "link" in value ? value.link : undefined,
+  );
 
   if (!title || !url) {
     return undefined;
@@ -140,19 +144,4 @@ function readOrganicResult(
     ...(snippet ? { snippet } : {}),
     ...(publishedText ? { publishedText } : {}),
   };
-}
-
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.trim();
-  return normalized || undefined;
 }

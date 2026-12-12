@@ -2,6 +2,7 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
 
 import type { TavilyFetchConfig } from "../config.ts";
 import type {
@@ -210,7 +211,7 @@ function readMapUrls(payload: unknown): string[] {
   return [
     ...new Set(
       payload.results
-        .map(readHttpUrl)
+        .map(readHttpUrlWithoutCredentials)
         .filter((url): url is string => url !== undefined),
     ),
   ];
@@ -237,7 +238,9 @@ function readPage(value: unknown, operation: "fetch" | "crawl"): FetchPage {
     throw new Error(`Tavily ${operation} returned an invalid response`);
   }
 
-  const url = readHttpUrl("url" in value ? value.url : undefined);
+  const url = readHttpUrlWithoutCredentials(
+    "url" in value ? value.url : undefined,
+  );
   const content =
     "raw_content" in value && typeof value.raw_content === "string"
       ? value.raw_content.trim()
@@ -258,27 +261,4 @@ function hasFailedResults(payload: unknown): boolean {
     Array.isArray(payload.failed_results) &&
     payload.failed_results.length > 0
   );
-}
-
-function readHttpUrl(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  try {
-    const url = new URL(value);
-
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      !url.hostname ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      return undefined;
-    }
-
-    return url.toString();
-  } catch {
-    return undefined;
-  }
 }

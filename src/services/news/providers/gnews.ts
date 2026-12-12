@@ -2,6 +2,7 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { GNewsConfig } from "../config.ts";
 import type {
@@ -15,6 +16,7 @@ import {
   validateNewsHeadlinesRequest,
   validateNewsSearchRequest,
 } from "../validation.ts";
+import { readArticleUrl } from "./normalization.ts";
 
 const GNEWS_BASE_URL = "https://gnews.io/api/v4/";
 
@@ -216,7 +218,7 @@ function readArticle(
   }
 
   const title = readNonEmptyString(value, "title");
-  const url = readHttpUrl("url" in value ? value.url : undefined);
+  const url = readArticleUrl("url" in value ? value.url : undefined);
   const sourceValue = "source" in value ? value.source : undefined;
 
   if (
@@ -236,11 +238,11 @@ function readArticle(
 
   const providerArticleId = readNonEmptyString(value, "id");
   const description = readNonEmptyString(value, "description");
-  const imageUrl = readHttpUrl("image" in value ? value.image : undefined);
+  const imageUrl = readArticleUrl("image" in value ? value.image : undefined);
   const publishedAt = readNonEmptyString(value, "publishedAt");
   const language = readNonEmptyString(value, "lang");
   const sourceId = readNonEmptyString(sourceValue, "id");
-  const sourceUrl = readHttpUrl(
+  const sourceUrl = readArticleUrl(
     "url" in sourceValue ? sourceValue.url : undefined,
   );
   const countryCode = readNonEmptyString(sourceValue, "country");
@@ -261,34 +263,4 @@ function readArticle(
     },
     position,
   };
-}
-
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.trim();
-  return normalized || undefined;
-}
-
-function readHttpUrl(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.toString()
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }

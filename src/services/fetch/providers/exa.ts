@@ -2,6 +2,8 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readHttpUrlWithoutCredentials } from "@src/shared/http/read-http-url.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { ExaFetchConfig } from "../config.ts";
 import type {
@@ -187,8 +189,10 @@ function readSingleResult(
 }
 
 function readPage(value: object, operation: "fetch" | "crawl"): FetchPage {
-  const url = readHttpUrl("url" in value ? value.url : undefined);
-  const title = readNonEmptyString(value, "title");
+  const url = readHttpUrlWithoutCredentials(
+    "url" in value ? value.url : undefined,
+  );
+  const title = readNonEmptyString(value, "title")?.replace(/\s+/g, " ");
   const content =
     "text" in value && typeof value.text === "string"
       ? value.text.trim()
@@ -249,42 +253,4 @@ function readErrorStatus(value: unknown): number | undefined {
   }
 
   return value.httpStatusCode;
-}
-
-function readHttpUrl(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  try {
-    const url = new URL(value);
-
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      !url.hostname ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      return undefined;
-    }
-
-    return url.toString();
-  } catch {
-    return undefined;
-  }
-}
-
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.replace(/\s+/g, " ").trim();
-  return normalized || undefined;
 }

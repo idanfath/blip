@@ -2,6 +2,7 @@ import {
   fetchWithTimeout,
   type FetchFunction,
 } from "@src/shared/http/fetch-with-timeout.ts";
+import { readNonEmptyString } from "@src/shared/strings/read-non-empty-string.ts";
 
 import type { NewsDataConfig } from "../config.ts";
 import type {
@@ -16,6 +17,12 @@ import {
   validateNewsHeadlinesRequest,
   validateNewsSearchRequest,
 } from "../validation.ts";
+import {
+  hostnameSourceName,
+  parsePublishedDate,
+  readArticleUrl,
+  readStringArray,
+} from "./normalization.ts";
 
 const NEWSDATA_LATEST_URL = "https://newsdata.io/api/1/latest";
 
@@ -256,7 +263,7 @@ function readArticle(
   }
 
   const title = readNonEmptyString(value, "title");
-  const url = readHttpUrl("link" in value ? value.link : undefined);
+  const url = readArticleUrl("link" in value ? value.link : undefined);
 
   if (!title || !url) {
     return undefined;
@@ -265,7 +272,7 @@ function readArticle(
   const parsedUrl = new URL(url);
   const providerArticleId = readNonEmptyString(value, "article_id");
   const description = readNonEmptyString(value, "description");
-  const imageUrl = readHttpUrl(
+  const imageUrl = readArticleUrl(
     "image_url" in value ? value.image_url : undefined,
   );
   const publishedAt = normalizeDate(readNonEmptyString(value, "pubDate"));
@@ -280,8 +287,8 @@ function readArticle(
   const sourceName =
     readNonEmptyString(value, "source_name") ??
     sourceId ??
-    parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
-  const sourceUrl = readHttpUrl(
+    hostnameSourceName(parsedUrl);
+  const sourceUrl = readArticleUrl(
     "source_url" in value ? value.source_url : undefined,
   );
 
@@ -304,43 +311,8 @@ function readArticle(
   };
 }
 
-function readNonEmptyString(value: object, key: string): string | undefined {
-  if (!(key in value)) {
-    return undefined;
-  }
-
-  const candidate = (value as Record<string, unknown>)[key];
-
-  if (typeof candidate !== "string") {
-    return undefined;
-  }
-
-  const normalized = candidate.trim();
-  return normalized || undefined;
-}
-
 function readStringList(value: unknown): string[] {
-  const candidates = Array.isArray(value) ? value : [value];
-
-  return candidates
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function readHttpUrl(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.toString()
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return readStringArray(Array.isArray(value) ? value : [value]);
 }
 
 function normalizeDate(value: string | undefined): string | undefined {
@@ -351,7 +323,5 @@ function normalizeDate(value: string | undefined): string | undefined {
   const candidate = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
     ? `${value.replace(" ", "T")}Z`
     : value;
-  const timestamp = Date.parse(candidate);
-
-  return Number.isNaN(timestamp) ? value : new Date(timestamp).toISOString();
+  return parsePublishedDate(candidate) ?? value;
 }
