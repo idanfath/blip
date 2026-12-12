@@ -103,15 +103,15 @@ export function diagnoseCredentials(
   markItDownAvailable = false,
 ): CredentialDiagnostic[] {
   return [
-    diagnoseImageCredentials(config),
-    diagnoseVideoCredentials(config),
+    diagnoseGenerationCredentials(config, "image"),
+    diagnoseGenerationCredentials(config, "video"),
     diagnoseBackgroundRemovalCredentials(config),
     diagnoseFetchCredentials(config),
     diagnoseParserCredentials(config, markItDownAvailable),
     diagnoseSearchCredentials(config),
     diagnoseNewsCredentials(config),
-    diagnoseSpeechToTextCredentials(config),
-    diagnoseTextToSpeechCredentials(config),
+    diagnoseSpeechCredentials(config.speechToText),
+    diagnoseSpeechCredentials(config.textToSpeech),
     diagnoseWeatherCredentials(config),
     diagnoseDiscordCredentials(config),
     diagnoseTelegramCredentials(config),
@@ -152,93 +152,46 @@ function diagnoseBackgroundRemovalCredentials(
   return { name: "background-removal", status: "ok", details };
 }
 
-function diagnoseImageCredentials(config: AppConfig): CredentialDiagnostic {
-  const configured = Boolean(config.image.vertex.apiKey?.trim());
+function diagnoseGenerationCredentials(
+  config: AppConfig,
+  name: "image" | "video",
+): CredentialDiagnostic {
+  const configured = Boolean(config[name].vertex.apiKey?.trim());
   const details = [
     `Bifrost key: ${formatConfigured(configured)}`,
     "Bifrost base URL: configured",
-    `default model: ${config.image.vertex.defaultModel}`,
+    `default model: ${config[name].vertex.defaultModel}`,
     "output directory: configured",
   ];
 
   if (!configured) {
     return {
-      name: "image",
+      name,
       status: "warning",
       details,
-      message: "Bifrost image generation is not configured",
+      message: `Bifrost ${name} generation is not configured`,
     };
   }
 
-  return { name: "image", status: "ok", details };
-}
-
-function diagnoseVideoCredentials(config: AppConfig): CredentialDiagnostic {
-  const configured = Boolean(config.video.vertex.apiKey?.trim());
-  const details = [
-    `Bifrost key: ${formatConfigured(configured)}`,
-    "Bifrost base URL: configured",
-    `default model: ${config.video.vertex.defaultModel}`,
-    "output directory: configured",
-  ];
-
-  if (!configured) {
-    return {
-      name: "video",
-      status: "warning",
-      details,
-      message: "Bifrost video generation is not configured",
-    };
-  }
-
-  return { name: "video", status: "ok", details };
+  return { name, status: "ok", details };
 }
 
 function diagnoseFetchCredentials(config: AppConfig): CredentialDiagnostic {
   const defaultProvider = config.fetch.defaultProvider;
   const exaConfigured = Boolean(config.fetch.exa.apiKey?.trim());
   const tavilyConfigured = Boolean(config.fetch.tavily.apiKey?.trim());
-  const configuredProviders = [exaConfigured, tavilyConfigured].filter(
-    Boolean,
-  ).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `Exa key: ${formatConfigured(exaConfigured)}`,
     `Tavily key: ${formatConfigured(tavilyConfigured)}`,
   ];
 
-  if (
-    (defaultProvider === "exa" && !exaConfigured) ||
-    (defaultProvider === "tavily" && !tavilyConfigured)
-  ) {
-    return {
-      name: "fetch",
-      status: "failed",
-      details,
-      message: `default fetch provider is missing its key: ${defaultProvider}`,
-    };
-  }
-
-  if (configuredProviders === 0) {
-    return {
-      name: "fetch",
-      status: "warning",
-      details,
-      message: "no fetch providers are configured",
-    };
-  }
-
-  if (configuredProviders > 1 && !defaultProvider) {
-    return {
-      name: "fetch",
-      status: "warning",
-      details,
-      message:
-        "multiple fetch providers are configured; set BLIP_FETCH_PROVIDER or use --provider",
-    };
-  }
-
-  return { name: "fetch", status: "ok", details };
+  return diagnoseProviders(
+    "fetch",
+    defaultProvider,
+    { exa: exaConfigured, tavily: tavilyConfigured },
+    details,
+  );
 }
 
 function diagnoseParserCredentials(
@@ -257,53 +210,16 @@ function diagnoseParserCredentials(
     "MarkItDown: see executable diagnostic",
   ];
 
-  if (
-    (defaultProvider === "llamaparse" && !llamaParseConfigured) ||
-    (defaultProvider === "paddleocr" && !paddleOcrConfigured)
-  ) {
-    return {
-      name: "parser",
-      status: "failed",
-      details,
-      message: `default parser provider is missing its key: ${defaultProvider}`,
-    };
-  }
-
-  if (defaultProvider === "markitdown" && !markItDownAvailable) {
-    return {
-      name: "parser",
-      status: "failed",
-      details,
-      message: "default parser provider is missing its executable: markitdown",
-    };
-  }
-
-  const configuredProviders = [
-    markItDownAvailable,
-    llamaParseConfigured,
-    paddleOcrConfigured,
-  ].filter(Boolean).length;
-
-  if (configuredProviders === 0) {
-    return {
-      name: "parser",
-      status: "warning",
-      details,
-      message: "no parser providers are configured",
-    };
-  }
-
-  if (configuredProviders > 1 && !defaultProvider) {
-    return {
-      name: "parser",
-      status: "warning",
-      details,
-      message:
-        "multiple parser providers are configured; set BLIP_PARSER_PROVIDER or use --provider",
-    };
-  }
-
-  return { name: "parser", status: "ok", details };
+  return diagnoseProviders(
+    "parser",
+    defaultProvider,
+    {
+      llamaparse: llamaParseConfigured,
+      paddleocr: paddleOcrConfigured,
+      markitdown: markItDownAvailable,
+    },
+    details,
+  );
 }
 
 function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
@@ -311,11 +227,6 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
   const serperConfigured = Boolean(config.search.serper.apiKey?.trim());
   const tavilyConfigured = Boolean(config.search.tavily.apiKey?.trim());
   const exaConfigured = Boolean(config.search.exa.apiKey?.trim());
-  const configuredProviders = [
-    serperConfigured,
-    tavilyConfigured,
-    exaConfigured,
-  ].filter(Boolean).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `Serper key: ${formatConfigured(serperConfigured)}`,
@@ -323,39 +234,12 @@ function diagnoseSearchCredentials(config: AppConfig): CredentialDiagnostic {
     `Exa key: ${formatConfigured(exaConfigured)}`,
   ];
 
-  if (
-    (defaultProvider === "serper" && !serperConfigured) ||
-    (defaultProvider === "tavily" && !tavilyConfigured) ||
-    (defaultProvider === "exa" && !exaConfigured)
-  ) {
-    return {
-      name: "search",
-      status: "failed",
-      details,
-      message: `default search provider is missing its key: ${defaultProvider}`,
-    };
-  }
-
-  if (configuredProviders === 0) {
-    return {
-      name: "search",
-      status: "warning",
-      details,
-      message: "no search provider keys are configured",
-    };
-  }
-
-  if (configuredProviders > 1 && !defaultProvider) {
-    return {
-      name: "search",
-      status: "warning",
-      details,
-      message:
-        "multiple search providers are configured; set BLIP_SEARCH_PROVIDER or use --provider",
-    };
-  }
-
-  return { name: "search", status: "ok", details };
+  return diagnoseProviders(
+    "search",
+    defaultProvider,
+    { serper: serperConfigured, tavily: tavilyConfigured, exa: exaConfigured },
+    details,
+  );
 }
 
 function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
@@ -363,11 +247,6 @@ function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
   const gnewsConfigured = Boolean(config.news.gnews.apiKey?.trim());
   const currentsConfigured = Boolean(config.news.currents.apiKey?.trim());
   const newsDataConfigured = Boolean(config.news.newsdata.apiKey?.trim());
-  const configuredProviders = [
-    gnewsConfigured,
-    currentsConfigured,
-    newsDataConfigured,
-  ].filter(Boolean).length;
   const details = [
     `default provider: ${defaultProvider ?? "not set"}`,
     `GNews key: ${formatConfigured(gnewsConfigured)}`,
@@ -375,229 +254,128 @@ function diagnoseNewsCredentials(config: AppConfig): CredentialDiagnostic {
     `NewsData key: ${formatConfigured(newsDataConfigured)}`,
   ];
 
+  return diagnoseProviders(
+    "news",
+    defaultProvider,
+    {
+      gnews: gnewsConfigured,
+      currents: currentsConfigured,
+      newsdata: newsDataConfigured,
+    },
+    details,
+  );
+}
+
+function diagnoseProviders(
+  name: "fetch" | "parser" | "search" | "news",
+  defaultProvider: string | undefined,
+  available: Record<string, boolean>,
+  details: string[],
+): CredentialDiagnostic {
+  if (defaultProvider && !available[defaultProvider]) {
+    const missing = defaultProvider === "markitdown" ? "executable" : "key";
+    return {
+      name,
+      status: "failed",
+      details,
+      message: `default ${name} provider is missing its ${missing}: ${defaultProvider}`,
+    };
+  }
+  const count = Object.values(available).filter(Boolean).length;
+  if (count === 0) {
+    return {
+      name,
+      status: "warning",
+      details,
+      message:
+        name === "search"
+          ? "no search provider keys are configured"
+          : `no ${name} providers are configured`,
+    };
+  }
+  if (count > 1 && !defaultProvider) {
+    return {
+      name,
+      status: "warning",
+      details,
+      message: `multiple ${name} providers are configured; set BLIP_${name.toUpperCase()}_PROVIDER or use --provider`,
+    };
+  }
+  return { name, status: "ok", details };
+}
+
+function diagnoseSpeechCredentials(
+  config: AppConfig["speechToText"] | AppConfig["textToSpeech"],
+): CredentialDiagnostic {
+  const transcribing = "groq" in config;
+  const name = transcribing ? "speech-to-text" : "text-to-speech";
+  const primary = transcribing ? config.groq : config.deepgram;
+  const label = transcribing ? "Groq" : "Deepgram";
+  const { defaultProvider, nineRouter } = config;
+  const primaryConfigured = Boolean(primary.apiKey?.trim());
+  const routerKey = Boolean(nineRouter.apiKey?.trim());
+  const routerModel = Boolean(nineRouter.defaultModel?.trim());
+  const details = [
+    `default provider: ${defaultProvider ?? "not set"}`,
+    `${label} key: ${formatConfigured(primaryConfigured)}`,
+    `${label} default model: ${primary.defaultModel}`,
+    `9Router key: ${formatConfigured(routerKey)}`,
+    "9Router base URL: configured",
+    `9Router default model: ${nineRouter.defaultModel ?? "not set"}`,
+  ];
+  if (!transcribing) {
+    details.push(
+      `default format: ${config.defaultFormat}`,
+      `output directory: ${config.outputDir}`,
+    );
+  }
   if (
-    (defaultProvider === "gnews" && !gnewsConfigured) ||
-    (defaultProvider === "currents" && !currentsConfigured) ||
-    (defaultProvider === "newsdata" && !newsDataConfigured)
+    defaultProvider &&
+    !(defaultProvider === "9router" ? routerKey : primaryConfigured)
   ) {
     return {
-      name: "news",
+      name,
       status: "failed",
       details,
-      message: `default news provider is missing its key: ${defaultProvider}`,
+      message: `default ${name} provider is missing its key: ${defaultProvider}`,
     };
   }
-
-  if (configuredProviders === 0) {
+  if (defaultProvider === "9router" && !routerModel) {
     return {
-      name: "news",
+      name,
+      status: "failed",
+      details,
+      message: `default ${name} provider is missing its model: 9router`,
+    };
+  }
+  if (!routerKey && routerModel) {
+    return {
+      name,
+      status: "failed",
+      details,
+      message: `9router default ${name} model requires its API key`,
+    };
+  }
+  if (!primaryConfigured && !routerModel) {
+    return {
+      name,
       status: "warning",
       details,
-      message: "no news providers are configured",
+      message: routerKey
+        ? `9router has no default ${name} model; select it with an explicit model`
+        : `no ${name} provider is configured`,
     };
   }
-
-  if (configuredProviders > 1 && !defaultProvider) {
+  if (primaryConfigured && routerModel && !defaultProvider) {
+    const variable = transcribing ? "BLIP_STT_PROVIDER" : "BLIP_TTS_PROVIDER";
     return {
-      name: "news",
+      name,
       status: "warning",
       details,
-      message:
-        "multiple news providers are configured; set BLIP_NEWS_PROVIDER or use --provider",
+      message: `multiple ${name} providers are configured; set ${variable} or use --provider`,
     };
   }
-
-  return { name: "news", status: "ok", details };
-}
-
-function diagnoseSpeechToTextCredentials(
-  config: AppConfig,
-): CredentialDiagnostic {
-  const defaultProvider = config.speechToText.defaultProvider;
-  const groqConfigured = Boolean(config.speechToText.groq.apiKey?.trim());
-  const nineRouterKeyConfigured = Boolean(
-    config.speechToText.nineRouter.apiKey?.trim(),
-  );
-  const nineRouterModelConfigured = Boolean(
-    config.speechToText.nineRouter.defaultModel?.trim(),
-  );
-  const nineRouterConfigured =
-    nineRouterKeyConfigured && nineRouterModelConfigured;
-  const configuredProviders = [groqConfigured, nineRouterConfigured].filter(
-    Boolean,
-  ).length;
-  const details = [
-    `default provider: ${defaultProvider ?? "not set"}`,
-    `Groq key: ${formatConfigured(groqConfigured)}`,
-    `Groq default model: ${config.speechToText.groq.defaultModel}`,
-    `9Router key: ${formatConfigured(nineRouterKeyConfigured)}`,
-    "9Router base URL: configured",
-    `9Router default model: ${config.speechToText.nineRouter.defaultModel ?? "not set"}`,
-  ];
-
-  if (defaultProvider === "groq" && !groqConfigured) {
-    return {
-      name: "speech-to-text",
-      status: "failed",
-      details,
-      message: "default speech-to-text provider is missing its key: groq",
-    };
-  }
-
-  if (defaultProvider === "9router" && !nineRouterKeyConfigured) {
-    return {
-      name: "speech-to-text",
-      status: "failed",
-      details,
-      message: "default speech-to-text provider is missing its key: 9router",
-    };
-  }
-
-  if (defaultProvider === "9router" && !nineRouterModelConfigured) {
-    return {
-      name: "speech-to-text",
-      status: "failed",
-      details,
-      message: "default speech-to-text provider is missing its model: 9router",
-    };
-  }
-
-  if (!nineRouterKeyConfigured && nineRouterModelConfigured) {
-    return {
-      name: "speech-to-text",
-      status: "failed",
-      details,
-      message: "9router default speech-to-text model requires its API key",
-    };
-  }
-
-  if (configuredProviders === 0 && nineRouterKeyConfigured) {
-    return {
-      name: "speech-to-text",
-      status: "warning",
-      details,
-      message:
-        "9router has no default speech-to-text model; select it with an explicit model",
-    };
-  }
-
-  if (configuredProviders === 0) {
-    return {
-      name: "speech-to-text",
-      status: "warning",
-      details,
-      message: "no speech-to-text provider is configured",
-    };
-  }
-
-  if (configuredProviders > 1 && !defaultProvider) {
-    return {
-      name: "speech-to-text",
-      status: "warning",
-      details,
-      message:
-        "multiple speech-to-text providers are configured; set BLIP_STT_PROVIDER or use --provider",
-    };
-  }
-
-  return { name: "speech-to-text", status: "ok", details };
-}
-
-function diagnoseTextToSpeechCredentials(
-  config: AppConfig,
-): CredentialDiagnostic {
-  const defaultProvider = config.textToSpeech.defaultProvider;
-  const deepgramConfigured = Boolean(
-    config.textToSpeech.deepgram.apiKey?.trim(),
-  );
-  const nineRouterKeyConfigured = Boolean(
-    config.textToSpeech.nineRouter.apiKey?.trim(),
-  );
-  const nineRouterModelConfigured = Boolean(
-    config.textToSpeech.nineRouter.defaultModel?.trim(),
-  );
-  const nineRouterConfigured =
-    nineRouterKeyConfigured && nineRouterModelConfigured;
-  const configuredProviders = [deepgramConfigured, nineRouterConfigured].filter(
-    Boolean,
-  ).length;
-  const details = [
-    `default provider: ${defaultProvider ?? "not set"}`,
-    `Deepgram key: ${formatConfigured(deepgramConfigured)}`,
-    `Deepgram default model: ${config.textToSpeech.deepgram.defaultModel}`,
-    `9Router key: ${formatConfigured(nineRouterKeyConfigured)}`,
-    "9Router base URL: configured",
-    `9Router default model: ${config.textToSpeech.nineRouter.defaultModel ?? "not set"}`,
-    `default format: ${config.textToSpeech.defaultFormat}`,
-    `output directory: ${config.textToSpeech.outputDir}`,
-  ];
-
-  if (defaultProvider === "deepgram" && !deepgramConfigured) {
-    return {
-      name: "text-to-speech",
-      status: "failed",
-      details,
-      message: "default text-to-speech provider is missing its key: deepgram",
-    };
-  }
-
-  if (defaultProvider === "9router" && !nineRouterKeyConfigured) {
-    return {
-      name: "text-to-speech",
-      status: "failed",
-      details,
-      message: "default text-to-speech provider is missing its key: 9router",
-    };
-  }
-
-  if (defaultProvider === "9router" && !nineRouterModelConfigured) {
-    return {
-      name: "text-to-speech",
-      status: "failed",
-      details,
-      message: "default text-to-speech provider is missing its model: 9router",
-    };
-  }
-
-  if (!nineRouterKeyConfigured && nineRouterModelConfigured) {
-    return {
-      name: "text-to-speech",
-      status: "failed",
-      details,
-      message: "9router default text-to-speech model requires its API key",
-    };
-  }
-
-  if (configuredProviders === 0 && nineRouterKeyConfigured) {
-    return {
-      name: "text-to-speech",
-      status: "warning",
-      details,
-      message:
-        "9router has no default text-to-speech model; select it with an explicit model",
-    };
-  }
-
-  if (configuredProviders === 0) {
-    return {
-      name: "text-to-speech",
-      status: "warning",
-      details,
-      message: "no text-to-speech provider is configured",
-    };
-  }
-
-  if (configuredProviders > 1 && !defaultProvider) {
-    return {
-      name: "text-to-speech",
-      status: "warning",
-      details,
-      message:
-        "multiple text-to-speech providers are configured; set BLIP_TTS_PROVIDER or use --provider",
-    };
-  }
-
-  return { name: "text-to-speech", status: "ok", details };
+  return { name, status: "ok", details };
 }
 
 function diagnoseWeatherCredentials(config: AppConfig): CredentialDiagnostic {
