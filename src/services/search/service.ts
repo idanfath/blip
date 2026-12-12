@@ -5,7 +5,6 @@ import {
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -28,12 +27,6 @@ type SearchCapability = {
   search: (request: SearchRequest) => Promise<SearchOperationResult>;
 };
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type SearchServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -50,7 +43,7 @@ export class SearchService {
     readonly tavily: Pick<TavilyProvider, "config" | "search">,
     readonly exa: Pick<ExaProvider, "config" | "search">,
     readonly defaultProvider?: SearchProvider,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
     options: SearchServiceOptions = {},
   ) {
     this.cache = options.cache;

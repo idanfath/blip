@@ -1,8 +1,5 @@
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
 
 import { defaultMarkItDownConfig, type MarkItDownConfig } from "../config.ts";
 import type {
@@ -14,15 +11,9 @@ import { validateParseInputFile } from "../validation.ts";
 const maxOutputBytes = 64 * 1024 * 1024;
 const doctorTimeoutMs = 5000;
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 type MarkItDownDependencies = {
   which: (binary: string) => string | null;
-  runProcess: ProcessRunner;
+  runProcess: typeof runProcess;
 };
 
 export type MarkItDownDiagnostic = {

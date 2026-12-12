@@ -5,7 +5,6 @@ import {
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -37,12 +36,6 @@ type NewsCapability = {
   ): Promise<NewsHeadlinesResult>;
 };
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type NewsServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -59,7 +52,7 @@ export class NewsService {
     readonly currents: NewsCapability,
     readonly newsdata: NewsCapability,
     readonly defaultProvider?: NewsProvider,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
     readonly defaultLanguage?: string,
     readonly defaultCountry?: string,
     options: NewsServiceOptions = {},

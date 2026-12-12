@@ -1,7 +1,6 @@
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import {
   fetchWithTimeout,
@@ -22,12 +21,6 @@ import {
   validateVertexVideoModel,
 } from "../validation.ts";
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type SleepFunction = (
   milliseconds: number,
   signal?: AbortSignal,
@@ -42,7 +35,7 @@ export class VertexVideoProvider {
   constructor(
     readonly config: VertexVideoConfig,
     private readonly fetchFn: FetchFunction = fetch,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
     private readonly sleepFn: SleepFunction = sleep,
   ) {}
 

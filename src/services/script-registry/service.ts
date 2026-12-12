@@ -25,10 +25,6 @@ import {
 } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
 
 import {
   createDefaultScriptRegistryConfig,
@@ -45,12 +41,6 @@ import {
   type ScriptRuntime,
 } from "./types.ts";
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 const manifestName = "script.json";
 const scriptNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -59,7 +49,7 @@ export class ScriptRegistryService {
 
   constructor(
     config: ScriptRegistryConfig = createDefaultScriptRegistryConfig(),
-    private readonly processRunner: ProcessRunner = runProcess,
+    private readonly processRunner: typeof runProcess = runProcess,
   ) {
     this.config = {
       ...config,

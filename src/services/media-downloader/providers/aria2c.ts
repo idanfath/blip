@@ -4,10 +4,7 @@ import { basename, join, resolve } from "node:path";
 
 import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
 import type { Aria2cConfig } from "../config.ts";
 import { defaultAria2cConfig } from "../config.ts";
 import { Aria2cNotFoundError, Aria2cProcessError } from "../errors.ts";
@@ -17,15 +14,9 @@ import type {
   Aria2cDownloadResult,
 } from "../types.ts";
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 type Aria2cDependencies = {
   which: (binary: string) => string | null;
-  runProcess: ProcessRunner;
+  runProcess: typeof runProcess;
 };
 
 const doctorTimeoutMs = 5000;

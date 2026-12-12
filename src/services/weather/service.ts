@@ -5,7 +5,6 @@ import {
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -44,12 +43,6 @@ type WeatherCapability = {
   ): Promise<WeatherForecastResult>;
 };
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type WeatherServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -68,7 +61,7 @@ export class WeatherService {
     readonly weatherApi: WeatherCapability,
     readonly defaultProvider?: WeatherProvider,
     readonly defaultLocation?: string,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
     options: WeatherServiceOptions = {},
   ) {
     this.cache = options.cache;

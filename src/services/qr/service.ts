@@ -1,7 +1,6 @@
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -12,11 +11,7 @@ import type { GenerateQrRequest, GenerateQrResult } from "./types.ts";
 type QrServiceDependencies = {
   renderTerminal: (content: string) => Promise<string>;
   renderPng: (content: string) => Promise<Uint8Array>;
-  writeOutputFile: (
-    path: string,
-    contents: string | Uint8Array,
-    options?: WriteOutputFileOptions,
-  ) => Promise<void>;
+  writeOutputFile: typeof writeOutputFile;
 };
 
 export class QrService {

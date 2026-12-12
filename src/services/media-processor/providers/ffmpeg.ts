@@ -10,10 +10,7 @@ import {
 } from "@src/shared/files/commit-staged-files.ts";
 import { isFileExistsError } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
 
 import {
   defaultFfmpegConfig,
@@ -53,15 +50,9 @@ import {
   type TrimMediaRequest,
 } from "../types.ts";
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 type FfmpegDependencies = {
   which: (binary: string) => string | null;
-  runProcess: ProcessRunner;
+  runProcess: typeof runProcess;
 };
 
 type ValidatedInput = {

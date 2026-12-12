@@ -5,7 +5,6 @@ import {
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -18,19 +17,13 @@ import {
   validateVertexImageModel,
 } from "../validation.ts";
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export class VertexImageProvider {
   constructor(
     readonly config: VertexImageConfig,
     private readonly fetchFn: FetchFunction = fetch,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
   ) {}
 
   async generate(request: GenerateImageRequest): Promise<GenerateImageResult> {

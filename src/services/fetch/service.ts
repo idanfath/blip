@@ -5,7 +5,6 @@ import {
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -43,12 +42,6 @@ type FetchCapability = {
   crawl: (request: CrawlRequest & { limit: number }) => Promise<CrawlResult>;
 };
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type FetchServiceOptions = {
   cache?: ResultCache;
   cacheTtlMs?: number;
@@ -69,7 +62,7 @@ export class FetchService {
       "config" | "fetch" | "crawl" | "map"
     >,
     readonly defaultProvider?: FetchProvider,
-    private readonly outputWriter: OutputWriter = writeOutputFile,
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
     options: FetchServiceOptions = {},
   ) {
     this.cache = options.cache;

@@ -3,10 +3,7 @@ import { copyFile, readdir, rm, stat } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
 
 import { defaultPdfcpuConfig, type PdfcpuConfig } from "../config.ts";
 import { pdfValidationModes } from "../types.ts";
@@ -45,15 +42,9 @@ import {
   validateSplitOutputs,
 } from "./pdf-files.ts";
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 type PdfcpuDependencies = {
   which: (binary: string) => string | null;
-  runProcess: ProcessRunner;
+  runProcess: typeof runProcess;
 };
 
 const doctorTimeoutMs = 5000;

@@ -1,8 +1,7 @@
-import type { SqliteCache } from "@src/shared/cache/sqlite-cache.ts";
+import type { ResultCache } from "@src/shared/cache/sqlite-cache.ts";
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 import { extname, resolve } from "node:path";
 
@@ -34,15 +33,9 @@ type NineRouterCapability = Pick<
   "config" | "listModels" | "synthesize"
 >;
 
-type ResultCache = Pick<SqliteCache, "get" | "set">;
-
 type TextToSpeechServiceDependencies = {
   cache?: ResultCache;
-  writeOutputFile: (
-    path: string,
-    contents: string | Uint8Array,
-    options?: WriteOutputFileOptions,
-  ) => Promise<void>;
+  writeOutputFile: typeof writeOutputFile;
 };
 
 const MODEL_CATALOG_CACHE_NAMESPACE = "tts-model-catalog:v1";

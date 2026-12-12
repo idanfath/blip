@@ -3,10 +3,7 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 
 import { writeOutputFile } from "@src/shared/files/write-output-file.ts";
 import { runProcess } from "@src/shared/process/run-process.ts";
-import type {
-  ProcessResult,
-  RunProcessOptions,
-} from "@src/shared/process/types.ts";
+import type { ProcessResult } from "@src/shared/process/types.ts";
 import type { YtDlpConfig } from "../config.ts";
 import { defaultYtDlpConfig } from "../config.ts";
 import { YtDlpNotFoundError, YtDlpProcessError } from "../errors.ts";
@@ -24,15 +21,9 @@ import {
   type YtDlpMetadataResult,
 } from "../types.ts";
 
-type ProcessRunner = (
-  command: string,
-  args: readonly string[],
-  options?: RunProcessOptions,
-) => Promise<ProcessResult>;
-
 type YtDlpDependencies = {
   which: (binary: string) => string | null;
-  runProcess: ProcessRunner;
+  runProcess: typeof runProcess;
   fileExists: (path: string) => Promise<boolean>;
 };
 

@@ -6,7 +6,6 @@ import type { Sharp } from "sharp";
 import {
   isFileExistsError,
   writeOutputFile,
-  type WriteOutputFileOptions,
 } from "@src/shared/files/write-output-file.ts";
 
 import type {
@@ -31,12 +30,6 @@ import type {
 import { validateDestination, validateInputPath } from "./image-files.ts";
 import { imageResizeFits, sharpImageFormats } from "../types.ts";
 
-type OutputWriter = (
-  path: string,
-  contents: string | Uint8Array,
-  options?: WriteOutputFileOptions,
-) => Promise<void>;
-
 type WriteTransformOptions = TransformDestination & {
   inputPath: string;
   operation: ImageTransformOperation;
@@ -53,7 +46,9 @@ export class SharpProvider
     ImageRotator,
     ImageInspector
 {
-  constructor(private readonly outputWriter: OutputWriter = writeOutputFile) {}
+  constructor(
+    private readonly outputWriter: typeof writeOutputFile = writeOutputFile,
+  ) {}
 
   async compress(request: CompressImageRequest): Promise<ImageTransformResult> {
     const sharp = await loadSharp();
@@ -485,7 +480,7 @@ function extensionForFormat(format: SharpImageFormat): string {
 async function replaceFileAtomically(
   inputPath: string,
   data: Uint8Array,
-  outputWriter: OutputWriter,
+  outputWriter: typeof writeOutputFile,
 ): Promise<void> {
   const temporaryPath = join(
     dirname(inputPath),
