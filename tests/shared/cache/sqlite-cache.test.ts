@@ -71,7 +71,7 @@ describe("SqliteCache", () => {
     expect(expired.get()).toEqual({ count: 1n });
     cache.set("weather", "tomorrow", true, 10);
     expect(expired.get()).toEqual({ count: 0n });
-    expect(cache.get("news", "live")).toBe(true);
+    expect(cache.get<boolean>("news", "live")).toBe(true);
   });
 
   test("deletes entries explicitly", () => {
