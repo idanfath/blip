@@ -9,8 +9,9 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+
+import { resolveHome, resolveXdgHome } from "@src/shared/files/xdg-home.ts";
 
 export type InstallationEnvironment = Record<string, string | undefined>;
 
@@ -72,16 +73,10 @@ export type DetectedSkillTarget = {
 export function createUserInstallationPaths(
   environment: InstallationEnvironment = Bun.env,
 ): UserInstallationPaths {
-  const home = resolve(environment.HOME?.trim() || homedir());
-  const configHome = resolve(
-    environment.XDG_CONFIG_HOME?.trim() || join(home, ".config"),
-  );
-  const dataHome = resolve(
-    environment.XDG_DATA_HOME?.trim() || join(home, ".local", "share"),
-  );
-  const stateHome = resolve(
-    environment.XDG_STATE_HOME?.trim() || join(home, ".local", "state"),
-  );
+  const home = resolveHome(environment);
+  const configHome = resolveXdgHome(environment, "XDG_CONFIG_HOME");
+  const dataHome = resolveXdgHome(environment, "XDG_DATA_HOME");
+  const stateHome = resolveXdgHome(environment, "XDG_STATE_HOME");
 
   return {
     binaryPath: join(home, ".local", "bin", "blip"),

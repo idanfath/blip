@@ -1,8 +1,7 @@
-import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-
 import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { resolveXdgHome } from "@src/shared/files/xdg-home.ts";
 
 import type { SqliteDatabaseConfig } from "./types.ts";
 
@@ -14,9 +13,8 @@ export const defaultSqliteDatabaseConfig: SqliteDatabaseConfig = {
 export function createDefaultSqliteDatabasePath(
   environment: Record<string, string | undefined> = Bun.env,
 ): string {
-  const configuredHome = environment.XDG_DATA_HOME?.trim();
-  const dataHome = configuredHome || join(homedir(), ".local", "share");
-  return resolve(dataHome, "blip", "blip.sqlite");
+  const dataHome = resolveXdgHome(environment, "XDG_DATA_HOME");
+  return join(dataHome, "blip", "blip.sqlite");
 }
 
 export function openSqliteDatabase(

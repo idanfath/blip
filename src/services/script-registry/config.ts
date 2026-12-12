@@ -1,5 +1,6 @@
-import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { join } from "node:path";
+
+import { resolveXdgHome } from "@src/shared/files/xdg-home.ts";
 
 import type { ScriptRuntime } from "./types.ts";
 
@@ -13,12 +14,7 @@ export type ScriptRegistryConfig = {
 export function createDefaultScriptRegistryConfig(
   environment: ScriptRegistryEnvironment = Bun.env,
 ): ScriptRegistryConfig {
-  const home = resolve(environment.HOME?.trim() || homedir());
-  const configuredDataHome = environment.XDG_DATA_HOME?.trim();
-  const dataHome =
-    configuredDataHome && isAbsolute(configuredDataHome)
-      ? configuredDataHome
-      : join(home, ".local", "share");
+  const dataHome = resolveXdgHome(environment, "XDG_DATA_HOME");
 
   return {
     rootDir: join(dataHome, "blip", "scripts"),

@@ -33,6 +33,25 @@ afterEach(async () => {
 });
 
 describe("user installation", () => {
+  test("uses the supplied home when XDG installation paths are relative", () => {
+    const home = "/home/tester";
+    const paths = createUserInstallationPaths({
+      HOME: home,
+      XDG_CONFIG_HOME: "relative-config",
+      XDG_DATA_HOME: "relative-data",
+      XDG_STATE_HOME: "relative-state",
+    });
+
+    expect(paths.manifestPath).toBe(
+      join(home, ".local/state/blip/install.json"),
+    );
+    expect(paths.knownCompletionPaths).toEqual([
+      join(home, ".config/fish/completions/blip.fish"),
+      join(home, ".local/share/bash-completion/completions/blip"),
+      join(home, ".local/share/zsh/site-functions/_blip"),
+    ]);
+  });
+
   test("installs a binary and removes owned files while preserving data", async () => {
     const root = await createTemporaryDirectory();
     const environment = createEnvironment(root);

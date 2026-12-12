@@ -55,6 +55,23 @@ describe("readRuntimeEnvironment", () => {
     });
   });
 
+  test("loads the supplied home's config when XDG config is relative", async () => {
+    const home = await createTemporaryDirectory();
+    const directory = join(home, ".config", "blip");
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, ".env"),
+      "BLIP_WEATHER_LOCATION=Makassar\n",
+    );
+
+    expect(
+      readRuntimeEnvironment({
+        HOME: home,
+        XDG_CONFIG_HOME: "relative-config",
+      }),
+    ).toMatchObject({ BLIP_WEATHER_LOCATION: "Makassar" });
+  });
+
   test("loads an explicit environment file", async () => {
     const directory = await createTemporaryDirectory();
     const path = join(directory, "custom.env");

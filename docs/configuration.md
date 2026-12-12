@@ -10,8 +10,8 @@ From highest to lowest priority:
 
 1. The process environment.
 2. `.env` in the current working directory, loaded by Bun.
-3. The file named by `BLIP_ENV_FILE`, or `${XDG_CONFIG_HOME:-~/.config}/blip/.env`
-   when that variable is not set.
+3. The file named by `BLIP_ENV_FILE`, or `blip/.env` under the XDG config
+   directory when `BLIP_ENV_FILE` is unset.
 
 A missing default file is ignored. A missing `BLIP_ENV_FILE` is an error.
 
@@ -37,6 +37,12 @@ executable alongside configured remote parsers. When several are available,
 set `BLIP_PARSER_PROVIDER` or pass `--provider` to `blip parse`.
 
 ## Installed files
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` accept absolute paths.
+Unset, empty, or relative values use the defaults below. `~` means the supplied
+`HOME`, or the system home directory when `HOME` is unset or empty. To keep
+using files created by an older version with a relative XDG setting, set that
+variable to the absolute path of the previous directory.
 
 | Path | Content | Removed by `blip uninstall` |
 | --- | --- | --- |

@@ -55,12 +55,15 @@ describe("createAppConfig", () => {
     });
   });
 
-  test("ignores a relative XDG data home for script storage", () => {
+  test("uses the supplied home for database and scripts when XDG data is relative", () => {
     const config = createAppConfig({
       HOME: "/home/tester",
       XDG_DATA_HOME: "relative-data",
     });
 
+    expect(config.database.path).toBe(
+      "/home/tester/.local/share/blip/blip.sqlite",
+    );
     expect(config.scriptRegistry.rootDir).toBe(
       "/home/tester/.local/share/blip/scripts",
     );

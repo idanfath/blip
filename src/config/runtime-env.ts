@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
+
+import { resolveXdgHome } from "@src/shared/files/xdg-home.ts";
 
 import type { Environment } from "./env.ts";
 
@@ -37,9 +38,7 @@ export function readRuntimeEnvironment(
 export function getDefaultEnvironmentFilePath(
   environment: Environment = Bun.env,
 ): string {
-  const configuredHome = environment.XDG_CONFIG_HOME?.trim();
-  const configHome = configuredHome || join(homedir(), ".config");
-  return resolve(configHome, "blip", ".env");
+  return join(resolveXdgHome(environment, "XDG_CONFIG_HOME"), "blip", ".env");
 }
 
 function readExplicitEnvironmentFile(
