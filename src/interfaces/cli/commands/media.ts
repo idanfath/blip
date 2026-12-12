@@ -15,6 +15,7 @@ import {
   type MediaSplitStrategy,
   type MediaStreamInfo,
   type MediaThumbnailFormat,
+  type MediaTransformResult,
   type MediaVideoFormat,
   type SplitMediaResult,
 } from "@src/services/media-processor/index.ts";
@@ -219,7 +220,7 @@ async function runMedia(
     overwrite: parsed.overwrite,
     ...("replace" in parsed ? { replace: parsed.replace } : {}),
   };
-  let result;
+  let result: MediaTransformResult;
 
   switch (parsed.operation) {
     case "convert":
@@ -877,7 +878,7 @@ function parseDestination(
   let replace = false;
 
   for (let index = 1; index < args.length; index += 1) {
-    const option = args[index]!;
+    const option = args[index] ?? "";
 
     if (option === "--out") {
       outputPath = readOptionValue(args, ++index, option);
@@ -888,9 +889,7 @@ function parseDestination(
         throw new CliUsageError("--replace is not supported for thumbnails");
       }
       replace = true;
-    } else if (parseSpecificFlag(option)) {
-      continue;
-    } else {
+    } else if (!parseSpecificFlag(option)) {
       const value = readOptionValue(args, ++index, option);
       if (!parseSpecific(option, value)) {
         throw new CliUsageError(`unknown option: ${option}`);
@@ -1065,41 +1064,22 @@ export function parseMediaTimestamp(
   value: string,
   option = "timestamp",
 ): number {
-  const durationMatch = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/i.exec(value);
-  if (durationMatch) {
-    const amount = Number(durationMatch[1]);
-    const multiplier = {
-      ms: 0.001,
-      s: 1,
-      m: 60,
-      h: 3600,
-    }[durationMatch[2]!.toLowerCase()]!;
-    return amount * multiplier;
+  const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)?$/i.exec(value);
+  if (duration) {
+    const unit = duration[2]?.toLowerCase();
+    const multiplier =
+      unit === "ms" ? 0.001 : unit === "m" ? 60 : unit === "h" ? 3600 : 1;
+    const seconds = Number(duration[1]) * multiplier;
+    if (Number.isFinite(seconds)) return seconds;
   }
 
-  if (/^\d+(?:\.\d+)?$/.test(value)) {
-    const seconds = Number(value);
-    if (Number.isFinite(seconds)) {
-      return seconds;
-    }
-  }
-
-  const parts = value.split(":");
-  if (parts.length === 2 || parts.length === 3) {
-    const [hoursText, minutesText, secondsText] =
-      parts.length === 3 ? parts : ["0", parts[0], parts[1]];
-    if (
-      /^\d+$/.test(hoursText!) &&
-      /^\d{1,2}$/.test(minutesText!) &&
-      /^\d{1,2}(?:\.\d+)?$/.test(secondsText!)
-    ) {
-      const hours = Number(hoursText);
-      const minutes = Number(minutesText);
-      const seconds = Number(secondsText);
-      if (minutes < 60 && seconds < 60) {
-        return hours * 3600 + minutes * 60 + seconds;
-      }
-    }
+  const clock = /^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/.exec(value);
+  if (clock) {
+    const hours = Number(clock[1] ?? 0);
+    const minutes = Number(clock[2]);
+    const seconds = Number(clock[3]);
+    const total = hours * 3600 + minutes * 60 + seconds;
+    if (minutes < 60 && seconds < 60 && Number.isFinite(total)) return total;
   }
 
   throw new CliUsageError(
@@ -1184,13 +1164,13 @@ function formatByteSize(bytes: number): string {
     return `${bytes} B`;
   }
 
-  const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
-  let unit = units[0]!;
+  let unit = "KB";
 
-  for (let index = 1; index < units.length && value >= 1024; index += 1) {
+  for (const next of ["MB", "GB", "TB"]) {
+    if (value < 1024) break;
     value /= 1024;
-    unit = units[index]!;
+    unit = next;
   }
 
   return `${value.toFixed(1)} ${unit}`;

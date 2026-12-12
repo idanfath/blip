@@ -272,6 +272,9 @@ describe("audio and video commands", () => {
   });
 
   test("parses supported timestamp forms", () => {
+    const huge = "9".repeat(310);
+    expect(() => parseMediaTimestamp(`${huge}h`)).toThrow("timestamp");
+    expect(() => parseMediaTimestamp(`${huge}:00:00`)).toThrow("timestamp");
     expect(parseMediaTimestamp("55")).toBe(55);
     expect(parseMediaTimestamp("700ms")).toBeCloseTo(0.7);
     expect(parseMediaTimestamp("20m")).toBe(1200);
