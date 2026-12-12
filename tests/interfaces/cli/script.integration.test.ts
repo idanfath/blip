@@ -34,6 +34,7 @@ describe("script CLI integration", () => {
     const add = Bun.spawn({
       cmd: [
         process.execPath,
+        "--no-env-file",
         "run",
         "src/interfaces/cli/index.ts",
         "script",
@@ -52,6 +53,7 @@ describe("script CLI integration", () => {
     const run = Bun.spawn({
       cmd: [
         process.execPath,
+        "--no-env-file",
         "run",
         "src/interfaces/cli/index.ts",
         "script",
@@ -79,6 +81,7 @@ describe("script CLI integration", () => {
     const help = Bun.spawn({
       cmd: [
         process.execPath,
+        "--no-env-file",
         "run",
         "src/interfaces/cli/index.ts",
         "script",
@@ -100,6 +103,7 @@ describe("script CLI integration", () => {
     const failure = Bun.spawn({
       cmd: [
         process.execPath,
+        "--no-env-file",
         "run",
         "src/interfaces/cli/index.ts",
         "script",

@@ -179,5 +179,10 @@ bun test
 bun run build   # writes dist/blip
 ```
 
+Tests use temporary HOME and XDG directories, clear inherited environment
+variables except PATH, and reject unmocked fetch calls. CLI test subprocesses
+disable Bun's automatic environment-file loading. The test preload does not
+sandbox other network APIs or external processes.
+
 Read [`AGENTS.md`](AGENTS.md) before making changes and
 [`docs/architecture.md`](docs/architecture.md) before changing code structure.
