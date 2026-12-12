@@ -42,10 +42,18 @@ export class SearchService {
     readonly serper: SearchCapability,
     readonly tavily: SearchCapability,
     readonly exa: SearchCapability<ExaSearchRequest>,
-    providerOrOptions?: SearchProvider | SearchServiceOptions,
-    outputWriter?: typeof writeOutputFile,
-    cacheOptions: Pick<SearchServiceOptions, "cache" | "cacheTtlMs"> = {},
+    ...args:
+      | [options: SearchServiceOptions]
+      | [
+          providerOrOptions?: SearchProvider,
+          outputWriter?: typeof writeOutputFile,
+          cacheOptions?: Pick<SearchServiceOptions, "cache" | "cacheTtlMs">,
+        ]
   ) {
+    const [providerOrOptions, outputWriter, cacheOptions] = args;
+    if (typeof providerOrOptions === "object" && args.length > 1) {
+      throw new TypeError("cannot mix named and positional service options");
+    }
     const options =
       typeof providerOrOptions === "object"
         ? providerOrOptions

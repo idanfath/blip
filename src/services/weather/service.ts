@@ -52,11 +52,20 @@ export class WeatherService {
   constructor(
     readonly openMeteo: WeatherCapability,
     readonly weatherApi: WeatherCapability,
-    providerOrOptions?: WeatherProvider | WeatherServiceOptions,
-    defaultLocation?: string,
-    outputWriter?: typeof writeOutputFile,
-    cacheOptions: Pick<WeatherServiceOptions, "cache" | "cacheTtlMs"> = {},
+    ...args:
+      | [options: WeatherServiceOptions]
+      | [
+          providerOrOptions?: WeatherProvider,
+          defaultLocation?: string,
+          outputWriter?: typeof writeOutputFile,
+          cacheOptions?: Pick<WeatherServiceOptions, "cache" | "cacheTtlMs">,
+        ]
   ) {
+    const [providerOrOptions, defaultLocation, outputWriter, cacheOptions] =
+      args;
+    if (typeof providerOrOptions === "object" && args.length > 1) {
+      throw new TypeError("cannot mix named and positional service options");
+    }
     const options =
       typeof providerOrOptions === "object"
         ? providerOrOptions

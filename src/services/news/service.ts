@@ -50,12 +50,26 @@ export class NewsService {
     readonly gnews: NewsCapability,
     readonly currents: NewsCapability,
     readonly newsdata: NewsCapability,
-    providerOrOptions?: NewsProvider | NewsServiceOptions,
-    outputWriter?: typeof writeOutputFile,
-    defaultLanguage?: string,
-    defaultCountry?: string,
-    cacheOptions: Pick<NewsServiceOptions, "cache" | "cacheTtlMs"> = {},
+    ...args:
+      | [options: NewsServiceOptions]
+      | [
+          providerOrOptions?: NewsProvider,
+          outputWriter?: typeof writeOutputFile,
+          defaultLanguage?: string,
+          defaultCountry?: string,
+          cacheOptions?: Pick<NewsServiceOptions, "cache" | "cacheTtlMs">,
+        ]
   ) {
+    const [
+      providerOrOptions,
+      outputWriter,
+      defaultLanguage,
+      defaultCountry,
+      cacheOptions,
+    ] = args;
+    if (typeof providerOrOptions === "object" && args.length > 1) {
+      throw new TypeError("cannot mix named and positional service options");
+    }
     const options =
       typeof providerOrOptions === "object"
         ? providerOrOptions

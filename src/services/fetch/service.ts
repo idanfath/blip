@@ -59,10 +59,18 @@ export class FetchService {
   constructor(
     readonly exa: FetchCapability,
     readonly tavily: FetchCapability & MapCapability,
-    providerOrOptions?: FetchProvider | FetchServiceOptions,
-    outputWriter?: typeof writeOutputFile,
-    cacheOptions: Pick<FetchServiceOptions, "cache" | "cacheTtlMs"> = {},
+    ...args:
+      | [options: FetchServiceOptions]
+      | [
+          providerOrOptions?: FetchProvider,
+          outputWriter?: typeof writeOutputFile,
+          cacheOptions?: Pick<FetchServiceOptions, "cache" | "cacheTtlMs">,
+        ]
   ) {
+    const [providerOrOptions, outputWriter, cacheOptions] = args;
+    if (typeof providerOrOptions === "object" && args.length > 1) {
+      throw new TypeError("cannot mix named and positional service options");
+    }
     const options =
       typeof providerOrOptions === "object"
         ? providerOrOptions
