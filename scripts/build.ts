@@ -120,11 +120,11 @@ function createSharpBindingModule(options: SharpBindingModuleOptions): string {
 
   return `${imports}
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { resolveXdgHome } from ${JSON.stringify(resolve("src/shared/files/xdg-home.ts"))};
+import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 
-const cacheHome = resolve(process.env.XDG_CACHE_HOME?.trim() || join(homedir(), ".cache"));
+const cacheHome = resolveXdgHome(process.env, "XDG_CACHE_HOME");
 const packageRoot = join(
   cacheHome,
   "blip",

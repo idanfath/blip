@@ -38,7 +38,8 @@ set `BLIP_PARSER_PROVIDER` or pass `--provider` to `blip parse`.
 
 ## Installed files
 
-`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` accept absolute paths.
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME`
+accept absolute paths.
 Unset, empty, or relative values use the defaults below. `~` means the supplied
 `HOME`, or the system home directory when `HOME` is unset or empty. To keep
 using files created by an older version with a relative XDG setting, set that

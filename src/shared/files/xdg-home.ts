@@ -4,6 +4,7 @@ import { isAbsolute, resolve } from "node:path";
 type PathEnvironment = Record<string, string | undefined>;
 
 const defaults = {
+  XDG_CACHE_HOME: ".cache",
   XDG_CONFIG_HOME: ".config",
   XDG_DATA_HOME: ".local/share",
   XDG_STATE_HOME: ".local/state",
