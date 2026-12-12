@@ -1,3 +1,4 @@
+import { argumentAfter, lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,8 +25,10 @@ describe("PdfcpuProvider", () => {
     let capturedArgs: readonly string[] = [];
     const provider = createProvider(async (command, args) => {
       capturedArgs = args;
-      const mergeIndex = args.indexOf("merge");
-      await Bun.write(args[mergeIndex + 1]!, "%PDF-1.7\nmerged\n%%EOF\n");
+      await Bun.write(
+        argumentAfter(args, "merge"),
+        "%PDF-1.7\nmerged\n%%EOF\n",
+      );
       return processResult(command, args);
     });
 
@@ -192,7 +195,7 @@ describe("PdfcpuProvider", () => {
     const calls: string[][] = [];
     const provider = createProvider(async (command, args) => {
       calls.push([...args]);
-      await Bun.write(args.at(-1)!, "%PDF-1.7\nchanged\n%%EOF\n");
+      await Bun.write(lastArgument(args), "%PDF-1.7\nchanged\n%%EOF\n");
       return processResult(command, args);
     });
 
@@ -231,8 +234,10 @@ describe("PdfcpuProvider", () => {
     let capturedArgs: readonly string[] = [];
     const provider = createProvider(async (command, args) => {
       capturedArgs = args;
-      const importIndex = args.indexOf("import");
-      await Bun.write(args[importIndex + 1]!, "%PDF-1.7\ncreated\n%%EOF\n");
+      await Bun.write(
+        argumentAfter(args, "import"),
+        "%PDF-1.7\ncreated\n%%EOF\n",
+      );
       return processResult(command, args);
     });
 
@@ -258,10 +263,9 @@ describe("PdfcpuProvider", () => {
     const mutableCalls = calls as string[][];
     const provider = createProvider(async (command, args) => {
       mutableCalls.push([...args]);
-      const splitIndex = args.indexOf("split");
 
-      if (splitIndex >= 0) {
-        const outputDir = args[splitIndex + 2]!;
+      if (args.includes("split")) {
+        const outputDir = argumentAfter(args, "split", 2);
         await Bun.write(
           join(outputDir, "report_1-2.pdf"),
           "%PDF-1.7\none\n%%EOF\n",
@@ -271,7 +275,7 @@ describe("PdfcpuProvider", () => {
           "%PDF-1.7\ntwo\n%%EOF\n",
         );
       } else {
-        const outputPath = args.at(-1)!;
+        const outputPath = lastArgument(args);
         await Bun.write(outputPath, "%PDF-1.7\nrotated\n%%EOF\n");
       }
 

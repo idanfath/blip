@@ -30,12 +30,13 @@ afterAll(async () => {
 test.skipIf(!ffmpeg || !ffprobe)(
   "FFmpeg runtime supports every documented initial media format",
   async () => {
+    if (!ffmpeg || !ffprobe) throw new Error("FFmpeg tools are unavailable");
     temporaryDirectory = await mkdtemp(join(tmpdir(), "blip-ffmpeg-runtime-"));
     const inputPath = join(temporaryDirectory, "source.mp4");
-    await generateFixture(inputPath);
+    await generateFixture(ffmpeg, inputPath);
     const provider = new FfmpegProvider({
-      binary: ffmpeg!,
-      probeBinary: ffprobe!,
+      binary: ffmpeg,
+      probeBinary: ffprobe,
       timeoutMs: 30_000,
     });
     const inputInspection = await provider.inspect({ inputPath });
@@ -108,8 +109,9 @@ test.skipIf(!ffmpeg || !ffprobe)(
       [354, 354],
     );
 
+    if (!webmPath) throw new Error("expected a WebM conversion");
     for (const format of mediaRemuxFormats) {
-      const remuxInput = format === "webm" ? webmPath! : inputPath;
+      const remuxInput = format === "webm" ? webmPath : inputPath;
       const before = await provider.inspect({ inputPath: remuxInput });
       const remuxed = await provider.remux({ inputPath: remuxInput, format });
       const after = await provider.inspect({ inputPath: remuxed.outputPath });
@@ -133,7 +135,7 @@ test.skipIf(!ffmpeg || !ffprobe)(
     }
 
     const silenceInputPath = join(temporaryDirectory, "silence.wav");
-    await generateSilenceFixture(silenceInputPath);
+    await generateSilenceFixture(ffmpeg, silenceInputPath);
     const silenceTrimmed = await provider.convert({
       inputPath: silenceInputPath,
       outputPath: join(temporaryDirectory, "silence-trimmed.wav"),
@@ -210,10 +212,13 @@ function videoStreamOf(
   return stream;
 }
 
-async function generateFixture(outputPath: string): Promise<void> {
+async function generateFixture(
+  binary: string,
+  outputPath: string,
+): Promise<void> {
   const process = Bun.spawn(
     [
-      ffmpeg!,
+      binary,
       "-hide_banner",
       "-loglevel",
       "error",
@@ -256,10 +261,13 @@ async function generateFixture(outputPath: string): Promise<void> {
   }
 }
 
-async function generateSilenceFixture(outputPath: string): Promise<void> {
+async function generateSilenceFixture(
+  binary: string,
+  outputPath: string,
+): Promise<void> {
   const process = Bun.spawn(
     [
-      ffmpeg!,
+      binary,
       "-hide_banner",
       "-loglevel",
       "error",

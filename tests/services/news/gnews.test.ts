@@ -191,7 +191,8 @@ describe("GNews search filters", () => {
       searchFields: ["title", "description"],
     });
 
-    const url = new URL(input!);
+    if (!input) throw new Error("missing GNews request");
+    const url = new URL(input);
     expect(url.searchParams.get("from")).toBe("2026-08-01T00:00:00.000Z");
     expect(url.searchParams.get("to")).toBe("2026-08-03T23:59:59.999Z");
     expect(url.searchParams.get("in")).toBe("title,description");

@@ -228,7 +228,7 @@ describe("formatTextToSpeechModelCatalog", () => {
 
   test("formats detailed model rows", () => {
     const output = formatTextToSpeechModelCatalog(
-      { ...catalog, routes: [catalog.routes[0]!] },
+      { ...catalog, routes: catalog.routes.slice(0, 1) },
       true,
     );
 

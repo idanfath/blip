@@ -1,3 +1,4 @@
+import { lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -43,9 +44,9 @@ describe("RembgProvider", () => {
     });
     expect(result.model).toBeUndefined();
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.command).toBe("/usr/bin/rembg");
-    expect(calls[0]!.args[0]).toBe("i");
-    expect(calls[0]!.args).not.toContain("-m");
+    expect(calls[0]?.command).toBe("/usr/bin/rembg");
+    expect(calls[0]?.args[0]).toBe("i");
+    expect(calls[0]?.args).not.toContain("-m");
     expect(new Uint8Array(await readFile(result.outputPath))).toEqual(png);
   });
 
@@ -65,7 +66,7 @@ describe("RembgProvider", () => {
 
     expect(result.model).toBe("isnet-anime");
     expect(result.outputPath).toBe(resolve(outputPath));
-    expect(calls[0]!.args.slice(0, 3)).toEqual(["i", "-m", "isnet-anime"]);
+    expect(calls[0]?.args.slice(0, 3)).toEqual(["i", "-m", "isnet-anime"]);
   });
 
   test("refuses accidental overwrite and allows explicit overwrite", async () => {
@@ -174,7 +175,7 @@ describe("RembgProvider", () => {
       {
         which: () => "/usr/bin/rembg",
         runProcess: async (command, args) => {
-          await writeFile(args.at(-1)!, "not png");
+          await writeFile(lastArgument(args), "not png");
           return {
             command,
             args,
@@ -261,7 +262,7 @@ function createProvider(calls: { command: string; args: readonly string[] }[]) {
       which: () => "/usr/bin/rembg",
       runProcess: async (command, args): Promise<ProcessResult> => {
         calls.push({ command, args });
-        const outputPath = args.at(-1)!;
+        const outputPath = lastArgument(args);
         await writeFile(outputPath, png);
         return {
           command,

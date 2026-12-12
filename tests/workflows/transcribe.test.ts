@@ -65,9 +65,10 @@ describe("TranscribeWorkflow", () => {
       {
         async convertMedia(request) {
           conversionRequest = request;
-          temporaryOutputPath = request.outputPath;
-          await writeFile(request.outputPath!, new Uint8Array([1, 2]));
-          return conversionResult(request);
+          const result = conversionResult(request);
+          temporaryOutputPath = result.outputPath;
+          await writeFile(temporaryOutputPath, new Uint8Array([1, 2]));
+          return result;
         },
       },
       {
@@ -93,8 +94,11 @@ describe("TranscribeWorkflow", () => {
       trimSilence: true,
       signal,
     });
-    expect(temporaryOutputPath).toBeDefined();
-    await expect(stat(temporaryOutputPath!)).rejects.toThrow();
+    if (!temporaryOutputPath)
+      throw new Error("expected a temporary output path");
+    await expect(stat(temporaryOutputPath)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     expect((await stat(inputPath)).isFile()).toBe(true);
   });
 
@@ -106,9 +110,10 @@ describe("TranscribeWorkflow", () => {
     const failingWorkflow = new TranscribeWorkflow(
       {
         async convertMedia(request) {
-          temporaryOutputPath = request.outputPath;
-          await writeFile(request.outputPath!, new Uint8Array([1]));
-          return conversionResult(request);
+          const result = conversionResult(request);
+          temporaryOutputPath = result.outputPath;
+          await writeFile(temporaryOutputPath, new Uint8Array([1]));
+          return result;
         },
       },
       {
@@ -121,7 +126,11 @@ describe("TranscribeWorkflow", () => {
     await expect(failingWorkflow.run({ inputPath })).rejects.toThrow(
       "provider failed",
     );
-    await expect(stat(temporaryOutputPath!)).rejects.toThrow();
+    if (!temporaryOutputPath)
+      throw new Error("expected a temporary output path");
+    await expect(stat(temporaryOutputPath)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 });
 
@@ -135,11 +144,12 @@ function transcriptionResult(): SpeechTranscriptionResult {
 }
 
 function conversionResult(request: ConvertMediaRequest): MediaTransformResult {
+  if (!request.outputPath) throw new Error("expected a temporary output path");
   return {
     provider: "ffmpeg",
     operation: "convert",
     inputPath: request.inputPath,
-    outputPath: request.outputPath!,
+    outputPath: request.outputPath,
     format: request.format,
     sizeBytes: 2,
     inputSizeBytes: 1,

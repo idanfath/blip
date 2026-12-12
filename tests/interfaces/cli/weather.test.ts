@@ -5,7 +5,6 @@ import {
   formatWeatherResult,
   parseWeatherCommand,
 } from "@src/interfaces/cli/commands/weather.ts";
-import { CliUsageError } from "@src/interfaces/cli/errors.ts";
 
 describe("parseWeatherCommand", () => {
   test("parses place-based hourly requests", () => {

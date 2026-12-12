@@ -28,8 +28,8 @@ describe("GoogleWebTranslationProvider", () => {
       targetLanguage: "ID",
     });
 
-    expect(requestUrl).toBeDefined();
-    const url = requestUrl!;
+    if (!requestUrl) throw new Error("missing translation request");
+    const url = requestUrl;
 
     expect(url.origin + url.pathname).toBe(
       "https://translate.googleapis.com/translate_a/single",

@@ -1,3 +1,4 @@
+import { argumentAfter, lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   mkdir,
@@ -538,11 +539,11 @@ function createProvider(calls: ProcessCall[], outputSize = 60): FfmpegProvider {
       calls.push({ command, args });
 
       if (command.endsWith("ffprobe")) {
-        return processResult(command, args, probeJson(args.at(-1)!));
+        return processResult(command, args, probeJson(lastArgument(args)));
       }
 
       if (args.some((arg) => arg.startsWith("silencedetect="))) {
-        const inputPath = args[args.indexOf("-i") + 1]!;
+        const inputPath = argumentAfter(args, "-i");
         const intervals = inputPath.endsWith("smart.wav")
           ? [
               "silence_start: 1.4",
@@ -561,7 +562,7 @@ function createProvider(calls: ProcessCall[], outputSize = 60): FfmpegProvider {
         return processResult(command, args, "", intervals.join("\n"));
       }
 
-      const outputPath = args.at(-1)!;
+      const outputPath = lastArgument(args);
       await writeFile(outputPath, new Uint8Array(outputSize));
       return processResult(command, args);
     },

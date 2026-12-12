@@ -18,6 +18,7 @@ afterAll(async () => {
 test.skipIf(!pdfcpu)(
   "pdfcpu runtime supports inspect, page transforms, and image PDF creation",
   async () => {
+    if (!pdfcpu) throw new Error("pdfcpu is unavailable");
     temporaryDirectory = await mkdtemp(join(tmpdir(), "blip-pdfcpu-runtime-"));
     const firstImage = join(temporaryDirectory, "1.png");
     const secondImage = join(temporaryDirectory, "2.png");
@@ -25,7 +26,7 @@ test.skipIf(!pdfcpu)(
     await writePng(secondImage, 128);
 
     const provider = new PdfcpuProvider({
-      binary: pdfcpu!,
+      binary: pdfcpu,
       timeoutMs: 30_000,
     });
     const created = await provider.create({

@@ -40,8 +40,9 @@ describe("LlamaParseProvider", () => {
           const current = call++;
 
           if (current === 0) {
-            expect(init?.body).toBeInstanceOf(FormData);
-            expect((init?.body as FormData).get("purpose")).toBe("parse");
+            if (!(init?.body instanceof FormData))
+              throw new Error("expected a multipart upload");
+            expect(init.body.get("purpose")).toBe("parse");
             return jsonResponse({ id: "dfl-file", project_id: "project" });
           }
 

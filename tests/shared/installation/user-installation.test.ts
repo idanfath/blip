@@ -38,13 +38,10 @@ describe("user installation", () => {
     const environment = createEnvironment(root);
     const sourcePath = join(root, "dist", "blip");
     const paths = createUserInstallationPaths(environment);
-    const completionPath = paths.knownCompletionPaths[0]!;
-    const configPath = join(environment.XDG_CONFIG_HOME!, "blip", ".env");
-    const databasePath = join(
-      environment.XDG_DATA_HOME!,
-      "blip",
-      "blip.sqlite",
-    );
+    const completionPath = paths.knownCompletionPaths[0];
+    if (!completionPath) throw new Error("expected a shell completion path");
+    const configPath = join(environment.XDG_CONFIG_HOME, "blip", ".env");
+    const databasePath = join(environment.XDG_DATA_HOME, "blip", "blip.sqlite");
     const skillPath = paths.skillTargets.agents.skillPath;
 
     await writeFixture(sourcePath, "compiled blip");
@@ -211,13 +208,13 @@ describe("user installation", () => {
   });
 });
 
-function createEnvironment(root: string): InstallationEnvironment {
+function createEnvironment(root: string) {
   return {
     HOME: join(root, "home"),
     XDG_CONFIG_HOME: join(root, "config"),
     XDG_DATA_HOME: join(root, "data"),
     XDG_STATE_HOME: join(root, "state"),
-  };
+  } satisfies InstallationEnvironment;
 }
 
 async function createTemporaryDirectory(): Promise<string> {

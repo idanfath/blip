@@ -1,3 +1,4 @@
+import { argumentAfter } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,10 +30,8 @@ describe("LibreOfficeProvider", () => {
         async runProcess(command, args) {
           expect(command).toBe("/bin/custom-libreoffice");
           capturedArgs = args;
-          const outputIndex = args.indexOf("--outdir");
-          expect(outputIndex).toBeGreaterThan(-1);
           await Bun.write(
-            join(args[outputIndex + 1]!, "quarterly report.pdf"),
+            join(argumentAfter(args, "--outdir"), "quarterly report.pdf"),
             "%PDF-1.7\n%%EOF\n",
           );
           return processResult(command, args);
@@ -148,9 +147,8 @@ describe("LibreOfficeProvider", () => {
           which: () => "/bin/libreoffice",
           async runProcess(command, args) {
             if (output === "malformed") {
-              const outputIndex = args.indexOf("--outdir");
               await Bun.write(
-                join(args[outputIndex + 1]!, `${output}.pdf`),
+                join(argumentAfter(args, "--outdir"), `${output}.pdf`),
                 "not a PDF",
               );
             }

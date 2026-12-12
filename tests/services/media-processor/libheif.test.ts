@@ -1,3 +1,4 @@
+import { argumentAfter, lastArgument } from "../process-arguments.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -73,15 +74,16 @@ describe("LibheifHeicProvider", () => {
       durationMs: 42,
     });
     expect(pngResult.outputPath).toBe(join(directory, "art.heic"));
-    expect(calls[0]!.command).toBe("/usr/bin/heif-enc");
-    expect(calls[0]!.args.slice(0, 5)).toEqual([
+    expect(calls[0]?.command).toBe("/usr/bin/heif-enc");
+    expect(calls[0]?.args.slice(0, 5)).toEqual([
       "--hevc",
       "-q",
       "72",
       "-o",
       expect.stringContaining("output.heic"),
     ]);
-    expect(calls[1]!.args).not.toContain("-q");
+    if (!calls[1]) throw new Error("missing second conversion");
+    expect(calls[1].args).not.toContain("-q");
     expect(new Uint8Array(await readFile(jpegResult.outputPath))).toEqual(heic);
   });
 
@@ -106,14 +108,15 @@ describe("LibheifHeicProvider", () => {
 
     expect(jpegResult.outputPath).toBe(join(directory, "camera.jpg"));
     expect(pngResult.outputPath).toBe(join(directory, "transparent.png"));
-    expect(calls[0]!.command).toBe("/usr/bin/heif-dec");
-    expect(calls[0]!.args.slice(0, 4)).toEqual([
+    expect(calls[0]?.command).toBe("/usr/bin/heif-dec");
+    expect(calls[0]?.args.slice(0, 4)).toEqual([
       "--quiet",
       "-q",
       "81",
       jpegInput,
     ]);
-    expect(calls[1]!.args).not.toContain("-q");
+    if (!calls[1]) throw new Error("missing second conversion");
+    expect(calls[1].args).not.toContain("-q");
     await expect(
       provider.convert({ inputPath: pngInput, format: "png", quality: 80 }),
     ).rejects.toThrow("quality is not supported for HEIC to PNG");
@@ -156,7 +159,7 @@ describe("LibheifHeicProvider", () => {
       {
         which: () => "/usr/bin/heif-dec",
         runProcess: async (command, args) => {
-          const requested = args.at(-1)!;
+          const requested = lastArgument(args);
           const extension = extname(requested);
           const base = requested.slice(0, -extension.length);
           await writeFile(`${base}-1${extension}`, png);
@@ -294,8 +297,8 @@ function createProvider(calls: ProcessCall[]): LibheifHeicProvider {
       runProcess: async (command, args, options) => {
         calls.push({ command, args, options });
         const outputPath = command.endsWith("heif-enc")
-          ? args[args.indexOf("-o") + 1]!
-          : args.at(-1)!;
+          ? argumentAfter(args, "-o")
+          : lastArgument(args);
         const contents = command.endsWith("heif-enc")
           ? heic
           : extname(outputPath).toLowerCase() === ".png"

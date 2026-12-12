@@ -73,14 +73,15 @@ describe("resolveCommandContext", () => {
   });
 });
 
+function renderTopic(...topic: string[]): string {
+  const resolved = resolveHelpRequest(rootCommandSpec, ["help", ...topic]);
+  if (!resolved) throw new Error(`missing help for ${topic.join(" ")}`);
+  return renderHelp(resolved.command);
+}
+
 describe("renderHelp", () => {
   test("renders headline category choices dynamically", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "news",
-      "headlines",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("news", "headlines");
 
     expect(output).toContain("blip news headlines [options]");
     for (const category of [
@@ -100,12 +101,7 @@ describe("renderHelp", () => {
   });
 
   test("renders provider-specific metadata fields", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "download",
-      "yt-dlp",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("download", "yt-dlp");
 
     expect(output).toContain("durationSeconds");
     expect(output).toContain("formats");
@@ -114,8 +110,7 @@ describe("renderHelp", () => {
   });
 
   test("renders automatic media item selection", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "download"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("download");
 
     expect(output).toContain("--items");
     expect(output).toContain("--exclude-items");
@@ -125,12 +120,7 @@ describe("renderHelp", () => {
   });
 
   test("renders TikWM media, music, and third-party behavior", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "download",
-      "tikwm",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("download", "tikwm");
 
     expect(output).toContain("--quality <quality>");
     expect(output).toContain("hd, standard, watermarked");
@@ -164,12 +154,7 @@ describe("renderHelp", () => {
   });
 
   test("renders office conversion controls", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "office",
-      "convert",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("office", "convert");
 
     expect(output).toContain("blip office convert <file> --to pdf");
     expect(output).toContain("docx, pptx, xlsx");
@@ -179,12 +164,9 @@ describe("renderHelp", () => {
   });
 
   test("renders fetch, crawl, and map controls", () => {
-    const fetch = resolveHelpRequest(rootCommandSpec, ["help", "fetch"]);
-    const crawl = resolveHelpRequest(rootCommandSpec, ["help", "crawl"]);
-    const map = resolveHelpRequest(rootCommandSpec, ["help", "map"]);
-    const fetchOutput = renderHelp(fetch!.command);
-    const crawlOutput = renderHelp(crawl!.command);
-    const mapOutput = renderHelp(map!.command);
+    const fetchOutput = renderTopic("fetch");
+    const crawlOutput = renderTopic("crawl");
+    const mapOutput = renderTopic("map");
 
     expect(fetchOutput).toContain("--provider <provider>");
     expect(fetchOutput).toContain("exa, tavily");
@@ -204,8 +186,7 @@ describe("renderHelp", () => {
   });
 
   test("renders Exa search controls", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "search"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("search");
 
     expect(output).toContain("serper, tavily, exa");
     expect(output).toContain("instant, fast, auto");
@@ -217,82 +198,25 @@ describe("renderHelp", () => {
   });
 
   test("renders weather cache controls", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "weather",
-      "current",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("weather", "current");
 
     expect(output).toContain("--fresh");
     expect(output).toContain("--json");
   });
 
   test("renders separate audio and video command surfaces", () => {
-    const videoGenerate = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "generate",
-    ]);
-    const videoConvert = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "convert",
-    ]);
-    const audioConvert = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "audio",
-      "convert",
-    ]);
-    const audioTrim = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "audio",
-      "trim",
-    ]);
-    const audioSplit = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "audio",
-      "split",
-    ]);
-    const compress = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "compress",
-    ]);
-    const trim = resolveHelpRequest(rootCommandSpec, ["help", "video", "trim"]);
-    const remux = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "remux",
-    ]);
-    const thumbnail = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "thumbnail",
-    ]);
-    const resize = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "resize",
-    ]);
-    const crop = resolveHelpRequest(rootCommandSpec, ["help", "video", "crop"]);
-    const rotate = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "video",
-      "rotate",
-    ]);
-    const videoGenerateOutput = renderHelp(videoGenerate!.command);
-    const videoConvertOutput = renderHelp(videoConvert!.command);
-    const audioConvertOutput = renderHelp(audioConvert!.command);
-    const audioTrimOutput = renderHelp(audioTrim!.command);
-    const audioSplitOutput = renderHelp(audioSplit!.command);
-    const compressOutput = renderHelp(compress!.command);
-    const trimOutput = renderHelp(trim!.command);
-    const remuxOutput = renderHelp(remux!.command);
-    const thumbnailOutput = renderHelp(thumbnail!.command);
-    const resizeOutput = renderHelp(resize!.command);
-    const cropOutput = renderHelp(crop!.command);
-    const rotateOutput = renderHelp(rotate!.command);
+    const videoGenerateOutput = renderTopic("video", "generate");
+    const videoConvertOutput = renderTopic("video", "convert");
+    const audioConvertOutput = renderTopic("audio", "convert");
+    const audioTrimOutput = renderTopic("audio", "trim");
+    const audioSplitOutput = renderTopic("audio", "split");
+    const compressOutput = renderTopic("video", "compress");
+    const trimOutput = renderTopic("video", "trim");
+    const remuxOutput = renderTopic("video", "remux");
+    const thumbnailOutput = renderTopic("video", "thumbnail");
+    const resizeOutput = renderTopic("video", "resize");
+    const cropOutput = renderTopic("video", "crop");
+    const rotateOutput = renderTopic("video", "rotate");
 
     expect(videoGenerateOutput).toContain("blip video generate <prompt>");
     expect(videoGenerateOutput).toContain("vertex/veo-3.1");
@@ -339,12 +263,7 @@ describe("renderHelp", () => {
   });
 
   test("renders image generation and processing help", () => {
-    const generation = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "image",
-      "generate",
-    ]);
-    const generationOutput = renderHelp(generation!.command);
+    const generationOutput = renderTopic("image", "generate");
 
     expect(generationOutput).toContain(
       "blip image generate <prompt> [options]",
@@ -356,8 +275,7 @@ describe("renderHelp", () => {
     expect(generationOutput).toContain("21:9");
     expect(generationOutput).toContain("--image <path>");
 
-    const image = resolveHelpRequest(rootCommandSpec, ["help", "image"]);
-    const imageOutput = renderHelp(image!.command);
+    const imageOutput = renderTopic("image");
 
     for (const operation of [
       "generate",
@@ -372,28 +290,17 @@ describe("renderHelp", () => {
       expect(imageOutput).toContain(operation);
     }
 
-    const resize = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "image",
-      "resize",
-    ]);
-    const resizeOutput = renderHelp(resize!.command);
+    const resizeOutput = renderTopic("image", "resize");
     expect(resizeOutput).toContain("cover, contain, fill, inside, outside");
     expect(resizeOutput).toContain("--replace");
     expect(resizeOutput).toContain("--force");
 
-    const convert = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "image",
-      "convert",
-    ]);
-    const convertOutput = renderHelp(convert!.command);
+    const convertOutput = renderTopic("image", "convert");
     expect(convertOutput).toContain("HEIC to JPEG/PNG and JPEG/PNG to HEIC");
     expect(convertOutput).toContain("photo.heic --to png");
     expect(convertOutput).not.toContain("--provider");
 
-    const rmbg = resolveHelpRequest(rootCommandSpec, ["help", "image", "rmbg"]);
-    const rmbgOutput = renderHelp(rmbg!.command);
+    const rmbgOutput = renderTopic("image", "rmbg");
     expect(rmbgOutput).toContain("blip image rmbg <file> [options]");
     expect(rmbgOutput).toContain("birefnet-general");
     expect(rmbgOutput).toContain("isnet-anime");
@@ -401,8 +308,7 @@ describe("renderHelp", () => {
   });
 
   test("renders uninstall ownership and preservation notes", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "uninstall"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("uninstall");
 
     expect(output).toContain("blip uninstall");
     expect(output).toContain(
@@ -412,18 +318,8 @@ describe("renderHelp", () => {
   });
 
   test("renders agent skill installation controls", () => {
-    const install = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "skill",
-      "install",
-    ]);
-    const uninstall = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "skill",
-      "uninstall",
-    ]);
-    const installOutput = renderHelp(install!.command);
-    const uninstallOutput = renderHelp(uninstall!.command);
+    const installOutput = renderTopic("skill", "install");
+    const uninstallOutput = renderTopic("skill", "uninstall");
 
     expect(installOutput).toContain("blip skill install [options]");
     expect(installOutput).toContain("--target <target>");
@@ -436,10 +332,8 @@ describe("renderHelp", () => {
   });
 
   test("renders script registry commands and input behavior", () => {
-    const add = resolveHelpRequest(rootCommandSpec, ["help", "script", "add"]);
-    const run = resolveHelpRequest(rootCommandSpec, ["help", "script", "run"]);
-    const addOutput = renderHelp(add!.command);
-    const runOutput = renderHelp(run!.command);
+    const addOutput = renderTopic("script", "add");
+    const runOutput = renderTopic("script", "run");
 
     expect(addOutput).toContain("blip script add <file-or-directory>");
     expect(addOutput).toContain("--runtime <runtime>");
@@ -451,8 +345,7 @@ describe("renderHelp", () => {
   });
 
   test("renders text-to-speech models, formats, and playback", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "speak"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("speak");
 
     expect(output).toContain("blip speak <text> [options]");
     expect(output).toContain("aura-2-thalia-en");
@@ -472,8 +365,7 @@ describe("renderHelp", () => {
   });
 
   test("renders translation options and endpoint warning", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "translate"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("translate");
 
     expect(output).toContain("blip translate <text> --to <language> [options]");
     expect(output).toContain("--from <language>");
@@ -483,11 +375,7 @@ describe("renderHelp", () => {
   });
 
   test("renders speech-to-text providers, models, and timestamp choices", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, [
-      "help",
-      "transcribe",
-    ]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("transcribe");
 
     expect(output).toContain("blip transcribe <media-path> [options]");
     expect(output).toContain("groq");
@@ -509,8 +397,7 @@ describe("renderHelp", () => {
   });
 
   test("renders parse providers including PaddleOCR and its flags", () => {
-    const resolved = resolveHelpRequest(rootCommandSpec, ["help", "parse"]);
-    const output = renderHelp(resolved!.command);
+    const output = renderTopic("parse");
 
     expect(output).toContain("llamaparse, markitdown, paddleocr");
     expect(output).toContain("--orientation-classify");
@@ -520,12 +407,7 @@ describe("renderHelp", () => {
 });
 
 test("renders news date and search-field options dynamically", () => {
-  const resolved = resolveHelpRequest(rootCommandSpec, [
-    "help",
-    "news",
-    "search",
-  ]);
-  const output = renderHelp(resolved!.command);
+  const output = renderTopic("news", "search");
 
   expect(output).toContain("--from <date>");
   expect(output).toContain("--to <date>");

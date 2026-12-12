@@ -29,12 +29,7 @@ describe("GhostscriptProvider", () => {
         async runProcess(command, args) {
           expect(command).toBe("/bin/custom-gs");
           capturedArgs = args;
-          const outputArg = args.find((arg) => arg.startsWith("-sOutputFile="));
-          expect(outputArg).toBeDefined();
-          await Bun.write(
-            outputArg!.slice("-sOutputFile=".length),
-            "%PDF-1.7\n%%EOF\n",
-          );
+          await Bun.write(outputFile(args), "%PDF-1.7\n%%EOF\n");
           return processResult(command, args);
         },
       },
@@ -63,9 +58,7 @@ describe("GhostscriptProvider", () => {
         which: () => "/bin/custom-gs",
         async runProcess(command, args) {
           capturedArgs = args;
-          const outputArg = args.find((arg) => arg.startsWith("-sOutputFile="));
-          expect(outputArg).toBeDefined();
-          const outputTemplate = outputArg!.slice("-sOutputFile=".length);
+          const outputTemplate = outputFile(args);
           const outputPath = outputTemplate.replace("%03d", "001");
           await Bun.write(
             outputPath,
@@ -150,11 +143,8 @@ describe("GhostscriptProvider", () => {
       {
         which: () => "/bin/gs",
         async runProcess(command, args) {
-          const outputArg = args.find((arg) =>
-            arg.startsWith("-sOutputFile="),
-          )!;
           await Bun.write(
-            outputArg.slice("-sOutputFile=".length),
+            outputFile(args),
             `%PDF-1.7\n${"x".repeat(100)}\n%%EOF\n`,
           );
           return processResult(command, args);
@@ -170,6 +160,12 @@ describe("GhostscriptProvider", () => {
     ).toBe(false);
   });
 });
+
+function outputFile(args: readonly string[]): string {
+  const arg = args.find((arg) => arg.startsWith("-sOutputFile="));
+  if (!arg) throw new Error("missing Ghostscript output argument");
+  return arg.slice("-sOutputFile=".length);
+}
 
 async function createTempDirectory(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "blip-ghostscript-test-"));

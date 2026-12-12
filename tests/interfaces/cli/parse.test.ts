@@ -308,7 +308,8 @@ describe("parse command", () => {
         '<img src=assets/chart.png data-src="chart.png">',
         "<img src=assets/chart.png/>",
         '<img src="https://example.com/other.png">',
-      ].join("\n") + "\n",
+        "",
+      ].join("\n"),
     );
 
     expect(
@@ -329,7 +330,8 @@ describe("parse command", () => {
         "![md](<my dir/chart.png>)",
         '<img src="my dir/chart.png">',
         '<IMG SRC="my dir/chart.png">',
-      ].join("\n") + "\n",
+        "",
+      ].join("\n"),
     );
 
     const json = JSON.parse(
